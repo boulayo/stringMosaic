@@ -69,7 +69,7 @@ stringmosaic --dump my_sets.txt                      ogni insieme con il suo ruo
 ```
 
 Inoltre `--quiet` (niente riepilogo degli insiemi su stderr), `--sets FILE`, `--ram-budget MB` (la memoria che gli insiemi possono occupare; di norma l'80%
-della RAM libera), `--threads N` (0 = tutte le CPU, il valore di partenza), `--version` e `--help`, che elenca anche le opzioni per le prove del modulo.
+della RAM libera), `--threads N` (0 = tutte le CPU, il valore di partenza), `--version` e `--help`.
 
 ## Usarlo in un programma
 
@@ -97,9 +97,8 @@ che scrive tutte le candidate di un file degli insiemi in un file di testo con t
 i thread, le unità di lavoro (per dividere il lavoro fra thread o macchine), gli insiemi che non stanno in memoria, i conteggi, i messaggi e gli errori, la
 ripresa di un lavoro. Gli esempi di [`examples/`](examples) si compilano così come sono: `minimal.c`, `all_strings.c`, `count.c`, `units.c`.
 
-**Prestazioni.** Una build normale usa già tutta la macchina: il lavoro in parallelo prende tutti i core (`--threads 0`), e le istruzioni SHA della CPU sono
-usate quando ci sono (lo controlla mentre gira); `-march=native` non dà di più. Misurato su una macchina con 4 core virtuali, scrivendo tutte le candidate di un
-file degli insiemi in un file (`stringmosaic --out`, il prodotto di tre insiemi di circa 300 parole con le code: 123,6 milioni di righe, 2,5 GB; il migliore di 3):
+**Prestazioni.** Una build normale usa già tutta la macchina: tutti i core, e le istruzioni SHA della CPU quando ci sono; non servono opzioni particolari del
+compilatore. Scrivendo tutte le candidate di un file degli insiemi in un file (`stringmosaic --out`, 123,6 milioni di righe, 2,5 GB) su una macchina con 4 core virtuali:
 
 | thread | tempo | righe al secondo | MB al secondo |
 |---|---|---|---|
@@ -109,16 +108,7 @@ file degli insiemi in un file (`stringmosaic --out`, il prodotto di tre insiemi 
 
 ## Prove
 
-`make test` esegue le prove veloci del modulo (pochi minuti; `make test-full` tutte, `make SAN=asan test` con AddressSanitizer e UBSan). Confrontano il modulo
-con riferimenti indipendenti scritti in Python. [`tests/README.md`](tests/README.md) (in inglese) le elenca, con gli strumenti per chi cambia il linguaggio: le
-mutazioni dei sorgenti, il corpus dei file degli insiemi e le misure.
-
-## Versioni
-
-**Versione 0.16.0.** È anche la versione del linguaggio del file degli insiemi. Sale a ogni cambio non compatibile: un file che si legge in un altro modo o
-che non si legge più, o un cambio dell'interfaccia che un programma deve seguire. Prima della 1.0 un cambio così fa salire il secondo numero; il terzo è per i
-cambi che lasciano com'erano ogni file e ogni programma. L'interfaccia **non è stabile prima della 1.0**: compila il modulo dai sorgenti insieme al tuo
-programma, come sopra.
+`make test` esegue le prove del modulo in pochi minuti (serve Python 3); [`tests/README.md`](tests/README.md) (in inglese) le descrive.
 
 ## Licenza
 

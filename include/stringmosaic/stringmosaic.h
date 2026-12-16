@@ -21,8 +21,8 @@
 extern "C" {
 #endif
 
-/* ---- the version: of the header (these macros) and of the library (mosaic_version); the two must be the same. It is also the version of the language of the sets file:
- * it goes up at every change that is not compatible, of the language or of the interface (README.md says which number goes up) ---- */
+/* ---- the version: of the header (these macros) and of the library (mosaic_version); the two must be the same. It is also the version of the language of the
+ * sets file ---- */
 #define STRINGMOSAIC_VERSION_MAJOR 0
 #define STRINGMOSAIC_VERSION_MINOR 16
 #define STRINGMOSAIC_VERSION_PATCH 0

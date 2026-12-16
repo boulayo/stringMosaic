@@ -1,8 +1,8 @@
 # The StringMosaic language: guide to the sets file
 
 A sets file describes a list of strings, the **candidates**: it declares sets of words, says how
-each word is transformed (the **functions**) and how the words are put together. This guide describes all of it, as StringMosaic **0.16.0** reads it: the version of the
-module is the version of the language (its `README.md` says which number goes up at a change).
+each word is transformed (the **functions**) and how the words are put together. This guide describes all of it, as StringMosaic **0.16.0** reads it (the version of the
+module is also the version of the language).
 Nothing is added by default (no separator, tail or order), so what `--list` prints is exactly what the program that uses the module receives. The grammar of the file,
 in EBNF, is the appendix (§ A).
 

@@ -4,7 +4,7 @@
 #  - the table of docs/INTEGRATION.md that lists the fields of MosaicOptions has exactly its fields, the paragraph on MosaicView names exactly the fields of
 #    the view, and the section on the device names only fields of MosaicDevicePlan;
 #  - every name of the interface that a document or a comment of the module writes (mosaic_*, Mosaic*, MOSAIC_*, and Struct.field) exists today;
-#  - the guide and the README files name the version of stringmosaic.h, which is also the version of the language (Y11).
+#  - the guide names the version of stringmosaic.h, which is also the version of the language (Y11).
 import glob, os, re, sys
 MOD = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ok = bad = 0
@@ -41,9 +41,7 @@ for doc in (os.path.join('docs', 'INTEGRATION.md'),):
           'missing %s, not fields %s' % (sorted(set(FIELDS['MosaicView']) - got), sorted(got - set(FIELDS['MosaicView']))))
     got = set(re.findall(r'`([a-z]\w*)`', section(DOCS[doc], 'stringmosaic_device.h'))) - NAMES
     check('%s: the words of the section on the device that are not functions are fields of MosaicDevicePlan' % doc, got and got <= set(FIELDS['MosaicDevicePlan']), sorted(got - set(FIELDS['MosaicDevicePlan'])))
-# Y11: one version, of the module and of the language: the documents name the version of stringmosaic.h
+# Y11: one version, of the module and of the language: the guide names the version of stringmosaic.h
 V = re.search(r'#define STRINGMOSAIC_VERSION "([\d.]+)"', PUBLIC[0]).group(1)
-for name, text, pat in [('docs/LANGUAGE.md', DOCS[os.path.join('docs', 'LANGUAGE.md')], 'as StringMosaic **%s** reads it'), ('README.md', DOCS['README.md'], '**Version %s.**'),
-                        ('README.it.md', DOCS['README.it.md'], '**Versione %s.**')]:
-    check('%s names the version of the module, %s' % (name, V), (pat % V) in text)
+check('docs/LANGUAGE.md names the version of the module, %s' % V, ('as StringMosaic **%s** reads it' % V) in DOCS[os.path.join('docs', 'LANGUAGE.md')])
 print('\n=== %d OK, %d FAIL ===' % (ok, bad)); sys.exit(1 if bad else 0)

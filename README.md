@@ -67,7 +67,7 @@ stringmosaic --dump my_sets.txt                      every set with its role and
 ```
 
 Also `--quiet` (no summary of the sets on stderr), `--sets FILE`, `--ram-budget MB` (the memory the sets may take; default 80% of the free RAM),
-`--threads N` (0 = all the CPUs, the default), `--version` and `--help`, which lists the options for the tests of the module too.
+`--threads N` (0 = all the CPUs, the default), `--version` and `--help`.
 
 ## Use it in a program
 
@@ -95,9 +95,8 @@ With CMake, `add_subdirectory(stringmosaic)` (or `FetchContent`) and `target_lin
 the units of work (to share the work among threads or machines), the sets that do not fit in memory, the counts, the messages and the errors, resuming a
 run. The examples in [`examples/`](examples) compile as they are: `minimal.c`, `all_strings.c`, `count.c`, `units.c`.
 
-**Performance.** A normal build already uses the whole machine: the parallel work takes every core (`--threads 0`), and the SHA instructions of the CPU are
-used when it has them (checked at run time); `-march=native` gives nothing more. Measured on a machine with 4 virtual cores, writing every candidate of a sets
-file into a file (`stringmosaic --out`, the product of three sets of about 300 words with tails: 123.6 million lines, 2.5 GB; best of 3):
+**Performance.** A normal build already uses the whole machine: every core, and the SHA instructions of the CPU when it has them; no special compiler
+option is needed. Writing every candidate of a sets file into a file (`stringmosaic --out`, 123.6 million lines, 2.5 GB) on a machine with 4 virtual cores:
 
 | threads | time | lines per second | MB per second |
 |---|---|---|---|
@@ -107,16 +106,7 @@ file into a file (`stringmosaic --out`, the product of three sets of about 300 w
 
 ## Tests
 
-`make test` runs the quick tests of the module (a few minutes; `make test-full` all of them, `make SAN=asan test` with AddressSanitizer and UBSan). They compare
-the module with independent references written in Python. [`tests/README.md`](tests/README.md) lists them, with the tools for who changes the language: the
-mutations of the sources, the corpus of sets files and the measures.
-
-## Versions
-
-**Version 0.16.0.** It is also the version of the language of the sets file. It goes up at every change that is not compatible: a file that is read in another
-way or is no longer read, or a change of the interface that a program must follow. Before 1.0 such a change raises the second number; the third one is for the
-changes that leave every file and every program as they were. The interface is **not stable before 1.0**: compile the module from its sources together with
-your program, as above.
+`make test` runs the tests of the module in a few minutes (Python 3 needed); [`tests/README.md`](tests/README.md) describes them.
 
 ## License
 

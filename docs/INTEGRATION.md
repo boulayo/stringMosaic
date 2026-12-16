@@ -31,8 +31,8 @@ The module is one C file, `src/stringmosaic.c`, which includes all the others, a
   `examples/CMakeLists.txt` builds the examples this way. The tool and the tests are built only when the module is the main project (`STRINGMOSAIC_TOOL`,
   `STRINGMOSAIC_TESTS`).
 
-The interface is not stable before 1.0 (the `README.md` says when the version changes): compile the module from its sources together with the program, and
-check `STRINGMOSAIC_VERSION` if the program depends on a version.
+The interface can still change before version 1.0: compile the module from its sources together with the program, and check `STRINGMOSAIC_VERSION` if the
+program depends on a version.
 
 ## 2. The life of a context
 
