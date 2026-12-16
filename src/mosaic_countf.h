@@ -69,6 +69,7 @@ int mosaic_count_after_filters(MosaicCtx *sx, const MosaicCountOptions *o, Mosai
     memset(r, 0, sizeof *r); r->before = mosaic_count_candidates(sx); r->after = r->before;
     const MosaicView *v = mosaic_view(sx); r->before_estimated = v->ncand_estimated || v->stream_varest; r->before_relerr = v->ncand_relerr;
     r->filtered = sx->cplan.lfilt || sx->filt_gen || sx->nfpc > 0 || sx->cfn || sx->filt_n;      /* (the functions of the candidate: its variants are counted as they are tried) */
+    r->functions = sx->cfn != 0;
     r->counted = !r->filtered && o->force_exact && r->before_estimated;         /* --count-exact counts also a number before them that is an estimate */
     if ((!r->filtered && !r->counted) || sx->cplan.nunits <= 0) return 0;       /* no window and no conditions: nothing is left out */
     if (r->counted) { r->filtered = 1; r->after = cf_exact(sx, NULL); r->stopped = STOP ? 1 : 0; return 0; }
@@ -99,14 +100,14 @@ int mosaic_read_number(const char *opt, const char *v, int kind, long double lo,
     return -1;
 }
 void mosaic_count_describe(const MosaicCountResult *r, char *num, size_t ncap, char *rest, size_t rcap) {
-    char a[64], b[64], c[64];
+    char a[64], b[64], c[64]; const char *after = r->functions ? "after the functions and the conditions" : "after the conditions";
     if (!r->filtered) { mosaic_format_count(r->after, 3, 1, num, ncap); snprintf(rest, rcap, "%s", ""); return; }
     int dg = r->relerr < 0.005 ? 3 : 2;
     mosaic_format_count(r->before, 3, !r->before_estimated, b, sizeof b);
-    if (!r->estimated) { mosaic_format_count(r->after, 3, 1, num, ncap); snprintf(rest, rcap, "%s; %s%s before", r->counted ? "composed one by one" : "after the conditions", r->before_estimated ? "about " : "", b); return; }
+    if (!r->estimated) { mosaic_format_count(r->after, 3, 1, num, ncap); snprintf(rest, rcap, "%s; %s%s before", r->counted ? "composed one by one" : after, r->before_estimated ? "about " : "", b); return; }
     mosaic_format_count(r->after, dg, 0, a, sizeof a); snprintf(num, ncap, "%s %s", r->bound ? "fewer than" : "about", a);
     mosaic_format_count((long double)r->sample, 2, 0, c, sizeof c);
     double pc = 100.0 * r->relerr; if (pc < 1.0) pc = 1.0;
-    if (r->bound) snprintf(rest, rcap, "after the conditions: none passed in a sample of %s candidates in %ld units of work (%s%s before)", c, r->sample_units, r->before_estimated ? "about " : "", b);
-    else snprintf(rest, rcap, "after the conditions, estimated on a sample of %s candidates (%s%s before), error about %.0f%%", c, r->before_estimated ? "about " : "", b, pc);
+    if (r->bound) snprintf(rest, rcap, "%s: none passed in a sample of %s candidates in %ld units of work (%s%s before)", after, c, r->sample_units, r->before_estimated ? "about " : "", b);
+    else snprintf(rest, rcap, "%s, estimated on a sample of %s candidates (%s%s before), error about %.0f%%", after, c, r->before_estimated ? "about " : "", b, pc);
 }

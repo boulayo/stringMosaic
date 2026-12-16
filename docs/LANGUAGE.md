@@ -2925,7 +2925,8 @@ pad(count(in v) + 4, 0)
 * **`--count`** prints the summary (on stderr) and, on the standard output, `candidates: N`. The summary
   lists every set with its number of elements and its roles in the candidate (`optional`, `floating`); the ingredients are marked `ingredient of X`. `--explain` adds the memory plan (and, for a set with functions, the
   number of variants after the functions). N is the number of candidates that come out of the length window and the `where` lines of the candidate, the ones that a program will really try; the note
-  under the first line gives the number before them (with functions of the candidate, the number of its concatenations, before the variants). When that number is at most `--count-limit` (default 1e8) the candidates are composed, in parallel, and counted: N is
+  under the first line gives the number before them (`after the conditions; 12 before`; with functions of the candidate `after the functions and the conditions; 2 before`:
+  the number of its concatenations, before the variants). When that number is at most `--count-limit` (default 1e8) the candidates are composed, in parallel, and counted: N is
   **exact**, and it takes a few seconds at most. Beyond it N is an **estimate** from a sample of the candidates (a fixed seed: the same file gives the same number), printed as
   `about 1.2e9` with the sample and the error (`error about 3%`, with the error of the number before them when that is an estimate too); the sample of a set generated on
   the fly is spread over all of it, and when no candidate of the sample passes N is an upper bound (`fewer than 1.8e6`). `--count-exact` asks for the exact number however
@@ -2935,7 +2936,8 @@ pad(count(in v) + 4, 0)
   when every element of it gives exactly one variant, as with `capitalize only`), the note says it with the error of the sample (`the count is an estimate, error about 2%`), and
   `--count-exact` composes the candidates and counts them.
 * **`--list N`** prints the first N candidates, one per line: all the directions, separators, tails and the variants of the functions
-  of the candidate, filtered by its conditions. It
+  of the candidate, filtered by its conditions. The number of the summary is the one before the window and the conditions, and a note says so
+  (`before the conditions: --count tells how many pass`; with functions of the candidate `before the functions and the conditions: …`). It
   does not apply the renders (§ 8). The UTF-8 characters are written as they are (`A♥`); a backslash, `\n \r \t`, the other control characters and
   the bytes that are not UTF-8 are written with escapes: `\\ \n \r \t` and `\xHH`. The order is that of a walk with one
   thread, the units of work one after the other: it is how the module works, not a rule of the language. The set that is streamed from a file (§ 2.4; or generated on the fly, or a union read part by part) is read **once**, piece by piece, and the candidates of

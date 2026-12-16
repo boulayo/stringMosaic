@@ -6,7 +6,7 @@
 static void mosaic_view_fill(MosaicCtx *sx) {
     MosaicView *v = &sx->view;
     memset(v, 0, sizeof *v);
-    v->nsets = NSETS; v->has_filter = sx->filt_gen || sx->nfpc > 0 || sx->cfn || sx->filt_n; v->has_window = sx->cplan.lfilt; v->nunits = sx->cplan.nunits;
+    v->nsets = NSETS; v->has_filter = sx->filt_gen || sx->nfpc > 0 || sx->cfn || sx->filt_n; v->has_window = sx->cplan.lfilt; v->has_functions = sx->cfn != 0; v->nunits = sx->cplan.nunits;
     v->streaming = STREAMSET >= 0; v->stream_gen = STREAM_GEN; v->stream_opt = STREAM_OPT;
     v->stream_nch = STREAM_NCH; v->stream_lines = STREAM_LINES; v->stream_total = STREAM_GEN == SRC_PICKS ? PE_STREAM_EST : (long double)STREAM_LINES; v->stream_varmean = STREAM_VARMEAN; v->stream_varest = STREAM_VAREST;
     v->ncand_estimated = PE_NCAND_EST; v->ncand_relerr = sqrt(PE_NCAND_RELERR * PE_NCAND_RELERR + STREAM_RELERR * STREAM_RELERR); v->sets_file = USED_SETS_FILE;

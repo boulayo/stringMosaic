@@ -36,6 +36,13 @@ for nm, text, want, before in CASES:
     if before: check('--count with %s: the count before the filters is in the note' % nm, ('%d before' % before) in r.stderr and n < before, r.stderr[-300:])
     r = run(text, '--list', '1'); check('--list with %s: the number of the summary is the one before the conditions, and a note says so (E31)' % nm, re.search(r'candidates.*\n\(before the conditions: --count tells how many pass\)', r.stderr) is not None, r.stderr[-300:])
 
+# the functions of the candidate: each candidate gives its variants, and the words say that the number before is before the functions too
+fn = '[l] {a, b}\n[m] {1}\n[c] cross(l, m) uppercase\n'
+n, r = count(fn); check('LT-a: --count with functions of the candidate: 4 after the functions and the conditions, 2 before', n == 4 == nlist(fn) and '(after the functions and the conditions; 2 before)' in r.stderr, r.stderr[-300:])
+r = run(fn, '--list', '1'); check('LT-a: --list with functions of the candidate: the number before the functions and the conditions, and a note says so', re.search(r'2 candidates\n\(before the functions and the conditions: --count tells how many pass\)', r.stderr) is not None, r.stderr[-300:])
+n, r = count('[a] {range(1, 30000)}\n[b] {x, y}\n[c] cross(a, b) uppercase\n  where len >= 3\n', '--count-limit', '10', '--count-sample', '100')
+check('LT-a: an estimate with functions of the candidate says so too', '(after the functions and the conditions, estimated on a sample of ' in r.stderr, r.stderr[-300:])
+
 # without the conditions of the candidate nothing changes
 plain = '[a] {x, y, z}\n[b] {x, y, w}\n'
 n, r = count(plain); check('no filters: the same number and no note', n == 9 and nlist(plain) == 9 and 'after the conditions' not in r.stderr and 'estimated on a sample' not in r.stderr, r.stderr[-200:])

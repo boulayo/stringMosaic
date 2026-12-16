@@ -87,12 +87,12 @@ the same time. `examples/minimal.c` is the whole life:
 
 ### The view (`MosaicView`)
 
-`mosaic_view(m)` is a small read-only structure, the same pointer until `mosaic_free`, refreshed by `mosaic_build` and `mosaic_prepare`:
-`nsets`, `sets_file`, `has_filter` (the candidate has conditions beyond the length, or functions), `has_window` (it has a length
-window), `nunits` (the units of work, § 5); for a set that is not in memory `streaming`, `stream_gen` (`MOSAIC_STREAM_LINES`, `_COMPOSITE`, `_TEXT`,
-`_PICKS`), `stream_opt` (it is optional), `stream_nch` (its units), `stream_lines`, `stream_total` (its elements), `stream_varmean` (the mean number of variants
-per element), `stream_varest` (that mean is measured on a sample); for the count `ncand_estimated` (0 exact, 1 estimated, 2 a rough estimate of picks) and
-`ncand_relerr` (its relative error).
+`mosaic_view(m)` is a small read-only structure, the same pointer until `mosaic_free`, refreshed by `mosaic_build` and `mosaic_prepare`: `nsets`, `sets_file`,
+`has_filter` (the candidate has conditions beyond the length, or functions), `has_window` (it has a length window), `has_functions` (it has functions: the count
+before the conditions is also the count before them), `nunits` (the units of work, § 5); for a set that is not in memory `streaming`, `stream_gen`
+(`MOSAIC_STREAM_LINES`, `_COMPOSITE`, `_TEXT`, `_PICKS`), `stream_opt` (it is optional), `stream_nch` (its units), `stream_lines`, `stream_total` (its
+elements), `stream_varmean` (the mean number of variants per element), `stream_varest` (that mean is measured on a sample); for the count `ncand_estimated` (0
+exact, 1 estimated, 2 a rough estimate of picks) and `ncand_relerr` (its relative error).
 
 ## 3. The candidates one by one
 
@@ -209,7 +209,8 @@ the set can be streamed, only its starting elements are kept and the variants ar
     printf("candidates: %s%s%s%s\n", num, *rest ? " (" : "", rest, *rest ? ")" : "");
 ```
 
-The result says more: `filtered` (there is a window or a condition), `estimated` and `relerr`, `before_estimated` and `before_relerr`, `sample` and
+The result says more: `filtered` (there is a window or a condition), `functions` (the candidate has functions: the words say `after the functions and
+the conditions`), `estimated` and `relerr`, `before_estimated` and `before_relerr`, `sample` and
 `sample_units`, `bound` (none of the sample passed: the number is an upper bound), `stopped`, `counted`.
 
 ## 8. Messages and errors

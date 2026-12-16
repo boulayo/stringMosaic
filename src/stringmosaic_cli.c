@@ -126,7 +126,7 @@ static int run(const Args *a, FILE *out, FILE *err) {
                 }
             }
             if (!shown) fprintf(err, "%s%.0Lf candidate%s\n", estimated ? "about " : "", n, n == 1 ? "" : "s");
-            if (!shown && (v->has_filter || v->has_window)) fprintf(err, "(before the conditions: --count tells how many pass)\n");
+            if (!shown && (v->has_filter || v->has_window)) fprintf(err, "(before the %sconditions: --count tells how many pass)\n", v->has_functions ? "functions and the " : "");
             if (cest != estimated) { /* the number printed is the one after the filters: the notes about the count before them do not apply */ }
             else if (v->stream_gen == MOSAIC_STREAM_PICKS && v->ncand_estimated == 2) fprintf(err, "WARNING: the candidate count is an UNRELIABLE ESTIMATE (the rules cut late and few random paths reach a valid pick):\n"
                                                                        "  it can be off by a large factor. The list itself is complete and correct.\n");

@@ -126,6 +126,7 @@ typedef struct MosaicCountResult {
     long double before;       /* the candidates before the window and the filters (mosaic_count_candidates) */
     long double after;        /* the candidates that come out of them: exact unless estimated is 1 */
     int      filtered;        /* 1: there is a window or a condition, so after can be less than before (or counted is 1); 0: after == before */
+    int      functions;       /* 1: the candidate has functions: after counts their variants, and can be more than before */
     int      estimated;       /* 1: after is an estimate with relative standard error relerr */
     double   relerr;          /* relative standard error of after (0 when exact) */
     uint64_t sample;          /* an estimate: the candidates the sample decided (passed or left out) ... */
@@ -140,7 +141,8 @@ void mosaic_count_options_init(MosaicCountOptions *o);
 int  mosaic_count_after_filters(MosaicCtx *c, const MosaicCountOptions *o, MosaicCountResult *r);   /* 0 = ok (o may be NULL: the defaults); -1: o was not prepared by mosaic_count_options_init */
 /* The words for it, the same in every program: num = the number ("2", "about 1.2e9"); rest = the note to print (in brackets, on a line of its own) after "N candidates": empty without
  * filters, "after the conditions; 6 before" when exact, "after the conditions, estimated on a sample of 1.0e6 candidates (3.6e12 before), error about 3%" when estimated (num "fewer than 1.8e6"
- * and "after the conditions: none passed in a sample of ..." when none of the sample passed; "composed one by one; about 1007 before" when counted). Both are NUL-terminated. */
+ * and "after the conditions: none passed in a sample of ..." when none of the sample passed; "composed one by one; about 1007 before" when counted); with functions of the candidate
+ * "after the functions and the conditions" instead of "after the conditions". Both are NUL-terminated. */
 void mosaic_format_count(long double x, int digits, int whole, char *out, size_t cap);   /* x as a person reads it: whole (whole = 1, or below a million) or with `digits` significant digits (1.2e9) */
 /* A number written for an option, read strictly and with the same message in every program (the tool reads its options with it): all of the text, a number with decimals and
  * an exponent (MOSAIC_NUM_REAL: 0.5, 1e8; not 0x10, inf or nan), a whole number (MOSAIC_NUM_WHOLE: digits only) or a number of MB above 0 (MOSAIC_NUM_MB, with k, m or g after
@@ -157,6 +159,7 @@ typedef struct MosaicView {
     int nsets;                                  /* sets of the file (0: nothing to report) */
     int has_filter;                             /* the candidate has conditions beyond the length (on the whole string, or on the pieces that the sets gave to it) or functions: the composer checks them on the CPU (a device cannot apply them; mosaic_device_prepare says why) */
     int has_window;                             /* the length window of the candidate is set (len >= N, len <= N): candidates can be left out by it even when has_filter is 0 */
+    int has_functions;                          /* the candidate has functions: each candidate gives its variants, so the count before the conditions is also the count before them */
     long nunits;                                /* the units of work (mosaic_compose_unit; for a streamed set: its chunks, plus the one without it if it is optional) */
     int streaming;                              /* 1: a set is streamed (read from a file, generated on the fly, a text, picks): the units are chunks of it (mosaic_stream_*) */
     int stream_gen;                             /* what the streamed set is made of: MOSAIC_STREAM_* */
