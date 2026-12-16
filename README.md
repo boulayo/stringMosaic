@@ -1,5 +1,7 @@
 # StringMosaic
 
+[![test](https://github.com/boulayo/stringmosaic/actions/workflows/test.yml/badge.svg)](https://github.com/boulayo/stringmosaic/actions/workflows/test.yml)
+
 *Versione italiana: [README.it.md](README.it.md).*
 
 StringMosaic turns a short description of a list of strings into the strings themselves. You write a **sets file**: sets of words, the functions that

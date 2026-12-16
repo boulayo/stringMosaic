@@ -1,5 +1,7 @@
 # StringMosaic
 
+[![test](https://github.com/boulayo/stringmosaic/actions/workflows/test.yml/badge.svg)](https://github.com/boulayo/stringmosaic/actions/workflows/test.yml)
+
 *English version: [README.md](README.md).*
 
 StringMosaic trasforma una descrizione breve di un elenco di stringhe nelle stringhe stesse. Si scrive un **file degli insiemi**: insiemi di parole, le funzioni

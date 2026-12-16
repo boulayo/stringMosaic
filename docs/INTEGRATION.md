@@ -22,11 +22,14 @@ The module is one C file, `src/stringmosaic.c`, which includes all the others, a
   add_subdirectory(stringmosaic)                     # the module as a folder of the project
   # or:
   include(FetchContent)
-  FetchContent_Declare(stringmosaic GIT_REPOSITORY https://github.com/boulayo/stringmosaic GIT_TAG main)
+  FetchContent_Declare(stringmosaic GIT_REPOSITORY https://github.com/boulayo/stringmosaic GIT_TAG v0.17.0)
   FetchContent_MakeAvailable(stringmosaic)
 
   target_link_libraries(app stringmosaic)
   ```
+
+  Pin the version with its tag (`v0.17.0`; every version has one), not with a branch: the interface can change before version 1.0, and a tag always gives the
+  same sources.
 
   `examples/CMakeLists.txt` builds the examples this way. The tool and the tests are built only when the module is the main project (`STRINGMOSAIC_TOOL`,
   `STRINGMOSAIC_TESTS`).
