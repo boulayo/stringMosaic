@@ -1,0 +1,76 @@
+/* mosaic_internal.h - what the files of the module share (the host never includes it): the messages, the prototypes of the functions used before the file that defines them,
+ * and the small hot-path helpers. The prefix of a name says its topic (hc_ header, exp_ expansion, comb_ composite, pe_ pick engine, cm_ composer, ...): the
+ * table is in docs/INTEGRATION.md § A. The state of the sets is read through the macros of mosaic_state.h (SET, NEL, STEPS, ...). */
+#ifndef MOSAIC_INTERNAL_H
+#define MOSAIC_INTERNAL_H
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdint.h>
+#include <limits.h>
+
+/* ---- the messages of the module: errors, warnings and notes go to the host's callback (MosaicOptions.message), one line at a time, or to stderr.
+ * A print that does not end with a newline is a PART of a line: it waits in the context until the part that ends it (as it would on stderr). ---- */
+/* The context in use by this thread: the ONLY variable of the module outside the contexts. Written when a public function starts its work (and by the module's own threads), read
+ * only when the memory runs out, to send the message through that context and call its on_oom (the allocations do not carry the context). Per thread, so contexts in different
+ * threads do not see each other; tests/t_nostate.py allows this one name. */
+static _Thread_local MosaicCtx *mosaic_tls_cur;
+#define MOSAIC_CUR(c) (mosaic_tls_cur = (c))
+/* the level of a message from its first words (WARNING..., note: ...; the rest are errors, unless the caller said otherwise with mosaic_msg_tag) and the line of the sets file it names */
+static int msg_level_of(const char *s) {
+    if (!strncmp(s, "WARNING", 7)) return MOSAIC_LEVEL_WARNING;
+    if (!strncmp(s, "note:", 5)) return MOSAIC_LEVEL_NOTE;
+    return MOSAIC_LEVEL_ERROR;
+}
+static int msg_line_of(const char *s) {                                                  /* "sets: line 12: ...", "renders: [@renders], line 3: ..." */
+    const char *c = strchr(s, ':'); if (!c || c - s > 24) return 0;
+    c++; while (*c == ' ') c++;
+    if (*c == '[') { const char *k = strstr(c, "], line "); if (!k || k - c > 24) return 0; c = k + 2; }
+    if (strncmp(c, "line ", 5)) return 0;
+    return atoi(c + 5);
+}
+static void mosaic_vmsg_locked(MosaicCtx *sx, const char *fmt, va_list ap) {
+    va_list ap2; va_copy(ap2, ap); int need = vsnprintf(NULL, 0, fmt, ap); if (need < 0) { va_end(ap2); return; }
+    Sb *b = &sx->msgbuf;
+    if (b->n + (size_t)need + 1 > b->cap) { size_t nc = b->cap ? b->cap : 256; while (nc < b->n + (size_t)need + 1) nc *= 2; b->s = (char *)xrealloc(b->s, nc); b->cap = nc; }
+    vsnprintf(b->s + b->n, b->cap - b->n, fmt, ap2); va_end(ap2); b->n += (size_t)need;
+    if (b->n == 0 || b->s[b->n - 1] != '\n') return;                                   /* a part: the rest of the line will come */
+    b->s[--b->n] = 0;
+    for (char *p = b->s, *e; p; p = e ? e + 1 : NULL) {                                    /* one call per line */
+        e = strchr(p, '\n'); if (e) *e = 0;
+        int first = p[0] != ' ' || !sx->msg_level;                                         /* a line that starts with a space continues the message */
+        if (first) { sx->msg_level = sx->msg_plevel ? sx->msg_plevel : msg_level_of(p); sx->msg_code = sx->msg_pcode; sx->msg_line = msg_line_of(p); sx->msg_plevel = sx->msg_pcode = 0; }
+        if (sx->msg_level == MOSAIC_LEVEL_WARNING && ERR) continue;                    /* M2a-d: after an error the build goes on to its end, and its warnings say nothing more */
+        if (sx->msg_fn) { MosaicMessage m = { sx->msg_level, sx->msg_code, sx->msg_line, first, p }; sx->msg_fn(sx->msg_user, &m); }
+        else { fputs(p, stderr); fputc('\n', stderr); }
+    }
+    b->n = 0;
+}
+static void mosaic_vmsg(MosaicCtx *sx, const char *fmt, va_list ap) { sys_mutex_lock(&sx->msg_lock); mosaic_vmsg_locked(sx, fmt, ap); sys_mutex_unlock(&sx->msg_lock); }
+static void mosaic_msg(MosaicCtx *sx, const char *fmt, ...) { va_list ap; va_start(ap, fmt); mosaic_vmsg(sx, fmt, ap); va_end(ap); }
+/* the level and the code of the next message (the message that the next first line starts); without it the level comes from the text */
+static void mosaic_msg_tag(MosaicCtx *sx, int level, int code) { sx->msg_plevel = level; sx->msg_pcode = code; }
+
+/* ---- THE FUNCTIONS USED BEFORE THE FILE THAT DEFINES THEM: stringmosaic.c includes the files in the order of the pipeline (lexicon, syntax tree, expressions, the
+ * functions of the sets, the binder and the readers, the build, the composition), and these are the calls that go back, each for a reason ---- */
+/* -- mosaic_pieceexpr.h: count(P) of a text, evaluated by pe_xobj (and P on each piece by pe_xobj) -- */
+static long long pe_tcount(const XN *n, const char *text);
+/* -- mosaic_reader.h: a set written inside a condition or after 'sep' is read now as a header of its own (a recursion of the readers), and made ready -- */
+static int hdr_build(MosaicCtx *sx, const char *pre, struct AstTree *t, struct AstNode *x, int cur, char **paren, int sign);
+static int set_ready(MosaicCtx *sx, int j);
+/* -- mosaic_build.h: the readers build on demand the sets they name (a pool, sep NAME, a set in a condition: I1, H1), also while the file is read -- */
+static const char *set_cited(MosaicCtx *sx, int j, int owner);
+static int set_values(MosaicCtx *sx, int owner, int j, const char *w, int line, const char *use, int built);
+static void fx_srefs_where(MosaicCtx *sx, const StepFns *w, int owner);
+static void fx_resolve_change(MosaicCtx *sx, int i);
+/* -- mosaic_composite.h: a set built on demand can be a composite, whose components are built on demand in turn -- */
+static int comb_finish(MosaicCtx *sx, int x);
+/* -- mosaic_pdump.h: the tools of the tests, called from the readers and from build_all -- */
+static void pd_corpus_save(MosaicCtx *sx, const char *path);   /* MosaicTestOptions.dump_corpus: the copy of the sets text and of its data files */
+static void pd_corpus_data(MosaicCtx *sx, const char *rel);
+static void pd_stage(MosaicCtx *sx, FILE *o, const char *stage);   /* the structures of the readers, printed */
+
+/* ---- small hot-path helpers ---- */
+static unsigned exp_hash(const char *s) { unsigned h = 2166136261u; for (const unsigned char *p = (const unsigned char *)s; *p; p++) { h ^= *p; h *= 16777619u; } return h; }   /* FNV-1a: the hash of every table of strings in the module */
+
+#endif

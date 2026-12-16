@@ -1,0 +1,54 @@
+# The tests of StringMosaic at every push and pull request: built by its Makefile with no warning and tested on its tool (make test), on Linux with GCC, with Clang
+# and with AddressSanitizer + UBSan, on macOS with Clang and on Windows with MinGW-w64 (the checks of the object file, ELF only, are Linux's); and built with CMake,
+# with the examples as a program that adds the module with add_subdirectory. Python 3.13 has the Unicode of mosaic_unicode.h, which t_unicode compares with unicodedata.
+name: test
+on: [push, pull_request]
+jobs:
+  make:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, cc: gcc }
+          - { os: ubuntu-latest, cc: clang }
+          - { os: ubuntu-latest, cc: gcc, san: asan }
+          - { os: macos-latest, cc: clang }
+          - { os: windows-latest, cc: gcc }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: ${{ matrix.os == 'windows-latest' && 'msys2 {0}' || 'bash' }}
+    env:
+      PYTHONUTF8: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: msys2/setup-msys2@v2
+        if: runner.os == 'Windows'
+        with:
+          msystem: MINGW64
+          path-type: inherit
+          install: make mingw-w64-x86_64-gcc
+      - name: build
+        run: make CC=${{ matrix.cc }} SAN=${{ matrix.san }} 2>&1 | tee build.log && ! grep -i warning build.log
+      - name: test
+        run: make CC=${{ matrix.cc }} SAN=${{ matrix.san }} PYTHON=${{ runner.os == 'Windows' && 'python' || 'python3' }} test
+  cmake:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: the library and the tool
+        run: cmake -B build && cmake --build build 2>&1 | tee build.log && ! grep -i warning build.log
+      - name: the examples, with the module added by add_subdirectory
+        run: cmake -S examples -B build-examples && cmake --build build-examples 2>&1 | tee examples.log && ! grep -i warning examples.log
+      - name: an example at work
+        run: |
+          printf '[name] {anna, bob}\n[year] {1990, 2001}\n[candidate] cross(name, year)\n  sep {"", "-"}\n' > sets.txt
+          build-examples/all_strings sets.txt out.txt && test "$(wc -l < out.txt)" = 8
+      - name: the tests through ctest
+        run: ctest --test-dir build --output-on-failure

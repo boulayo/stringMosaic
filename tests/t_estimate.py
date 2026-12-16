@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+# Usage: python3 tests/t_estimate.py <stringmosaic>
+# The estimate of the number of candidates of a pick (used when the exact count would take too long): every problem below is estimated (--pick-budget 1 skips the exact count) and compared with its
+# exact count. The estimate must be within three times its own declared error (at least 12 %), and the error declared must be a small one: these rules prune well. The estimator is deterministic
+# (fixed seeds). Then the case that cannot be estimated well (the rules cut only at the end) must say so.
+import os, sys, subprocess, tempfile, re
+TOOL = os.path.abspath(sys.argv[1]); WORK = tempfile.mkdtemp(prefix='estimate_')
+ok = bad = 0
+def check(name, cond, note=''):
+    global ok, bad
+    print(('OK   ' if cond else 'FAIL ') + name + (' - ' + str(note)[:400] if (note and not cond) else ''), flush=True); ok += bool(cond); bad += not cond
+DECK = '[suit] {h, d, c, s}\n[value] {A, K, Q, J, 10, 9, 8, 7}\n'
+POINTS = 'case value when "A" then 11 when "K" then 4 when "Q" then 3 when "J" then 2 else 0 end'
+def pick(rules, size=5, repl='false', extra=''):
+    return DECK + '[h] pick %s from cross(value, suit)%s\n  sep {" "}\n%s%s' % (size, ' with replacement' if repl == 'true' else '', extra, ''.join('  where %s\n' % r for r in rules))
+PROBLEMS = [
+ ('combinations with a king', pick(['ascending(idx, strict)', 'count(value = "K") >= 1'])),
+ ('combinations, two spades and a pair of values', pick(['ascending(idx, strict)', 'count(suit = "s") >= 2', 'groups(value, 2) >= 1'])),
+ ('arrangements with a bounded sum', pick(['sum(%s) <= 9' % POINTS], size=4)),
+ ('arrangements, a flush', pick(['count(distinct suit) = 1'], size=4)),
+ ('two ordered groups of three', pick(['ascending(idx, segment)', 'count(value = "K") >= 1'], size=6, extra='  sep {" / "} at n = 6 and pos = 3\n')),
+ ('with replacement, bounded copies', pick(['count(value = "A") <= 2', 'count(suit = "s") >= 1'], size=4, repl='true')),
+ ('a pattern', pick(['pattern((value = "K") . . (suit = "s")+)'], size=5)),
+ ('an exact sum', pick(['sum(%s) = 11' % POINTS], size=3)),
+]
+def run(text, *knobs):
+    p = os.path.join(WORK, 's.txt'); open(p, 'w', encoding='utf-8').write(text)
+    return subprocess.run([TOOL, '--sets', p, '--count'] + list(knobs), capture_output=True, text=True, errors='replace', cwd=WORK, timeout=600)
+for name, text in PROBLEMS:
+    ex = run(text, '--pick-budget', '2000000000'); es = run(text, '--pick-budget', '1', '--pick-stats')
+    m1 = re.search(r'^candidates: (\d+)', ex.stdout, re.M); m2 = re.search(r'^candidates: (\d+)', es.stdout, re.M); m3 = re.search(r'ESTIMATE (\d+) weighted leaves, error ([0-9.]+)%', es.stderr)
+    if not (m1 and m3): check(name, False, (ex.stdout[-100:], es.stdout[-100:], es.stderr[-300:])); continue
+    exact, est, err = int(m1.group(1)), int(m3.group(1)), float(m3.group(2)) / 100
+    said = [l for l in es.stderr.split('\n') if re.search(r'\d candidates', l)]                         # E15: estimated, then collected in memory: the count is exact and says so
+    check('%s: collected in memory, the count is the exact one and is not called an estimate' % name, m2 and int(m2.group(1)) == exact and said and 'about' not in said[0] and 'estimated' not in es.stderr, (m2 and m2.group(1), said, es.stderr[-200:]))
+    dev = abs(est - exact) / exact if exact else abs(est)
+    check('%s: exact %d, estimated %d (%.1f%%, declared error %.1f%%)' % (name, exact, est, 100 * dev, 100 * err), exact > 0 and dev <= max(0.12, 3 * err) and err <= 0.30, (exact, est, err))
+# the two examples of the guide, in the SQL-like language, with their exact counts (computed by dynamic programming): the estimate is accurate and not declared unreliable
+CARDS = [v + s for v in 'A K Q J 10 9 8 7 6 5 4 3 2'.split() for s in '\u2665\u2666\u2663\u2660']
+HAND = '[deck] {%s}\n[hand] pick 10 from deck\n  where count(in {Q\u2666}) = 1\n  where count(like "K%%") >= 3\n  where count(like "J%%") >= 1\n  where count(like "%%\u2660") >= 2\n  sep {" "}\n  sep {" / "} at pos in {3, 7}\n  where ascending(idx, segment)\n' % ', '.join(CARDS)
+PAIRS7 = '[value] {A, K, Q, J, 10, 9, 8, 7, 6, 5, 4, 3, 2}\n[suit] {\u2665, \u2666, \u2663, \u2660}\n[hand] pick 14 from cross(value, suit)\n  where count(*) in {0, 2, 4} per value\n  sep {" "}\n  sep {" / "} at pos % 2 = 0\n  where ascending(idx)\n'
+for name, text, exact in (('10 cards of 52 with 4 conditions and 3-4-3 groups', HAND, 60749812200), ('7 pairs out of 52 cards (13 joint conditions)', PAIRS7, 563228952)):
+    es = run(text, '--pick-budget', '1', '--pick-stats')
+    m = re.search(r'ESTIMATE (\d+) weighted leaves, error ([0-9.]+)%', es.stderr)
+    if not m: check(name, False, es.stderr[-300:]); continue
+    est, err = int(m.group(1)), float(m.group(2)) / 100; dev = abs(est - exact) / exact
+    check('%s: exact %d, estimated %d (%.1f%%, declared error %.1f%%), not declared unreliable' % (name, exact, est, 100 * dev, 100 * err), dev <= max(0.15, 3 * err) and err <= 0.30 and 'UNRELIABLE' not in es.stderr, (exact, est, err, es.stderr[-200:]))
+# the rules cut only at the end: the program says the estimate is unreliable (the pairs of the same value in two groups, with 13 conditions that look at the whole pick, are such a case)
+vals = ['A', 'K', 'Q', 'J', '10', '9', '8', '7', '6', '5', '4', '3', '2']
+hard = '[suit] {h, d, c, s}\n[value] {%s}\n[h] pick 14 from cross(value, suit)\n  sep {" "}\n  sep {" / "} at n = 14 and pos %% 2 = 0\n  where ascending(idx)\n%s' % (', '.join(vals), ''.join('  where count(value = "%s") in {0, 2, 4}\n' % v for v in vals))
+r = run(hard)
+check('rules that cut only at the end: declared unreliable (or accurate)', 'UNRELIABLE ESTIMATE' in r.stderr or re.search(r'error about [0-9]+%', r.stderr) is not None, r.stderr[-400:])
+check('the count of that case finishes in reasonable time', r.returncode == 0)
+# long picks (more than 32 objects: the stratified estimate). A plan whose first positions allow nothing has no leaves: an exact zero, not a crash (division by zero); the error declared
+# comes from the variance of the probes: a rule that few random paths satisfy is declared unreliable, or is within three times its error
+LONG = '[p] {a, b}\n[x] pick {33, 34} from p with replacement\n  where n = 33 or count(pos = 1 and idx = 1) + count(pos = 1 and idx = 2) = 0\n'
+r = run(LONG)
+m = re.search(r'^candidates: (\d+)', r.stdout, re.M)
+check('a long pick with a plan that has no leaves: 2^33 candidates, no crash', r.returncode == 0 and m and int(m.group(1)) == 2 ** 33, (r.returncode, r.stdout[-100:], r.stderr[-300:]))
+RUNS = '[p] {a, b, c}\n[x] pick 40 from p with replacement\n  where count(u, v, pos(v) = pos(u) + 1 and u = v) = 30\n'           # 10 runs: C(39, 9) * 3 * 2^9
+exact = 211915132 * 3 * 2 ** 9
+r = run(RUNS)
+m = re.search(r'^candidates: (\d+)', r.stdout, re.M); e = re.search(r'error about (\d+)%', r.stderr)
+dev = abs(int(m.group(1)) - exact) / exact if m else 1e9
+check('a long pick whose rule few probes satisfy: the estimate is declared unreliable, or within three times its error (%.0f%% off)' % (100 * dev),
+      r.returncode == 0 and m and ('UNRELIABLE' in r.stderr or (e and dev <= 3 * max(int(e.group(1)), 1) / 100.0)), (r.stdout[-100:], r.stderr[-300:]))
+# the sample of the on-the-fly generation must not fall in step with the structure of a cross: 17576 concatenations of cross(l, l, l), those ending in z are 676 and the sample once saw none
+def stream_count(text, budget='1k'):
+    p = os.path.join(WORK, 'st.txt'); open(p, 'w', encoding='utf-8').write(text)
+    r = subprocess.run([TOOL, '--sets', p, '--count', '--ram-budget', budget], capture_output=True, text=True, errors='replace', cwd=WORK, timeout=600)
+    m = re.search(r'^candidates: (\d+)', r.stdout, re.M); return (int(m.group(1)) if m else None), r
+for cond, exact in (('like "%z"', 676), ('like "a%" or like "%z"', 1326)):
+    c, r = stream_count('[l] {range(a, z)}\n[w] cross(l, l, l) where(%s)\n' % cond)
+    check('a streamed cross(l, l, l) where(%s): estimated %s, exact %d' % (cond, c, exact), c is not None and 0.7 * exact <= c <= 1.4 * exact, (r.stdout[-200:], r.stderr[-200:]))
+print('\n=== %d OK, %d FAIL ===' % (ok, bad)); sys.exit(1 if bad else 0)
