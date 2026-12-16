@@ -85,18 +85,37 @@ want = tool(E33, '--list', '10').stdout
 for name in ('c', 'C'): r = tool(E33, '--set', name, '--list', '10'); check('E33: --set %s, the name of the candidate written as a cross: the candidates' % name, r.returncode == 0 and r.stdout == want and want.split()[-4:] == ['a1', 'A1', 'b1', 'B1'], (r.stdout, r.stderr[-200:]))
 r = tool(E33.replace(' uppercase', ''), '--set', 'c', '--list', '10', '--quiet'); check('E33: --set with the name of the candidate also without functions', r.returncode == 0 and r.stdout.split() == ['a1', 'b1'], (r.stdout, r.stderr[-200:]))
 r = tool('[w] {"a\\tb\\u0001c", "A♥"}\n', '--dump'); check('D3: --dump prints the elements with the rule of --list (A♥ as it is, a tab and a control character as escapes)', r.returncode == 0 and 'a\\tb\\x01c\nA♥\n' in r.stdout, (r.stdout[:200], r.stderr[-200:]))
-# Y15: --help lists the options (exit code 0), and the README files of the module name every option of its first part (those that are not for the tests) and no
-# option that does not exist; every option with a value says so when the value is missing
-r = subprocess.run([CLI, '--help'], capture_output=True, text=True); names = set(re.findall(r'(?<![\w-])--[a-z][\w-]*', r.stdout))
-main_names = set(re.findall(r'(?<![\w-])--[a-z][\w-]*', r.stdout.split('For the tests of the module')[0]))
+# Y15: --help lists the options for who uses the tool (exit code 0), --help-tests those for the tests (SM-i), and the README files of the module name every option of
+# --help and no other one; every option with a value says so when the value is missing
+r = subprocess.run([CLI, '--help'], capture_output=True, text=True); names = main_names = set(re.findall(r'(?<![\w-])--[a-z][\w-]*', r.stdout))
+rt = subprocess.run([CLI, '--help-tests'], capture_output=True, text=True); test_names = set(re.findall(r'(?<![\w-])--[a-z][\w-]*', rt.stdout))
+check('SM-i: --help names --help-tests and no option of the tests; --help-tests lists them', r.returncode == rt.returncode == 0 and '--help-tests' in names and not (test_names & names - {'--list', '--count', '--dump'})
+      and {'--text-mode', '--pick-budget', '--twice', '--contexts', '--parse-dump', '--parse-ast'} <= test_names, (sorted(names), sorted(test_names)))
 for doc in ('README.md', 'README.it.md'):
     got = set(re.findall(r'(?<![\w-])--[a-z][\w-]*', open(os.path.join(MOD, doc), encoding='utf-8').read()))
     check('Y15: %s names every option of --help that is not for the tests, and only options of --help' % doc, r.returncode == 0 and len(main_names) > 12 and main_names <= got <= names,
           (r.returncode, sorted(main_names - got), sorted(got - names)))
-valued = re.findall(r'(--[a-z][\w-]*) (?:N|X|FILE|NAME|MB|1\|2)\b', r.stdout)
+valued = re.findall(r'(--[a-z][\w-]*) (?:N|X|FILE|NAME|MB|1\|2)\b', r.stdout + rt.stdout)
 wrong = [n for n in valued if (lambda q: q.returncode != 2 or 'option %s is missing its value' % n not in q.stderr)(subprocess.run([CLI, n], capture_output=True, text=True))]
 check('Y15: every option of --help that takes a value (%d): "option --X is missing its value" without it' % len(valued), len(valued) >= 10 and not wrong, wrong)
 r = subprocess.run([CLI, '--bogus'], capture_output=True, text=True); check('Y15: an unknown option: exit code 2, and where the options are', r.returncode == 2 and 'stringmosaic --help' in r.stderr, (r.returncode, r.stderr))
+# SM-i: the sets file alone: every candidate on stdout (with --threads 1 the lines of --list in their order, with more threads the same lines), the summary on stderr
+# (--quiet: only the count); no sets file: a short message and the usage, exit code 2
+hello = os.path.join(MOD, 'examples', 'hello.txt')
+def plain(*args):
+    q = subprocess.run([CLI] + list(args), capture_output=True, timeout=300); q.stdout = q.stdout.replace(b'\r\n', b'\n'); return q
+want = plain('--list', '1000', hello).stdout; r1 = plain('--threads', '1', hello); r4 = plain('--threads', '4', hello); rq = plain('--quiet', hello)
+check('SM-i: the sets file alone, --threads 1: every candidate on stdout, the lines of --list in their order', r1.returncode == 0 and r1.stdout == want and want.count(b'\n') == 16, (r1.returncode, r1.stdout[:200]))
+check('SM-i: the sets file alone, --threads 4: the same lines', r4.returncode == 0 and sorted(r4.stdout.split(b'\n')) == sorted(want.split(b'\n')), r4.stdout[:200])
+check('SM-i: the summary of the sets on stderr; --quiet leaves only the count', re.search(rb'(?m)^  name +4\b', r1.stderr) and b'20 candidates' in r1.stderr and rq.returncode == 0
+      and sorted(rq.stdout.split(b'\n')) == sorted(want.split(b'\n')) and b'name' not in rq.stderr and b'20 candidates' in rq.stderr, (r1.stderr[-300:], rq.stderr[-300:]))
+r = tool('[c] {a, b}\n[w] pick 2 from c\n  sep {-}\n[x] {z}\n', '--set', 'w', '--quiet'); check('SM-i: --set alone: the elements of the set on stdout', r.returncode == 0 and sorted(r.stdout.split()) == ['a-b', 'b-a'], (r.stdout, r.stderr[-200:]))
+r = subprocess.run([CLI], capture_output=True, text=True); check('SM-i: no sets file: a short message, the usage, exit code 2', r.returncode == 2 and 'no sets file' in r.stderr and 'usage: stringmosaic' in r.stderr and not r.stdout, (r.returncode, r.stderr))
+r = subprocess.run([CLI, '--quiet', '--threads', '2'], capture_output=True, text=True); check('SM-i: options without a sets file: the same message', r.returncode == 2 and 'no sets file' in r.stderr, (r.returncode, r.stderr))
+r = subprocess.run([CLI, '--contexts', '2', hello], capture_output=True, text=True); check('SM-i: --contexts compares --list, --count or --dump: without them exit code 2', r.returncode == 2 and '--list, --count or --dump' in r.stderr, (r.returncode, r.stderr))
+if os.path.exists('/dev/full'):
+    with open('/dev/full', 'wb') as full: r = subprocess.run([CLI, hello], stdout=full, stderr=subprocess.PIPE, text=True)
+    check('SM-i: every candidate on a full standard output: exit code 2, "cannot write the standard output"', r.returncode == 2 and 'cannot write the standard output' in r.stderr, (r.returncode, r.stderr[-200:]))
 # Y13: the tool gives the variable MOSAIC_DUMP_CORPUS to the module (MosaicTestOptions.dump_corpus), which copies there the sets text it reads (tests/collect_corpus.py)
 cd = os.path.join(W, 'corpus'); p = os.path.join(W, 'c.txt'); open(p, 'w').write('[a] {x}\n')
 r = subprocess.run([CLI, '--list', '1', p], capture_output=True, text=True, env=dict(os.environ, MOSAIC_DUMP_CORPUS=cd))

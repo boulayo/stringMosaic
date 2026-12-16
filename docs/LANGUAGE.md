@@ -2943,7 +2943,8 @@ pad(count(in v) + 4, 0)
   thread, the units of work one after the other: it is how the module works, not a rule of the language. The set that is streamed from a file (§ 2.4; or generated on the fly, or a union read part by part) is read **once**, piece by piece, and the candidates of
   each piece (with every direction, separator and combination of the other sets) come out before those of the next piece; the candidates without an optional streamed set come
   last. For `[a] ?` with the elements `x`, `y` and `[f] file(…)` with the lines `p1`, `p2`: `p1 xp1 yp1 p2 xp2 yp2 …`, not `p1 p2 xp1 xp2 …`.
-* **The sets file** is the one on the command line (`stringmosaic … FILE`, or `--sets FILE`); without it the tool reads `config_sets.txt` in the current folder.
+* **The sets file** is the one on the command line (`stringmosaic … FILE`, or `--sets FILE`). Without `--list`, `--count`, `--out` and `--dump` the tool writes every
+  candidate on the standard output, one per line as `--list` writes them, with all the cores (`--threads 1`: in the order of `--list`).
 
 ### 9.2 Memory: in memory or on the fly
 

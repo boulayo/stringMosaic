@@ -1,10 +1,11 @@
 /* stringmosaic_cli.c - the command-line tool of StringMosaic: reads a sets file and prints its candidates, their number or its sets.
- * It uses only the public interface (stringmosaic.h; stringmosaic_testing.h for the test option --text-mode), so it is also the complete example of how a
+ * It uses only the public interface (stringmosaic.h; stringmosaic_testing.h for the options of the tests), so it is also the complete example of how a
  * program uses the library.
  *
- *   stringmosaic [OPTIONS] [SETS_FILE]: the options are in the table OPTS below, which --help prints; tests/parse_diff.py compares two builds with --parse-dump,
- *   tests/t_ast.py runs --parse-ast.
- * Exit code: 0 = ok, 2 = error in the options, in the sets file or in writing --out (the message is on stderr), 3 = out of memory or different results. */
+ *   stringmosaic [OPTIONS] SETS_FILE: the options are in the table OPTS below, which --help and --help-tests print; tests/parse_diff.py compares two builds with
+ *   --parse-dump, tests/t_ast.py runs --parse-ast.
+ * Exit code: 0 = ok, 2 = error in the options, in the sets file or in writing the candidates (the message is on stderr), 3 = out of memory or (--twice, --contexts)
+ * different results. */
 #include <errno.h>
 #include <limits.h>
 #include <stdio.h>
@@ -102,7 +103,7 @@ static int run(const Args *a, FILE *out, FILE *err) {
     MosaicCtx *m = mosaic_new(&o); if (!m) return 3;
     mosaic_set_test_options(m, &a->t);
     int rc = mosaic_build(m) ? 2 : 0;
-    if (rc == 0 && !a->list && !a->count && !a->outp) mosaic_dump(m, out, a->dump);   /* --count wins over --list and --out */
+    if (rc == 0 && a->dump && !a->list && !a->count && !a->outp) mosaic_dump(m, out, 1);   /* --count wins over --list and --out, the three over --dump */
     else if (rc == 0) {
         const MosaicView *v = mosaic_view(m);
         if (mosaic_prepare(m, a->quiet)) rc = 2;                               /* a set that is not in memory counted and cut into units; the plan of the assembly */
@@ -133,10 +134,10 @@ static int run(const Args *a, FILE *out, FILE *err) {
             else if (v->stream_gen == MOSAIC_STREAM_PICKS && v->ncand_estimated) fprintf(err, "(candidate count estimated by random sampling: error about %.0f%%)\n", 100.0 * v->ncand_relerr < 1.0 ? 1.0 : 100.0 * v->ncand_relerr);
             if (cest == estimated && v->stream_varest) fprintf(err, "(the functions or the where lines of the streamed set were measured on a sample of its elements: the count is an estimate, error about %.0f%%)\n", 100.0 * v->ncand_relerr < 1.0 ? 1.0 : 100.0 * v->ncand_relerr);
             if (a->count) fprintf(out, "candidates: %.0Lf\n", n);
-            else if (!a->list) {                                                 /* --out alone: every candidate, by --threads threads, in blocks */
+            else if (!a->list) {                                                 /* every candidate (to stdout or --out), by --threads threads, in blocks */
                 long long w = mosaic_compose_to_file(m, a->threads, out);
-                if (w < 0) { fprintf(err, "cannot write %s\n", a->outp); rc = 2; }
-                else if (!a->quiet) fprintf(err, "%lld candidate%s written to %s\n", w, w == 1 ? "" : "s", a->outp);
+                if (w < 0) { fprintf(err, "cannot write %s\n", a->outp ? a->outp : "the standard output"); rc = 2; }
+                else if (!a->quiet && a->outp) fprintf(err, "%lld candidate%s written to %s\n", w, w == 1 ? "" : "s", a->outp);
             } else {
                 ListState L = { out, 0, a->limit, NULL };
                 MosaicComposer *k = mosaic_composer_new(m, on_candidate, on_skip, &L, 0); L.k = k;
@@ -167,38 +168,42 @@ static long double num(const char *opt, const char *v, int kind, long double lo,
  * argument through this table, so an unknown name and a missing value are the same two errors for every option */
 typedef struct { const char *name, *arg, *help; } Opt;
 static const Opt OPTS[] = {
-    { "--list", "N", "the first N candidates, one per line: the UTF-8 characters as they are, \\\\ \\n \\r \\t and \\xHH for the other bytes" },
-    { "--out", "FILE", "the lines of --list into FILE; without --list every candidate, composed by --threads threads (the blocks of lines in the order they are finished; --threads 1: in the order of --list)" },
+    { "--list", "N", "only the first N candidates, in their order" },
+    { "--out", "FILE", "the candidates into FILE instead of stdout (\"N candidates written to FILE\" on stderr)" },
     { "--count", "", "the summary on stderr and \"candidates: N\" on stdout: the candidates that pass the length window and the conditions" },
     { "--count-exact", "", "--count composing every candidate, however many (by default only up to --count-limit)" },
     { "--count-limit", "N", "with --count: the most candidates before the conditions that are counted exactly; above, an estimate (default 1e8)" },
     { "--count-sample", "N", "with --count: the candidates the estimate looks at (default 1e6)" },
-    { "--explain", "", "with --list or --count: also the memory plan and the assembly" },
-    { "--quiet", "", "with --list: no summary of the sets" },
-    { "--dump", "", "every set with its role and its elements, one per line (without --list, --count, --dump: every set with its role and size)" },
-    { "--set", "NAME", "one set alone (MosaicOptions.only_set): with --list and --count its elements after its functions, not the candidates" },
-    { "--sets", "FILE", "the sets file, also written alone (default: config_sets.txt in the current folder)" },
+    { "--explain", "", "the summary has also the memory plan and the assembly" },
+    { "--quiet", "", "no summary of the sets on stderr" },
+    { "--dump", "", "instead of the candidates, every set with its role and its elements, one per line" },
+    { "--set", "NAME", "one set alone (MosaicOptions.only_set): the candidates are its elements after its functions" },
+    { "--sets", "FILE", "the sets file, also written alone" },
     { "--ram-budget", "MB", "the memory budget for the variants of the sets (also 0.5, 512k, 2g); default 80% of the free RAM" },
-    { "--threads", "N", "the threads for the module's own parallel work and for --out (default 0: all the CPUs)" },
+    { "--threads", "N", "the threads that write every candidate and do the module's own parallel work (default 0: all the CPUs)" },
     { "--version", "", NULL }, { "--help", "", "the version; this list" },
-    { NULL, NULL, "For the tests of the module (stringmosaic_testing.h):" },
+    { "--help-tests", "", "the options for the tests of the module" },
+    { NULL, NULL, "stringmosaic %s - the options for the tests of the module (stringmosaic_testing.h):" },
     { "--text-mode", "1|2", "the sorted index (1) or the positional mode (2) of text(...)" },
     { "--pick-budget", "N", NULL }, { "--pick-unit-size", "X", NULL }, { "--pick-stats", "", NULL }, { "--pick-strict", "", NULL }, { "--pick-no-prune", "", NULL },
     { "--pick-no-absorb", "", "the knobs of the picks" },
-    { "--twice", "", NULL }, { "--contexts", "N", "the whole run in two contexts one after the other, or in N contexts in N threads at once: the results must be the same (else exit code 3)" },
+    { "--twice", "", NULL }, { "--contexts", "N", "the whole run of --list, --count or --dump in two contexts one after the other, or in N contexts in N threads at once: the results must be the same (else exit code 3)" },
     { "--parse-dump", "", "what the readers built from the file and the messages, deterministically (one thread and 256 MB unless given)" },
     { "--parse-ast", "FILE", "every line START TEXT of FILE read by the parser of the syntax tree: the tree, its canonical text and the round trip, or the error" },
 };
-static void print_help(void) {
-    printf("stringmosaic %s - the candidates of a sets file (the language: docs/LANGUAGE.md)\nusage: stringmosaic [OPTIONS] [SETS_FILE]\n", mosaic_version());
-    char names[160] = "";                                                     /* the options of one line */
+static void print_help(int tests) {                                          /* tests = 0: the options for who uses the tool (--help); 1: those for the tests (--help-tests) */
+    if (!tests) printf("stringmosaic %s - the candidates of a sets file (the language: docs/LANGUAGE.md)\nusage: stringmosaic [OPTIONS] SETS_FILE\n"
+                       "Every candidate on stdout, one per line (the UTF-8 characters as they are, \\\\ \\n \\r \\t and \\xHH for the other bytes), written by --threads threads\n"
+                       "(the blocks of lines in the order they are finished; --threads 1: the order of --list); the summary of the sets and the count on stderr.\n", mosaic_version());
+    char names[160] = ""; int part = 0;                                       /* the options of one line; part 1: after the heading of the tests */
     for (size_t k = 0; k < sizeof OPTS / sizeof *OPTS; k++) {
         const Opt *o = &OPTS[k]; size_t n = strlen(names);
-        if (!o->name) { printf("%s\n", o->help); continue; }
+        if (!o->name) { part = 1; if (tests) { printf(o->help, mosaic_version()); putchar('\n'); } continue; }
+        if (part != tests) continue;
         snprintf(names + n, sizeof names - n, "%s%s%s%s", n ? ", " : "", o->name, *o->arg ? " " : "", o->arg);
         if (o->help) { if (strlen(names) > 20) printf("  %s\n%23s", names, ""); else printf("  %-21s", names); puts(o->help); names[0] = 0; }
     }
-    printf("Exit code: 0 = ok, 2 = an error in the options, in the sets file or in writing --out (the message is on stderr), 3 = out of memory or different results.\n");
+    if (!tests) printf("Exit code: 0 = ok, 2 = an error in the options, in the sets file or in writing the candidates (the message is on stderr), 3 = out of memory.\n");
 }
 int main(int argc, char **argv) {
     setvbuf(stderr, NULL, _IONBF, 0);                       /* the standard error without a buffer, as C wants it: on Windows it has one when it goes to a file, lost if the process dies */
@@ -213,7 +218,7 @@ int main(int argc, char **argv) {
         if (!o) { a.file = s; continue; }
         if (*o->arg) { if (i + 1 >= argc) { fprintf(stderr, "option %s is missing its value\n", s); return 2; } v = argv[++i]; }
         if (!strcmp(s, "--version")) { printf("stringmosaic %s\n", mosaic_version()); return 0; }
-        else if (!strcmp(s, "--help")) { print_help(); return 0; }
+        else if (!strcmp(s, "--help") || !strcmp(s, "--help-tests")) { print_help(!strcmp(s, "--help-tests")); return 0; }
         else if (!strcmp(s, "--list")) { a.list = 1; a.limit = (uint64_t)num(s, v, MOSAIC_NUM_WHOLE, 1, 1e18L); }
         else if (!strcmp(s, "--count")) a.count = 1;
         else if (!strcmp(s, "--count-exact")) a.count = a.count_exact = 1;
@@ -239,11 +244,11 @@ int main(int argc, char **argv) {
         else if (!strcmp(s, "--out")) a.outp = v;
         else if (!strcmp(s, "--ram-budget")) { a.ram = (uint64_t)(num(s, v, MOSAIC_NUM_MB, 0, 1e12L) * 1048576.0L); if (!a.ram) a.ram = 1; }   /* MB, or with k m g */
     }
-    if (!a.file) a.file = "config_sets.txt";                       /* the default name */
     a.t.dump_corpus = getenv("MOSAIC_DUMP_CORPUS");                /* the corpus of the tests of the readers (tests/collect_corpus.py) */
     if (a.past) return run_parse_ast(&a, stdout);
+    if (!a.file) { fprintf(stderr, "no sets file\nusage: stringmosaic [OPTIONS] SETS_FILE   (stringmosaic --help lists the options)\n"); return 2; }
     if (a.pdump) return run_parse_dump(&a, stdout);
-    if (a.outp && (twice || nctx)) { fprintf(stderr, "--out does not go with --twice or --contexts\n"); return 2; }
+    if ((twice || nctx) && (a.outp || !(a.list || a.count || a.dump))) { fprintf(stderr, "--twice and --contexts compare the output of --list, --count or --dump\n"); return 2; }
     if (a.outp && !a.count) {                                       /* (--count wins over --out, as over --list) */
         FILE *f = utf8_fopen(a.outp); if (!f) { fprintf(stderr, "cannot open %s\n", a.outp); return 2; }
         int rc = run(&a, f, stderr);

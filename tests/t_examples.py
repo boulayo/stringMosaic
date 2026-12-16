@@ -4,7 +4,7 @@
 # every .txt of a FOLDER) named on the command line, and compares the results with those written in them: so the documentation cannot say one thing and the program do another.
 # A .txt without '#>' lines is a data file (examples/word_list.txt, the texts of text(...)), not an example: it is skipped, and a folder with none is not an error.
 #
-# An example is a sets file (same format as config_sets.txt, 3.0 syntax) with extra special comment lines that start with '#>':
+# An example is a sets file with extra special comment lines that start with '#>':
 #     #> elements: ab | AB | ax        the candidates are EXACTLY these, in this order (the order of --list; entries separated by " | ")
 #     #> order: any                    the order of '#> elements' is not part of the contract (the substrings of a text): only the set is compared
 #     #>+ ax | xb                      continues the previous line

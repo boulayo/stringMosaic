@@ -52,14 +52,15 @@ an example for every rule (the tests run them all).
 git clone https://github.com/boulayo/stringmosaic
 cd stringmosaic
 make
-build/stringmosaic --list 100 examples/hello.txt
+build/stringmosaic examples/hello.txt
 ```
 
 `make` needs a C compiler (GCC or Clang; MinGW-w64 on Windows) and builds `build/libstringmosaic.a` and `build/stringmosaic`. The tool:
 
 ```
-stringmosaic --list 100 my_sets.txt                  the first 100 candidates, one per line (a newline in a candidate is written \n, a byte that is not UTF-8 \xHH)
-stringmosaic --out all.txt my_sets.txt               every candidate into all.txt, with all the cores (--threads N: N threads; --threads 1: in the order of --list)
+stringmosaic my_sets.txt > all.txt                   every candidate, one per line, with all the cores (--threads N: N threads; --threads 1: in the order of --list)
+stringmosaic --list 100 my_sets.txt                  the first 100 candidates (a newline in a candidate is written \n, a byte that is not UTF-8 \xHH)
+stringmosaic --out all.txt my_sets.txt               every candidate into all.txt, and how many on stderr
 stringmosaic --count my_sets.txt                     how many candidates pass the conditions ("candidates: N" on stdout; --count-exact, --count-limit N, --count-sample N)
 stringmosaic --set word --list 10 my_sets.txt        the set word alone: its elements after its functions
 stringmosaic --explain --count my_sets.txt           also the memory plan and how the candidates are assembled
@@ -67,7 +68,7 @@ stringmosaic --dump my_sets.txt                      every set with its role and
 ```
 
 Also `--quiet` (no summary of the sets on stderr), `--sets FILE`, `--ram-budget MB` (the memory the sets may take; default 80% of the free RAM),
-`--threads N` (0 = all the CPUs, the default), `--version` and `--help`.
+`--threads N` (0 = all the CPUs, the default), `--version` and `--help` (`--help-tests`: the options for the tests of the module).
 
 ## Use it in a program
 
