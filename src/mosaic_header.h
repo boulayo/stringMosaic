@@ -190,7 +190,7 @@ static int hb_trail(MosaicCtx *sx, const AstTree *t, const AstNode *L, int *epos
 /* a CombSpec as the header built it (its items, their lists, its separators); the clauses under the header (where, sep ... at) come later and are freed by rel_comb */
 static void comb_spec_free(CombSpec *cs) {
     if (!cs) return;
-    for (int i = 0; i < cs->nit; i++) { free(cs->it[i].lit); free(cs->it[i].tok); hc_items_free(cs->it[i].inl, cs->it[i].ninl); }
+    for (int i = 0; i < cs->nit; i++) { free(cs->it[i].lit); free(cs->it[i].tok); free(cs->it[i].txt); hc_items_free(cs->it[i].inl, cs->it[i].ninl); }
     free(cs->it); hc_items_free(cs->sep, cs->nsep); free(cs);
 }
 static void hc_free(HdrCanon *o) {
@@ -402,6 +402,7 @@ static int hc_component(HB *H, CombSpec *cs, AstNode *a, const char *w) {
         int nu = 0; PkHash u = { NULL, NULL, 0, 0 }; for (int e = 0; e < ni; e++) if (pkh_get(&u, inl[e]) >= 0) free(inl[e]); else { pkh_put(&u, inl[e], 0); inl[nu++] = inl[e]; }
         pkh_free(&u);
         if (nu == 1) { it.lit = inl[0]; free(inl); } else { it.inl = inl; it.ninl = nu; }
+        it.txt = hb_span(H->t, a->pos, (int)(ast_end(H->t->src, a) - H->t->src));
     } else if (!(it.tok = hc_setname(H, a))) goto out;
     if (cs->nit > 0 && !cs->perm && hc_citem_same(&cs->it[cs->nit - 1], &it)) {       /* equal and adjacent components (a, a?, a?) = a single component from 1 to 3 times: same string, but without duplicates to discard */
         CItem *pv = &cs->it[cs->nit - 1]; pv->lo += it.lo; pv->hi += it.hi;
@@ -410,7 +411,7 @@ static int hc_component(HB *H, CombSpec *cs, AstNode *a, const char *w) {
     }
     cs->it = (CItem *)xrealloc(cs->it, sizeof(CItem) * (size_t)(cs->nit + 1)); cs->it[cs->nit++] = it; memset(&it, 0, sizeof it); rc = 0;
 out:
-    free(it.tok); free(it.lit); hc_items_free(it.inl, it.ninl); return rc;
+    free(it.tok); free(it.lit); free(it.txt); hc_items_free(it.inl, it.ninl); return rc;
 }
 /* the argument i of g as a list (its node is a list in braces) or as one text. i < 0 (not written): NULL items, 0; -2 = error */
 static int hc_arg_list(HB *H, const HcArgs *g, int i, char ***it, int *ni, const char *fname) {

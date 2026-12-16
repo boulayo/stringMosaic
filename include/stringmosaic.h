@@ -219,8 +219,8 @@ void mosaic_composer_stop(MosaicComposer *k);               /* the walk of this 
 typedef int (*MosaicBlockFn)(void *user, const char *lines, size_t bytes, uint64_t nlines);
 uint64_t mosaic_compose_parallel(MosaicCtx *c, int threads, MosaicBlockFn fn, void *user);
 long long mosaic_compose_to_file(MosaicCtx *c, int threads, FILE *out);   /* the same into a file, one fwrite per block: the lines written, or -1 if a write failed */
-/* How the candidate being handed out was made: its pieces with their sets (a set in parentheses by its text, as mosaic_print_sets: "(word uppercase) = \"X\""; for a piece
- * made by a traced hash function, the string hashed: "word = sha1(\"abc\")"),
+/* How the candidate being handed out was made: its pieces with their sets (a set in parentheses by its text, as mosaic_print_sets: "(word uppercase) = \"X\""; a list
+ * in braces as it is written: "{x, y} = \"y\""; for a piece made by a traced hash function, the string hashed: "word = sha1(\"abc\")"),
  * the separator, the tail, the direction. Only inside the candidate callback of k; st = the stream cursor the piece of a streamed set came from (NULL if none).
  * Writes a line into out (cap bytes), returns its length (-1: nothing to explain). A host that tries the candidates in batches, or on a device, learns which candidate
  * it wanted only later: it composes that unit again with a composer whose callback compares the strings and calls this on the match (then mosaic_composer_stop, and mosaic_stream_stop). */

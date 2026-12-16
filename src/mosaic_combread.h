@@ -38,7 +38,7 @@ static int union_to_group_in(MosaicCtx *sx, int u, CombSpec *cs, int lead, int d
         for (int q = 0; q <= nchain && q < 8; q++) o->sset[o->nstage++] = ch[q];                        /* the 'where' and the functions of each are picked up in merge_groups */
     }
     UNION_GROUP[u] = lead; if (u == lead) REQUIRED[u] = 1;
-    for (int k = 0; k < cs->nit; k++) { free(cs->it[k].lit); free(cs->it[k].tok); hc_items_free(cs->it[k].inl, cs->it[k].ninl); }
+    for (int k = 0; k < cs->nit; k++) { free(cs->it[k].lit); free(cs->it[k].tok); free(cs->it[k].txt); hc_items_free(cs->it[k].inl, cs->it[k].ninl); }
     free(cs->it); free(cs->wu); free(cs); COMPOSITE[u] = NULL;
     return 0;
 }

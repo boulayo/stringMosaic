@@ -105,10 +105,10 @@ memory, read once, each of its pieces with every combination of the other sets, 
 - **A string of the program's own.** `mosaic_candidate_ok(m, s, len)` says whether it passes the length window and the conditions on the whole candidate (the
   conditions on its pieces do not apply: the sets did not make it). It is thread-safe.
 - **How a candidate was made.** Inside the candidate callback, `mosaic_explain(k, st, out, cap)` writes one line: `pieces: word = sha1("abc"), year = "1990";
-  separator "-"; tail "!"; direction: reverse`, a set written in parentheses by its text (`(word uppercase) = "X"`); `st` is the cursor of the stream the
-  piece came from (§ 6), or `NULL`. A piece made by a hash function shows the string it was computed from when the context was created with
-  `trace = MOSAIC_TRACE_HASHES`. A program that learns only later which candidate it wanted composes that unit again (§ 5) with a callback that compares the
-  strings, calls `mosaic_explain` on the match and `mosaic_composer_stop`.
+  separator "-"; tail "!"; direction: reverse`, a set written in parentheses by its text (`(word uppercase) = "X"`), a list in braces as it is written
+  (`{x, y} = "y"`); `st` is the cursor of the stream the piece came from (§ 6), or `NULL`. A piece made by a hash function shows the string it was computed from
+  when the context was created with `trace = MOSAIC_TRACE_HASHES`. A program that learns only later which candidate it wanted composes that unit again (§ 5)
+  with a callback that compares the strings, calls `mosaic_explain` on the match and `mosaic_composer_stop`.
 - **The assembly in words.** `mosaic_print_sets`, `mosaic_print_memory`, `mosaic_print_assembly` and `mosaic_dump` print what `stringmosaic --count
   --explain` and `--dump` print.
 

@@ -118,10 +118,11 @@ static int hc_find_set(MosaicCtx *sx, const char *name) {
     }
     return -1;
 }
-/* the name of a set for the messages: a set written in parentheses (internal name <N>) is shown with its text */
+/* the name of a set for the messages: a set written in parentheses (internal name <N>) is shown with its text, a list in braces as it is written */
 static void set_label_in(MosaicCtx *sx, int i, Sb *o, int depth) {           /* the text of a set in parentheses, with the sets in parentheses inside it written out too */
     if (SETNAME[i][0] != '<' || !HEADER_TEXT[i] || depth > 4) { sb_add(o, "%s", SETNAME[i]); return; }
-    sb_add(o, "(");
+    const char *t = HEADER_TEXT[i], *e = *t == '{' ? lx_close(t, t) : NULL; int par = !e || e[1];       /* (one list in braces: no parentheses around it) */
+    if (par) sb_add(o, "(");
     for (const char *p = HEADER_TEXT[i]; *p; ) {
         if (*p == '<' && isdigit((unsigned char)p[1])) {
             const char *e = p + 1; while (isdigit((unsigned char)*e)) e++;
@@ -130,7 +131,7 @@ static void set_label_in(MosaicCtx *sx, int i, Sb *o, int depth) {           /* 
         }
         sb_add(o, "%c", *p++);
     }
-    sb_add(o, ")");
+    if (par) sb_add(o, ")");
 }
 static const char *set_lbl(MosaicCtx *sx, int i) {                                 /* (in one of the four buffers of the context: up to four names in a message; -1: the candidate) */
     if (i < 0 || i == sx->cfn - 1) return sx->lw_name ? sx->lw_name : "the candidate";   /* (the candidate written as a cross, and the hidden set of its functions: its name) */

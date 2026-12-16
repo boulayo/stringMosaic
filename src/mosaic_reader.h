@@ -201,7 +201,7 @@ static int lw_named(MosaicCtx *sx, const LwNames *W, int j, int x) {
 }
 /* a component of the candidate that is not a set of its own (written more than once, named elsewhere, a text, a list in braces): a copy, a hidden union of it */
 static int lw_copy(MosaicCtx *sx, const CItem *it, int line) {
-    char nm[32]; snprintf(nm, sizeof nm, "<%d>", ++sx->nanon); int j = new_set_slot(sx, nm); HEADER_LINE[j] = line; HEADER_TEXT[j] = xstrdup(it->tok ? it->tok : it->lit ? it->lit : "");
+    char nm[32]; snprintf(nm, sizeof nm, "<%d>", ++sx->nanon); int j = new_set_slot(sx, nm); HEADER_LINE[j] = line; HEADER_TEXT[j] = xstrdup(it->tok ? it->tok : it->txt ? it->txt : "");
     CombSpec *u = (CombSpec *)xcalloc(1, sizeof *u); u->uni = 1; u->lineno = line; u->nit = 1; u->it = (CItem *)xcalloc(1, sizeof(CItem)); COMPOSITE[j] = u;
     CItem *c = u->it; c->set = -1; c->lo = c->hi = 1; c->tok = it->tok ? xstrdup(it->tok) : NULL; c->lit = it->lit ? xstrdup(it->lit) : NULL; c->ninl = it->ninl;
     if (it->inl) { c->inl = (char **)xmalloc(sizeof(char *) * ((size_t)c->ninl + 1)); for (int e = 0; e < c->ninl; e++) c->inl[e] = xstrdup(it->inl[e]); }   /* (also {}: the empty set) */

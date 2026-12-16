@@ -85,7 +85,7 @@ static void rel_steps(PtrSet *s, Step *p) {
 
 static void rel_comb(PtrSet *s, CombSpec *c) {
     if (!c || !ps_new(s, c)) return;
-    for (int k = 0; k < c->nit; k++) { CItem *it = &c->it[k]; rel_free(s, it->lit); rel_free(s, it->tok); rel_strs(s, it->inl, it->ninl); }
+    for (int k = 0; k < c->nit; k++) { CItem *it = &c->it[k]; rel_free(s, it->lit); rel_free(s, it->tok); rel_free(s, it->txt); rel_strs(s, it->inl, it->ninl); }
     for (int k = 0; k < c->nsl + c->ntl; k++) { SepLine *l = k < c->nsl ? &c->sl[k] : &c->tl[k - c->nsl]; rel_strs(s, l->v, l->n); rel_free(s, l->name); }
     rel_free(s, c->sl); rel_free(s, c->tl);
     rel_free(s, c->it); rel_strs(s, c->sep, c->nsep); rel_strs(s, c->tail, c->ntail); rel_free(s, c->wu); rel_strs(s, c->atsep, c->natsep); rel_free(s, c->atu); rel_free(s, c->atx); rel_stepfns(s, c->wstep); rel_stepfns(s, c->wcols); free(c);

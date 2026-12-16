@@ -834,4 +834,8 @@ for lf, rf in (('leet', 'replace(all, %s)'), ('leet only', 'replace(all, %s) onl
     a, b = (subprocess.run([TOOL, '--sets', w('l52.txt', '[w] {Tesla, toast, xyz, "a.s.t"} %s\n' % f), '--list', '1000', '--quiet'], capture_output=True, text=True).stdout for f in (lf, rf % LT))
     check('L52: %s is %s' % (lf, rf % '{...}'), a == b and len(a.split('\n')) > 4, (a[:200], b[:200]))
 
+# LT-b: a list in braces written where a set goes is named in the messages as it is written, without parentheses (a set in parentheses keeps them)
+err('LT-b: the pool of a pick written as a list in braces is named as it is written', '[p] pick 2 from {a,  b, c}\n  where count(in zz) = 1\n', "an object of the pool '{a,  b, c}'")
+err('LT-b: a pool in parentheses keeps them', '[p] pick 2 from ({a, b, c} uppercase)\n  where count(in zz) = 1\n', "an object of the pool '({a, b, c} uppercase)'")
+
 print('\n=== %d OK, %d FAIL ===' % (ok, bad)); sys.exit(1 if bad else 0)

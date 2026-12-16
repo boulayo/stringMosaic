@@ -223,7 +223,7 @@ static void pk_union_of_picks(MosaicCtx *sx) {
         Sb nm = { NULL, 0, 0 };
         for (int k = 0; k < cs->nit; k++) { int j = set_find(sx, cs->it[k].tok); sb_add(&nm, "%s%s", k ? "\x1f" : "", PICK_NAME[j]); OFF[j] = 1; }
         PICK_NAME[u] = nm.s;
-        for (int k = 0; k < cs->nit; k++) { free(cs->it[k].lit); free(cs->it[k].tok); hc_items_free(cs->it[k].inl, cs->it[k].ninl); }
+        for (int k = 0; k < cs->nit; k++) { free(cs->it[k].lit); free(cs->it[k].tok); free(cs->it[k].txt); hc_items_free(cs->it[k].inl, cs->it[k].ninl); }
         free(cs->it); free(cs); COMPOSITE[u] = NULL;
     }
 }

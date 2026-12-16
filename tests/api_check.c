@@ -163,16 +163,21 @@ static void interface(const char *dir) {
     }
     CHECK(sg[0][0] && sg[1][0] == sg[0][0] && sg[1][1] != sg[0][1] && sg[2][0] != sg[0][0], "mosaic_signature, mosaic_content_signature: other elements in the file change the content only, a function the configuration");
 }
-/* V3: mosaic_explain names a set written in parentheses by its text, as mosaic_print_sets does; B6-a and B4b-6: a render whose repeat is computed to 0 times, or whose
- * left keeps 0 characters, gives the empty text */
-static char how[200];
+/* V3: mosaic_explain names a set written in parentheses by its text, as mosaic_print_sets does; LT-b: a list in braces as it is written; B6-a and B4b-6: a render whose
+ * repeat is computed to 0 times, or whose left keeps 0 characters, gives the empty text */
+static char how[200], how2[200];
 static void explain_red3(void *u, const char *s, int len) { (void)len; if (!strcmp(s, "RED3")) mosaic_explain((const MosaicComposer *)*(void **)u, NULL, how, sizeof how); }
+static void explain_y1(void *u, const char *s, int len) { (void)len; if (!strcmp(s, "y1")) mosaic_explain((const MosaicComposer *)*(void **)u, NULL, how2, sizeof how2); }
 static void explain_and_renders(void) {
     MosaicOptions o; mosaic_options_init(&o); o.sets_text = "[colour] {red, blue}\n[digit] {1, 2, 3}\n[candidate] cross(colour uppercase, digit)\n"; o.renders = "repeat(len - 1)\nleft(len / 2)";
     MosaicCtx *m = mosaic_new(&o); void *k = NULL;
     if (!m || mosaic_build(m) || mosaic_prepare(m, 1)) { CHECK(0, "the sets of the explanation build"); return; }
     k = mosaic_composer_new(m, explain_red3, NULL, &k, 0); mosaic_compose_all((MosaicComposer *)k); mosaic_composer_free((MosaicComposer *)k);
     CHECK(!strcmp(how, "pieces: (colour uppercase) = \"RED\", digit = \"3\""), "mosaic_explain: a set in parentheses by its text, (colour uppercase) = \"RED\"");
+    { MosaicOptions o2; mosaic_options_init(&o2); o2.sets_text = "[b] {1}\n[c] cross({x,  y}, b)\n"; MosaicCtx *m2 = mosaic_new(&o2); void *k2 = NULL;
+      if (m2 && !mosaic_build(m2) && !mosaic_prepare(m2, 1)) { k2 = mosaic_composer_new(m2, explain_y1, NULL, &k2, 0); mosaic_compose_all((MosaicComposer *)k2); mosaic_composer_free((MosaicComposer *)k2); }
+      CHECK(!strcmp(how2, "pieces: {x,  y} = \"y\", b = \"1\""), "mosaic_explain: a list in braces among the pieces as it is written, {x,  y} = \"y\"");
+      mosaic_free(m2); }
     char r1[400], r2[400], r3[400]; int l1 = mosaic_render(m, 0, "a", 1, r1, sizeof r1), l2 = mosaic_render(m, 0, "ab", 2, r2, sizeof r2), l3 = mosaic_render(m, 0, "abc", 3, r3, sizeof r3);
     CHECK(l1 == 0 && !strcmp(r1, "") && l2 == 2 && !strcmp(r2, "ab") && l3 == 6 && !strcmp(r3, "abcabc"), "mosaic_render of repeat(len - 1): 0 times the empty text, once the string, twice");
     l1 = mosaic_render(m, 1, "a", 1, r1, sizeof r1); l2 = mosaic_render(m, 1, "abcd", 4, r2, sizeof r2);
