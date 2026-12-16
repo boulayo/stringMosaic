@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Usage: python3 tests/t_examples.py <stringmosaic> [FOLDER | FILE ...]      (without arguments: docs/LANGUAGE.md)
-# Runs the examples of the guide of the module (docs/LANGUAGE.md: every ```sets block with '#>' lines), and of the other documents (.md) and sets files (.txt, also
+# Usage: python3 tests/t_examples.py <stringmosaic> [FOLDER | FILE ...]      (without arguments: docs/LANGUAGE.md and docs/TOUR.md)
+# Runs the examples of the guide of the module and of its tour (docs/LANGUAGE.md, docs/TOUR.md: every ```sets block with '#>' lines), and of the other documents (.md) and sets files (.txt, also
 # every .txt of a FOLDER) named on the command line, and compares the results with those written in them: so the documentation cannot say one thing and the program do another.
 # A .txt without '#>' lines is a data file (examples/word_list.txt, the texts of text(...)), not an example: it is skipped, and a folder with none is not an error.
 #
@@ -21,7 +21,7 @@
 import os, sys, re, glob, shlex, subprocess, tempfile, shutil
 TOOL = os.path.abspath(sys.argv[1])
 MOD = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')       # the module: its guide and its examples/
-ARGS = sys.argv[2:] or [os.path.join(MOD, 'docs', 'LANGUAGE.md')]
+ARGS = sys.argv[2:] or [os.path.join(MOD, 'docs', 'LANGUAGE.md'), os.path.join(MOD, 'docs', 'TOUR.md')]
 TMPD = tempfile.mkdtemp(prefix='examples_')      # the sets files of the examples are written here, not next to the guide: nothing untracked appears in the repository
 def place(cwd):                                   # the folder of the sets files of the examples of cwd: a copy of cwd/examples is in it (the relative paths of file(...) start there)
     t = os.path.join(TMPD, '%x' % (hash(cwd) & 0xFFFFFFFF))

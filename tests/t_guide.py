@@ -4,6 +4,7 @@
 #   - its sections are numbered in order: ## 1., ## 2. ..., then the appendix ## A., and under each the ### N.1, N.2 ...;
 #   - every '§ N' or '§ N.M' it cites is one of its sections (not those of another README.md: "`README.md` § 4"), and so is every one that the other files of the
 #     module, and the FILEs given, cite right after the name of the guide (LANGUAGE.md § 7.2, guide § 8; a host may call its copy of the guide SETS_GUIDE.md § 2.4);
+#   - every link of a document of the module to a section of the guide (LANGUAGE.md#ANCHOR, docs/TOUR.md) finds its heading, by the anchors that GitHub makes;
 #   - every rule of the grammar (the ```ebnf blocks of the appendix) has an example, written after 'e.g.' at the end of its comment, and the example is written as it is in
 #     a checked block (a ```sets block with '#>' lines, which t_examples.py runs): a rule without an example, or with one that is no longer there, fails.
 import os, re, sys, glob
@@ -30,6 +31,9 @@ for f in [f for x in ('*.md', '*.[ch]', '*.py', '*.txt') for f in glob.glob(os.p
     for m in re.finditer(r'(?:SETS_GUIDE(?:\.md)?|LANGUAGE\.md|guid[ea])`?\)? ' + REF, open(f, encoding='utf-8', errors='replace').read()):
         outside.append((os.path.relpath(f, MOD), m.group(1)))
 check('every § of the guide cited by the other files exists (%d citations)' % len(outside), outside and all(c in sections for _, c in outside), [x for x in outside if x[1] not in sections])
+anchors = {re.sub(r'[^\w\- ]', '', h.strip().lower()).replace(' ', '-') for h in re.findall(r'^#+ (.+)$', prose, re.M)}     # (GitHub: lowercase, no punctuation, a hyphen for a space)
+links = [(os.path.relpath(f, MOD), a) for f in glob.glob(os.path.join(MOD, '**', '*.md'), recursive=True) for a in re.findall(r'LANGUAGE\.md#([\w\-]+)', open(f, encoding='utf-8').read())]
+check('every link to a section of the guide finds its heading (%d links)' % len(links), links and all(a in anchors for _, a in links), [x for x in links if x[1] not in anchors])
 checked = [m.group(1) for m in re.finditer(r'^```sets[^\n]*\n(.*?)^```', text, re.M | re.S) if '#>' in m.group(1)]
 rules = []                                                                                  # [name, [examples]]: a rule starts with 'name =' and goes on in the lines after it
 for block in re.findall(r'^```ebnf\n(.*?)^```', text, re.M | re.S):

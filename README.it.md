@@ -47,8 +47,9 @@ Marco2024
 ```
 
 `capitalize` aggiunge `Anna` e `Marco` ai nomi, `year?` può mancare, `sep` mette `""` o `-` fra i pezzi, e `where len <= 9` lascia fuori `marco-1990` e le
-altre stringhe di dieci caratteri: 16 candidate su 20. Il linguaggio è descritto in [`docs/LANGUAGE.md`](docs/LANGUAGE.md) (in inglese), con un esempio per
-ogni regola (le prove li eseguono tutti).
+altre stringhe di dieci caratteri: 16 candidate su 20. [`docs/TOUR.md`](docs/TOUR.md) mostra il linguaggio in dieci esempi brevi, quanto basta per scrivere
+un primo file degli insiemi; [`docs/LANGUAGE.md`](docs/LANGUAGE.md) è la guida completa, con un esempio per ogni regola (le prove li eseguono tutti). Tutte e due
+sono in inglese.
 
 ## Provarlo in un minuto
 

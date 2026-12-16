@@ -4,7 +4,7 @@ A sets file describes a list of strings, the **candidates**: it declares sets of
 each word is transformed (the **functions**) and how the words are put together. This guide describes all of it, as StringMosaic **0.16.0** reads it (the version of the
 module is also the version of the language).
 Nothing is added by default (no separator, tail or order), so what `--list` prints is exactly what the program that uses the module receives. The grammar of the file,
-in EBNF, is the appendix (§ A).
+in EBNF, is the appendix (§ A). For a first look, [`TOUR.md`](TOUR.md) shows the language in ten short examples.
 
 **To try an example**, copy the block into a file (for instance `test.txt`) and run
 

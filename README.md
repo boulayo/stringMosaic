@@ -45,8 +45,8 @@ Marco2024
 ```
 
 `capitalize` adds `Anna` and `Marco` to the names, `year?` may be missing, `sep` puts `""` or `-` between the pieces, and `where len <= 9` leaves out
-`marco-1990` and the other strings of ten characters: 16 candidates out of 20. The language is described in [`docs/LANGUAGE.md`](docs/LANGUAGE.md), with
-an example for every rule (the tests run them all).
+`marco-1990` and the other strings of ten characters: 16 candidates out of 20. [`docs/TOUR.md`](docs/TOUR.md) shows the language in ten short examples,
+enough to write a first sets file; [`docs/LANGUAGE.md`](docs/LANGUAGE.md) is the whole guide, with an example for every rule (the tests run them all).
 
 ## Try it in a minute
 

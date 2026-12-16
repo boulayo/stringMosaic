@@ -25,7 +25,7 @@ examples or `api_check.c` with the compiler (`$CC`, or `cc`).
 | `t_alt_stream` | files, texts and ordinary members as alternatives in a union read part after part; which file is streamed and which read into memory |
 | `t_functions9` | `substring` with START, `interleave`, `pad`, `md5`/`sha1`/`sha512`, against a Python reference |
 | `t_unicode` | `len`, the length window, the predefined sets of characters (the simple and the extended ones) and the functions of case on whole UTF-8 characters |
-| `t_examples` | every checked block of `docs/LANGUAGE.md` (`#> elements:` in the order of `--list`, …; the files it names on the command line too) |
+| `t_examples` | every checked block of `docs/LANGUAGE.md` and of `docs/TOUR.md` (`#> elements:` in the order of `--list`, …; the files it names on the command line too) |
 | `t_regex` | `matches("…")` against Python's `re` |
 | `t_list`, `t_list_stream` | `--list` against a Python model of the composition (directions, separators, tails, floating sets, the length window, the conditions), a big set walked by the units in pieces; a streamed set read once, piece by piece |
 | `t_robust` | robustness of the reader |
@@ -49,7 +49,7 @@ examples or `api_check.c` with the compiler (`$CC`, or `cc`).
 | `t_api` | `api_check.c`, the public interface from a program: the messages, the saved plan, the memory that runs out, and every function of the public headers that the tool does not call, with what the header and `docs/INTEGRATION.md` say it gives (the units, `mosaic_explain`, the renders, `mosaic_compose_parallel`, the signatures, the stream, the device, the hash library) |
 | `t_integration` | how a program uses the module: every example of `examples/` builds the shortest way with `-Wall -Wextra` and no warning and gives the candidates of the tool (in a file with all the cores, counted, by units as two machines would); every block of C code of the README files and of `docs/INTEGRATION.md` is a piece of an example; with `cmake`, the module, the examples with `add_subdirectory` and a program with `FetchContent` |
 | `t_module_docs` | the documents describe the public interface as it is: the table of `MosaicOptions` and the paragraph of `MosaicView` in `docs/INTEGRATION.md` have exactly their fields, its section on the device names only fields of `MosaicDevicePlan`, and every `mosaic_*`, `Mosaic*`, `MOSAIC_*` name and `Struct.field` that a document or a comment writes exists; the guide names the version of `stringmosaic.h` |
-| `t_guide` | the guide read as text: its sections numbered in order, every `§` it cites (and every one the other files cite right after its name) is one of its sections, every rule of the grammar (its appendix) has an example written as it is in a checked block |
+| `t_guide` | the guide read as text: its sections numbered in order, every `§` it cites (and every one the other files cite right after its name) is one of its sections, every link to one of its sections (`LANGUAGE.md#…`, the tour) finds its heading, every rule of the grammar (its appendix) has an example written as it is in a checked block |
 
 ## full (adds the slow and random suites)
 
