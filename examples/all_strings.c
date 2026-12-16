@@ -4,7 +4,7 @@
  * The lines are those of stringmosaic --list (mosaic_print_text: a candidate with a newline or a byte that is not UTF-8 stays on one line). */
 #include <stdio.h>
 #include <stdlib.h>
-#include "stringmosaic/stringmosaic.h"
+#include "stringmosaic.h"
 
 int main(int argc, char **argv) {
     if (argc != 3 && argc != 4) { fprintf(stderr, "usage: %s SETS_FILE OUT_FILE [THREADS]\n", argv[0]); return 2; }

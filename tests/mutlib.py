@@ -1,7 +1,7 @@
 """The machinery shared by the mutation scripts (tests/mut_*.py): the "tests of the tests".
 
 A mutation is (name, file, old, new, suites, env): in a COPY of the module the text `old` (it must appear exactly once in `file`, a file of src/ or of
-include/stringmosaic/, or with file None in exactly one file of the two folders) becomes `new`; the tool stringmosaic is built from the copy and the suites (tests
+include/, or with file None in exactly one file of the two folders) becomes `new`; the tool stringmosaic is built from the copy and the suites (tests
 of tests/run_tests.py, run from the copy, with their arguments) run on it: at least one must fail ("found"). A mutation that no suite notices "survives": the tests
 have a hole (or the mutation is equivalent: then it is removed from the list with the reason written next to it).
 
@@ -13,7 +13,7 @@ import os, sys, shutil, subprocess, tempfile, time, concurrent.futures
 HERE = os.path.dirname(os.path.abspath(__file__)); MOD = os.path.dirname(HERE); sys.path.insert(0, HERE)
 from run_tests import CATALOG
 KIND = {n: k for n, _, k, _ in CATALOG}
-DIRS = (os.path.join('src', ''), os.path.join('include', 'stringmosaic', ''))
+DIRS = (os.path.join('src', ''), os.path.join('include', ''))
 
 
 def _find(mod, fn, old):                                   # the file of the module that has `old` exactly once: the file named, otherwise the only one of src/ and include/ that has it

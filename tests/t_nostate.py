@@ -29,7 +29,7 @@ print('OK   every exported symbol has the mosaic_ prefix')
 if {'getenv', 'secure_getenv'} & set(subprocess.run(['nm', '-u', o], capture_output=True, text=True).stdout.split()): print('FAIL: the module reads the environment (getenv)'); sys.exit(1)
 print('OK   the module reads no variable of the environment')
 # Y10: the hash library compiles alone, with the C library only
-c = subprocess.run(['cc', '-std=gnu11', '-Wall', '-Wextra', '-Wno-unused-function', '-fsyntax-only', '-x', 'c', os.path.join(SRC, 'include', 'stringmosaic', 'stringmosaic_hash.h')], capture_output=True, text=True)
+c = subprocess.run(['cc', '-std=gnu11', '-Wall', '-Wextra', '-Wno-unused-function', '-fsyntax-only', '-x', 'c', os.path.join(SRC, 'include', 'stringmosaic_hash.h')], capture_output=True, text=True)
 if c.returncode or c.stderr: print('FAIL: stringmosaic_hash.h does not compile alone:', c.stderr[-400:]); sys.exit(1)
 print('OK   stringmosaic_hash.h compiles alone')
 # the module alone: a copy of its folder in an empty place, under another name (StringMosaic-main, as the zip of GitHub unpacks it: Y4), must build the library and the tool
@@ -53,7 +53,7 @@ if not r or r.returncode or sorted(r.stdout.split()) != ['x-y', 'xy', 'y']: prin
 print('OK   examples/minimal.c builds with the library alone and lists the candidates')
 # Y6: every function of the public headers, the hash library included, is called by the tool or by tests/api_check.c
 def code(f): return re.sub(r'/\*.*?\*/|//[^\n]*', ' ', open(os.path.join(SRC, f), encoding='utf-8').read(), flags=re.S)
-names = sorted(set(re.findall(r'\b((?:mosaic|mh)_\w+)\s*\(', ''.join(code(os.path.join('include', 'stringmosaic', h)) for h in ('stringmosaic.h', 'stringmosaic_device.h', 'stringmosaic_testing.h', 'stringmosaic_hash.h')))))
+names = sorted(set(re.findall(r'\b((?:mosaic|mh)_\w+)\s*\(', ''.join(code(os.path.join('include', h)) for h in ('stringmosaic.h', 'stringmosaic_device.h', 'stringmosaic_testing.h', 'stringmosaic_hash.h')))))
 calls = code(os.path.join('src', 'stringmosaic_cli.c')) + code(os.path.join('tests', 'api_check.c')); missing = [n for n in names if not re.search(r'\b%s\b' % n, calls)]   # (a compression is called through mh_blocks, mh_agree)
 if missing or len(names) < 70: print('FAIL: functions of the public headers that no test calls (the tool, tests/api_check.c):', missing, len(names)); sys.exit(1)
 print('OK   the tool and tests/api_check.c call every function of the public headers (%d)' % len(names))

@@ -5,7 +5,7 @@
  * Every machine gives the same file and the same ram_budget: the module then takes the same choices and cuts the same units (the signatures are the same). */
 #include <stdio.h>
 #include <stdlib.h>
-#include "stringmosaic/stringmosaic.h"
+#include "stringmosaic.h"
 
 static void on_candidate(void *user, const char *s, int len) { (void)user; mosaic_print_text(stdout, s, len); fputc('\n', stdout); }
 typedef struct { MosaicComposer *k; int own; } Feed;

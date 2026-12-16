@@ -11,8 +11,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
-#include "stringmosaic/stringmosaic.h"
-#include "stringmosaic/stringmosaic_testing.h"
+#include "stringmosaic.h"
+#include "stringmosaic_testing.h"
 #ifdef _WIN32
 #include <windows.h>
 typedef HANDLE Thread;

@@ -2,7 +2,7 @@
  *   cc -I include src/stringmosaic.c examples/count.c -lm -lpthread -o count      (from the folder of the module)
  *   ./count my_sets.txt */
 #include <stdio.h>
-#include "stringmosaic/stringmosaic.h"
+#include "stringmosaic.h"
 
 typedef struct { int errors, warnings; } Seen;
 static void on_message(void *user, const MosaicMessage *msg) {      /* every message of the module comes here, one line at a time */

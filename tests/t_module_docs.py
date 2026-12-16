@@ -12,7 +12,7 @@ def check(name, cond, note=''):
     global ok, bad
     print(('OK   ' if cond else 'FAIL ') + name + (' - ' + str(note)[:700] if (note and not cond) else ''), flush=True); ok += bool(cond); bad += not cond
 def nocomments(t): return re.sub(r'/\*.*?\*/|//[^\n]*', ' ', t, flags=re.S)
-PUBLIC = [open(os.path.join(MOD, 'include', 'stringmosaic', h), encoding='utf-8').read() for h in ('stringmosaic.h', 'stringmosaic_device.h', 'stringmosaic_testing.h')]
+PUBLIC = [open(os.path.join(MOD, 'include', h), encoding='utf-8').read() for h in ('stringmosaic.h', 'stringmosaic_device.h', 'stringmosaic_testing.h')]
 FIELDS = {}                                                     # the public structures: name -> their fields, in order
 for t in PUBLIC:
     for m in re.finditer(r'typedef struct \w+ \{(.*?)\} (\w+);', nocomments(t), re.S):
@@ -20,7 +20,7 @@ for t in PUBLIC:
         for d in filter(None, (x.strip() for x in m.group(1).split(';'))):
             p = re.match(r'.*\(\*\s*(\w+)\)', d)                # a pointer to a function
             f += [p.group(1)] if p else [re.findall(r'(\w+)\s*(?:\[[^\]]*\])?\s*$', x)[0] for x in d.split(',')]
-SOURCES = glob.glob(os.path.join(MOD, 'src', '*.[ch]')) + glob.glob(os.path.join(MOD, 'include', 'stringmosaic', '*.h')) + glob.glob(os.path.join(MOD, 'examples', '*.c'))
+SOURCES = glob.glob(os.path.join(MOD, 'src', '*.[ch]')) + glob.glob(os.path.join(MOD, 'include', '*.h')) + glob.glob(os.path.join(MOD, 'examples', '*.c'))
 CODE = '\n'.join(nocomments(open(f, encoding='utf-8').read()) for f in SOURCES)
 NAMES = set(re.findall(r'\b(?:mosaic_|Mosaic|MOSAIC_)\w*', CODE))   # every name of the module that the code (not a comment) has
 DOCS = {os.path.relpath(f, MOD): open(f, encoding='utf-8').read() for f in [os.path.join(MOD, 'README.md'), os.path.join(MOD, 'README.it.md'), os.path.join(MOD, 'docs', 'LANGUAGE.md'), os.path.join(MOD, 'docs', 'INTEGRATION.md'), os.path.join(MOD, 'tests', 'README.md')] + SOURCES}

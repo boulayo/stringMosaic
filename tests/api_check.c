@@ -10,9 +10,9 @@
 #include <unistd.h>
 #include <sys/resource.h>
 #include <sys/wait.h>
-#include "stringmosaic/stringmosaic.h"
-#include "stringmosaic/stringmosaic_device.h"
-#include "stringmosaic/stringmosaic_hash.h"
+#include "stringmosaic.h"
+#include "stringmosaic_device.h"
+#include "stringmosaic_hash.h"
 
 static int bad = 0;
 #define CHECK(c, what) do { if (!(c)) { printf("FAIL %s\n", what); bad = 1; } else printf("OK   %s\n", what); } while (0)

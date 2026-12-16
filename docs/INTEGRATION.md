@@ -3,16 +3,16 @@
 This guide is for who writes a program that uses StringMosaic: how to build it in, the life of a context, the candidates one by one or in blocks of lines, the
 threads, the units of work, the sets that do not fit in memory, the counts, the messages and the errors, resuming a run. The language of the sets file is in
 [`LANGUAGE.md`](LANGUAGE.md). Every block of C code below is a piece of a program of [`../examples/`](../examples), which the tests compile and run
-(`tests/t_integration.py`); the header `include/stringmosaic/stringmosaic.h` has a comment on every function.
+(`tests/t_integration.py`); the header `include/stringmosaic.h` has a comment on every function.
 
 ## 1. Building it in
 
-The module is one C file, `src/stringmosaic.c`, which includes all the others, and the headers of `include/stringmosaic/`. It needs the C library and threads
+The module is one C file, `src/stringmosaic.c`, which includes all the others, and the headers of `include/`. It needs the C library and threads
 (POSIX threads, or those of Windows), and compiles with GCC and Clang (`-std=gnu11`), also MinGW-w64 for Windows; MSVC is not supported (the module uses
 `__int128`, `__attribute__` and `__builtin_*`).
 
 - **The shortest way**: compile it together with the program, `cc -I stringmosaic/include stringmosaic/src/stringmosaic.c app.c -lm -lpthread`. The
-  program writes `#include "stringmosaic/stringmosaic.h"`.
+  program writes `#include "stringmosaic.h"`.
 - **make**: `make` in the folder of the module builds `build/libstringmosaic.a` (and the tool); the program links it with `-lm -lpthread`. No
   `-march` is needed: the parallel work takes every core, and the SHA instructions of the CPU are chosen at run time (`-march=native` was measured: no gain).
 - **CMake**: the `CMakeLists.txt` of the module defines the library `stringmosaic`, which carries its include folder with it. A program adds the folder of the
@@ -303,7 +303,7 @@ candidates around the pieces of a task (to find again on the CPU a candidate tha
 
 ## A. Inside the module
 
-The public headers are in `include/stringmosaic/`, the rest in `src/`. `src/stringmosaic.c` includes every part in the order of the pipeline (no part includes
+The public headers are in `include/`, the rest in `src/`. `src/stringmosaic.c` includes every part in the order of the pipeline (no part includes
 another one): the base and the types; the lexicon and the syntax tree; the expressions and their evaluation; the functions of the sets; the header, the binder
 and the readers of the file; the build; the composition and what the program reads. All the functions except the public ones are `static`: the library exports
 only names that start with `mosaic_`.

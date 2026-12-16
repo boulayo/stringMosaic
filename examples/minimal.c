@@ -2,7 +2,7 @@
  *   cc -I include src/stringmosaic.c examples/minimal.c -lm -lpthread -o minimal      (from the folder of the module)
  *   ./minimal my_sets.txt */
 #include <stdio.h>
-#include "stringmosaic/stringmosaic.h"
+#include "stringmosaic.h"
 
 static void on_candidate(void *user, const char *s, int len) { (void)user; fwrite(s, 1, (size_t)len, stdout); fputc('\n', stdout); }
 
