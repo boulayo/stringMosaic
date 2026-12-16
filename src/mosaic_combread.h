@@ -2,7 +2,7 @@
  * of the file, when every set is known (set_ready, load_sets). */
 /* ---- the lines under a cross(...) / permute(...) header (read by body_line): the same 'where' and 'sep' of the pick-sets ---------------------------------------------------------------
  *     [s] cross(word, year)
- *       where len <= 12            the strings that pass, after the functions of the header (all the lines hold; L47-b)
+ *       where len <= 12            the strings that pass, after the functions of the header (all the lines hold)
  *       sep {"", "-"}              exactly these separators, the same at all the joints (without 'sep' lines: no separator)
  *       sep {/} at pos == 1        this separator at the joints where the condition holds (pos = pieces before the joint, n = pieces in all) */
 /* a union written in parentheses inside another one (<N>, named only there): its parts join the group too, with its 'where' and functions as a stage of their own */
@@ -55,7 +55,7 @@ static void comb_conj(XN *n, XN ***v, int *nv, int *cap) {                 /* th
     if (*nv == *cap) { *cap = *cap ? *cap * 2 : 8; *v = (XN **)xrealloc(*v, sizeof(XN *) * (size_t)*cap); }
     (*v)[(*nv)++] = n;
 }
-/* L38: n in the where of a cross is the number of its components present in the concatenation, of the pieces present in the candidate: its conjuncts are taken out of the
+/* n in the where of a cross is the number of its components present in the concatenation, of the pieces present in the candidate: its conjuncts are taken out of the
  * where st into *wn (the concatenation or the candidate is left out as soon as its pieces are chosen). They can use only n and numbers. 0, or -2 after the message */
 static int nx_uses_n(const XN *x) { return x && ((x->kind == X_CTX && x->num == CV_N) || nx_uses_n(x->a) || nx_uses_n(x->b) || nx_uses_n(x->c)); }
 static int nx_only_n(const XN *x) {
@@ -78,7 +78,7 @@ static int comb_nsplit(MosaicCtx *sx, StepFns *st, void **wn, int line, const ch
 }
 static int comb_nok(MosaicCtx *sx, const XN *wn, int n) { SlotCtx z; memset(&z, 0, sizeof z); z.n = n; XEnv e = { FXW_D, 0, 0, 0, &z, &z, &z, "", NULL }; return !wn || pe_xobj(wn, &e) != 0; }   /* wn holds with n */
 /* the conditions of a cross (or of the candidate) split by column, one rule for both: the conjuncts of the where of st that read some of the n columns go to v[0..return), each
- * with its columns in u[q * n + k]; the others stay in st->wx. A conjunct that also reads the whole text: with mix it goes to v too (L49: the candidate checks it when it is
+ * with its columns in u[q * n + k]; the others stay in st->wx. A conjunct that also reads the whole text: with mix it goes to v too (the candidate checks it when it is
  * whole), otherwise -1, *bad = its first column (the caller says it) */
 static int comb_split(MosaicCtx *sx, StepFns *st, int n, int mix, XN ***v, unsigned char **u, int *bad) {
     int nc = 0, cap = 0, nv = 0, w = 0; XN **c = NULL, *rest = NULL; *v = NULL; *u = (unsigned char *)xcalloc((size_t)n + 1, 1);
@@ -92,7 +92,7 @@ static int comb_split(MosaicCtx *sx, StepFns *st, int n, int mix, XN ***v, unsig
     }
     free(c); st->wx = rest; return nv;
 }
-/* L47-b, L47-c: THE WHERE OF A CROSS WITH FUNCTIONS, where its pieces are not at hand: a where(...) after a function of the header or before those of the candidate, the where
+/* THE WHERE OF A CROSS WITH FUNCTIONS, where its pieces are not at hand: a where(...) after a function of the header or before those of the candidate, the where
  * lines after them. Each where of the chain *at (a step that is a where and nothing else) of the cross i (-1: the candidate; cs: its columns) names the columns as the where
  * lines do; its conjuncts on n and on the columns alone give the same answer at any moment: they join st, which the pieces check; those that read the text stay in the step
  * (none: it goes). 0, or -2 after the message (a conjunct that reads a column and the text) */
@@ -100,7 +100,7 @@ static int comb_apart(MosaicCtx *sx, Step **at, int i, const CombSpec *cs, StepF
     for (Step *s; (s = *at); at = *at == s ? (Step **)&s->next : at) {
         StepFns *w = (StepFns *)s->fns; int line, bad = 0, nv; void *wn = NULL; XN **v = NULL; unsigned char *c = NULL;
         if (!w || !fns_only_where(w) || s->rl || s->npops) continue;
-        if (bd_where(sx, w, w->wu, w->nwu, 0, i, cs) || comb_nsplit(sx, w, &wn, line = w->wu->t->line, set_lbl(sx, i))) return -2;      /* (n: L38) */
+        if (bd_where(sx, w, w->wu, w->nwu, 0, i, cs) || comb_nsplit(sx, w, &wn, line = w->wu->t->line, set_lbl(sx, i))) return -2;      /* (the conditions on n) */
         if ((nv = comb_split(sx, w, cs->nit, 0, &v, &c, &bad)) < 0) { free(v); free(c); return hc_err(sx, line, "'%s': with functions in the header, a condition that names "
             "the column '%s' cannot also talk about the whole text", set_lbl(sx, i), cs->it[bad].tok ? cs->it[bad].tok : bad == cs->nit - 2 ? "sep" : "tail"); }
         for (int q = 0; q < nv; q++) st->wx = xn_and(sx, (XN *)st->wx, v[q]);
@@ -117,7 +117,7 @@ static int comb_pushdown(MosaicCtx *sx, int i, CombSpec *cs) {
     if (cs->nit > 64) { free(v); free(u); return hc_err(sx, cs->wline, "'%s': columns are available with at most 64 components", set_lbl(sx, i)); }
     for (int q = 0; q < nv; q++) {
         unsigned char *r = u + (size_t)q * (size_t)cs->nit; int k = (int)((unsigned char *)memchr(r, 1, (size_t)cs->nit) - r), w = 0; comb_cols(v[q], r, &w);
-        XN **to = w || memchr(r + k + 1, 1, (size_t)(cs->nit - k - 1)) ? &wcol : &filt[k];  /* two or more columns, or the whole text too (L49-b): checked on the concatenation */
+        XN **to = w || memchr(r + k + 1, 1, (size_t)(cs->nit - k - 1)) ? &wcol : &filt[k];  /* two or more columns, or the whole text too: checked on the concatenation */
         *to = xn_and(sx, *to, v[q]);
     }
     free(v); free(u);
@@ -125,7 +125,7 @@ static int comb_pushdown(MosaicCtx *sx, int i, CombSpec *cs) {
     if (!st->wx) { free(st); cs->wstep = NULL; }
     for (int k = 0; k < cs->nit && k < 64; k++) {
         if (!filt[k]) continue;
-        if (!cs->it[k].lo) { StepFns t; memset(&t, 0, sizeof t); t.wx = filt[k]; const char *cv[64] = { 0 }; if (!fx_where_cols(sx, &t, "", cv)) cs->it[k].lo = 1; }   /* I4: an optional column whose "" fails is never absent */
+        if (!cs->it[k].lo) { StepFns t; memset(&t, 0, sizeof t); t.wx = filt[k]; const char *cv[64] = { 0 }; if (!fx_where_cols(sx, &t, "", cv)) cs->it[k].lo = 1; }   /* an optional column whose "" fails is never absent */
         char nm[32]; snprintf(nm, sizeof nm, "<%d>", ++sx->nanon);
         int h = new_set_slot(sx, nm); HEADER_LINE[h] = cs->wline; Sb lb = { NULL, 0, 0 }; sb_add(&lb, "%s where (a condition of '%s')", cs->it[k].tok, SETNAME[i]); HEADER_TEXT[h] = lb.s;
         CombSpec *hc = (CombSpec *)xcalloc(1, sizeof *hc); hc->uni = 1; hc->lineno = cs->lineno; hc->wline = cs->wline; hc->nit = 1;
@@ -176,7 +176,7 @@ static int comb_clauses(MosaicCtx *sx, int i) {
     int pool = pk_cols(sx, i) && comb_is_pool(sx, i), fn = STEPS[i] && !cs->uni && !pool;          /* a pool with columns: the pick engine checks every object with them */
     if (cs->nwu || fn) {
         StepFns *st = (StepFns *)xcalloc(1, sizeof *st); cs->wstep = st; if (!cs->wline) cs->wline = HEADER_LINE[i];
-        int nb = fn ? cs->nwu - cs->wfront : 0; Step **at = &STEPS[i]; while (*at) at = (Step **)&(*at)->next;   /* L47-b: with functions the where lines hold after them */
+        int nb = fn ? cs->nwu - cs->wfront : 0; Step **at = &STEPS[i]; while (*at) at = (Step **)&(*at)->next;   /* with functions the where lines hold after them */
         if (nb) { Step *s = *at = (Step *)xcalloc(1, sizeof *s); StepFns *w = (StepFns *)xcalloc(1, sizeof *w); s->fns = w; for (int k = cs->wfront; k < cs->nwu; k++) ut_add(&w->wu, &w->nwu, cs->wu[k]); }
         if (bd_where(sx, st, cs->wu, cs->nwu - nb, cs->wfront, i, cs->uni ? NULL : cs) || (fn && comb_apart(sx, &STEPS[i], i, cs, st))) return -2;
         if (!cs->uni && !pool && comb_nsplit(sx, st, &cs->wn, cs->wline, set_lbl(sx, i))) return -2;
@@ -185,7 +185,7 @@ static int comb_clauses(MosaicCtx *sx, int i) {
         else if (!cs->uni && !pool && comb_pushdown(sx, i, cs)) return -2;
     }
     if (!cs->ncut || cs->atx) return 0;
-    int n0 = 0, np = 0; for (int k = 0; k < cs->nit; k++) { n0 += cs->it[k].lo; np += cs->it[k].hi; }       /* B5: the joints are 63 bits; beyond them 'sep ... at' is an error, not nothing */
+    int n0 = 0, np = 0; for (int k = 0; k < cs->nit; k++) { n0 += cs->it[k].lo; np += cs->it[k].hi; }       /* the joints are 63 bits; beyond them 'sep ... at' is an error, not nothing */
     cs->atx = (void **)xcalloc((size_t)cs->ncut, sizeof(void *));
     for (int c = 0; c < cs->ncut; c++) {
         if (!(cs->atx[c] = bd_cut_line(sx, NULL, &cs->atu[c]))) return -2;
@@ -203,7 +203,7 @@ static int filt_pure(const XN *c) {
     return 0;
 }
 /* the components of the candidate written as a cross as the columns of a cross (its pieces, a copy by the name it copies): its conditions are read as those of a cross
- * (bd_where, one rule); the column of a piece is the index of its set, NSETS and NSETS + 1 are the separator and the tail of the candidate (M3-a: the words sep and tail) */
+ * (bd_where, one rule); the column of a piece is the index of its set, NSETS and NSETS + 1 are the separator and the tail of the candidate (the words sep and tail) */
 static CombSpec *filt_colspec(MosaicCtx *sx) {
     CombSpec *cs = (CombSpec *)xcalloc(1, sizeof *cs); cs->nit = NSETS + 2; cs->it = (CItem *)xcalloc((size_t)NSETS + 3, sizeof(CItem));
     for (int i = 0; i < NSETS + 2; i++) { cs->it[i].set = i; cs->it[i].lo = cs->it[i].hi = 1; }
@@ -213,7 +213,7 @@ static CombSpec *filt_colspec(MosaicCtx *sx) {
     return cs;
 }
 static void filt_colspec_free(CombSpec *cs) { for (int i = 0; i < cs->nit; i++) free(cs->it[i].tok); free(cs->it); free(cs); }
-/* L47-b, L47-c: the where of the functions of the candidate (set_ready), as those of a cross: on its columns they join its lines in sx->filt_x (comb_apart) */
+/* the where of the functions of the candidate (set_ready), as those of a cross: on its columns they join its lines in sx->filt_x (comb_apart) */
 static int filt_chain(MosaicCtx *sx) {
     StepFns *st = (StepFns *)xcalloc(1, sizeof *st); CombSpec *fcs = filt_colspec(sx); int rc = comb_apart(sx, &STEPS[sx->cfn - 1], -1, fcs, st); filt_colspec_free(fcs);
     if (st->wx) sx->filt_x = st; else free(st);
@@ -226,7 +226,7 @@ static int filt_finish(MosaicCtx *sx) {
     XN **v; unsigned char *u; int bad = 0, nc = NSETS + 2, nv = comb_split(sx, st, nc, 1, &v, &u, &bad);     /* conditions on pieces: the conjuncts that name sets are kept apart (the composer checks them) */
     if (nv) sx->fpc = (FiltPc *)xcalloc((size_t)nv, sizeof(FiltPc));
     for (int q = 0; q < nv; q++) {
-        FiltPc *f = &sx->fpc[sx->nfpc++]; f->x = v[q]; f->sets = (int *)xmalloc(sizeof(int) * (size_t)nc); comb_cols(v[q], u + (size_t)q * (size_t)nc, &f->whole);   /* (whole: L49) */
+        FiltPc *f = &sx->fpc[sx->nfpc++]; f->x = v[q]; f->sets = (int *)xmalloc(sizeof(int) * (size_t)nc); comb_cols(v[q], u + (size_t)q * (size_t)nc, &f->whole);   /* (whole: it reads the whole text too) */
         for (int i = 0; i < nc; i++) if (u[(size_t)q * (size_t)nc + i]) f->sets[f->nsets++] = i;
     }
     free(v); free(u);

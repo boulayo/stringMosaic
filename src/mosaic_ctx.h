@@ -15,9 +15,9 @@ typedef struct {
     const char **cseps, **cat; uint64_t *cmask; int np;      /* the cells of the 'sep ... at' lines of the candidate: the separator, that of 'at', the joints that take it (np: the most pieces of a candidate) */
     int *taillen, maxtaillen;                                /* the tails: their lengths, the longest */
     int lfilt, nonascii, lwin, nelen; int **elen;            /* the length window; the elements and their lengths */
-    int npc, fww; long double *fw; unsigned char *nok;       /* npc: the conditions of the candidate on the pieces; fw: the placements of the floating sets (fww wide), to count what an early check leaves out; nok[k]: its conditions on n hold with k pieces (L38; NULL: none) */
+    int npc, fww; long double *fw; unsigned char *nok;       /* npc: the conditions of the candidate on the pieces; fw: the placements of the floating sets (fww wide), to count what an early check leaves out; nok[k]: its conditions on n hold with k pieces (NULL: none) */
     struct CombPrune *pr;                                    /* the bounds of the candidate that a prefix of the candidate can already break (mosaic_pushdown.h; NULL: none) */
-    int pk[2], nch[2], ch[2]; long ubase[2], nunits;         /* the units of work: the prefix of the backbone of each direction, the pieces of the next slot each unit of the prefix is cut into (VP1: nch of ch elements; 1: none), where its units begin, how many */
+    int pk[2], nch[2], ch[2]; long ubase[2], nunits;         /* the units of work: the prefix of the backbone of each direction, the pieces of the next slot each unit of the prefix is cut into (nch of ch elements; 1: none), where its units begin, how many */
 } MosaicCompPlan;
 #define CM_SKIP UINT64_MAX                                                  /* a cell of the 'sep ... at' lines of the candidate that gives no candidate of that many pieces */
 typedef struct MosaicCtx {
@@ -52,7 +52,7 @@ typedef struct MosaicCtx {
     unsigned char *expdone, *cbstate, *ready;                /* BUILD_TODO / BUILD_DONE / BUILD_IN_PROGRESS / BUILD_RAW_PART: how far the elements of the set have been built; cbstate: the same for the concatenations of a composite (comb_finish); ready: set_ready done */
     int nanon;                                               /* the sets written in parentheses so far: the next one is <nanon + 1> */
     PkHash nmix;                                             /* the index of the names of the sets (nm_find) */
-    int *cite, ncite;                                        /* B4e-4: the citations, in pairs: a set named in a condition or used as a list of values, and the set that names it (-1: the candidate or a chain) */
+    int *cite, ncite;                                        /* the citations, in pairs: a set named in a condition or used as a list of values, and the set that names it (-1: the candidate or a chain) */
     char lbl_buf[4][80]; int lbl_k; char *shown;             /* the names of the sets for the messages (set_lbl): four at a time; a path in a message (path_shown) */
     /* ---- the functions of a set and its source (mosaic_steps.h, mosaic_text.h) ---- */
     Step **stg;                                              /* STEPS[i] = the steps of the functions of set i, in the written order (NULL = none) */
@@ -94,11 +94,11 @@ typedef struct MosaicCtx {
     int *floating; int nfloating; int *isfloating;           /* the floating sets, in file order; per set: 1 = it has the flag 'floating' (needed to rebuild backbone/floating after the merging of the groups) */
     const char **seps; int nseps, sepcap;                    /* the separators of the candidate (its sep lines; without them only "", no separator) */
     const char **tails; int ntails, tailcap;                 /* the tails of the candidate (its tail lines; without them only "", no tail) */
-    char **aat; int naat; void **acut; int nacut;            /* the candidate: the separators of its 'sep ... at' lines and their conditions (S15: alternative layouts) */
+    char **aat; int naat; void **acut; int nacut;            /* the candidate: the separators of its 'sep ... at' lines and their conditions (alternative layouts) */
     int nosep;                                               /* the candidate: its sep lines give no separator (sep {}): no joint without 'at' can be made */
     int lmin, lmax;                                          /* the lines where len >= MIN and len <= MAX of the candidate: allowed length of the candidate tried (cplan.lfilt = 1 if active) */
-    AstUnit *fu; int nfu; void *filt_x, *filt_n; int filt_gen; FiltPc *fpc; int nfpc;   /* the candidate: the where lines, the compiled step (the conjuncts that name no set), those on n (L38), 1 = more than the length; fpc: the conjuncts that name sets (conditions on pieces) */
-    RdLine *lines; int nlines;                               /* G8: the lines of the file (headers, the lines under them, sections), read once and kept until the context is freed; the chains are read at the end of the file (A6) */
+    AstUnit *fu; int nfu; void *filt_x, *filt_n; int filt_gen; FiltPc *fpc; int nfpc;   /* the candidate: the where lines, the compiled step (the conjuncts that name no set), those on n, 1 = more than the length; fpc: the conjuncts that name sets (conditions on pieces) */
+    RdLine *lines; int nlines;                               /* the lines of the file (headers, the lines under them, sections), read once and kept until the context is freed; the chains are read at the end of the file */
     int rs_line; struct MosaicRender *rnd; int nrnd;         /* the line of the file where the first [@renders] begins (0 = absent); the renders (mosaic_render.h) */
     /* ---- the streamed set (mosaic_stream.h) ---- */
     int streamset;                                           /* the slot of the streamed set in the backbone, -1 = none (for a union read part after part: the union) (its first live member) */

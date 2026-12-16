@@ -1,4 +1,4 @@
-/* mosaic_bind.h - THE BINDER of the sets language (steps R3 and R4 of the restoration of the readers): the syntax tree of mosaic_ast.h gets its names resolved, its types and its levels
+/* mosaic_bind.h - THE BINDER of the sets language: the syntax tree of mosaic_ast.h gets its names resolved, its types and its levels
  * checked, and is then LOWERED to the structures the engine uses: XN (the conditions, the rules of the picks, the numeric arguments of the functions, the conditions on the
  * pieces of a text: count(...) of a text, the classes) and PartOp (the counts of extract and drop). The names are resolved here and only here: the parser never looks at what
  * is declared (the header, whose words are those of a table, is built by mosaic_header.h).
@@ -12,15 +12,15 @@
  *   functions  BD_FNS: ONE table of the functions of the conditions, with their levels, their arguments, the type of their result and their messages; one check of the number and
  *              of the kind of the arguments for all of them (bd_call). What a function MEANS (the PeAgg it fills) stays one case per function (bd_lower_call).
  *   lowering   bd_lower: the nodes the engine evaluates (mosaic_pickcond.h, mosaic_pieceexpr.h).
- *   units      THE READER OF THE CONDITIONS (step R4a): every text of a condition that the reader of the file finds, with its line: the where of a text (a header, the where lines
+ *   units      THE READER OF THE CONDITIONS: every text of a condition that the reader of the file finds, with its line: the where of a text (a header, the where lines
  *              of a cross or of a union, the candidate, the parts of a where line of a pick about the whole string: bd_where), a where line of a pick with per (bd_pick_line),
  *              the condition of 'sep ... at' (bd_cut_line), classes(...), the counts of extract and drop (bd_classes_line, bd_counts_line), a numeric argument of a function
  *              (bd_numx_line). An error is reported once (bd_report): "sets: line L, column C: ", what the unit is, the message, then the text with a '^' under
  *              the place.
  *
- * The decisions of the language apply: [name] is always a name and "..." always a text (RL1: in [bad words] is the set, in {"bad words"} the text); the division rounds
- * down (RL2); the hyphen is the minus where a calculation can be (RL5: len-1 is len - 1 whatever is declared). Membership is always written with in: a set alone (a list,
- * a name, a text) is never a condition (N4). After a comparison a text is written in quotes and a bare word is a name, whatever is compared (U: a column of a cross, a piece,
+ * The decisions of the language apply: [name] is always a name and "..." always a text (in [bad words] is the set, in {"bad words"} the text); the division rounds
+ * down; the hyphen is the minus where a calculation can be (len-1 is len - 1 whatever is declared). Membership is always written with in: a set alone (a list,
+ * a name, a text) is never a condition. After a comparison a text is written in quotes and a bare word is a name, whatever is compared (a column of a cross, a piece,
  * a column of a pool, an object of a pair). */
 
 /* ---------------------------------------------------------------------------------------------------- what a node means once bound */
@@ -41,7 +41,7 @@ enum {
     BK_TCOUNT,     /* count(PIECES) of the text: bw = whose; the pieces are the last child */
     BK_SEQ,        /* two columns of a cross with the same text: bw, bv = the two */
     BK_SAMEOBJ,    /* a == b in a pair: the same object of the pool (bv = the operator) */
-    BK_ARITH,      /* + - * / % ^ and the numeric functions (L58): bv = X_ADD ... X_MOD, X_POW ... X_LEAST, on the children in order */
+    BK_ARITH,      /* + - * / % ^ and the numeric functions: bv = X_ADD ... X_MOD, X_POW ... X_LEAST, on the children in order */
     BK_NEG, BK_CMP, BK_AND, BK_OR, BK_NOT,
     BK_CASE,       /* case ... end */
     BK_CALL,       /* a function of the table: bx = its row */
@@ -192,7 +192,7 @@ static BList *bd_list_new(BindCx *B, int mode, int cap) {
 static int bd_after(const BindCx *B, const AstNode *n) { const char *e = ast_end(B->t->src, n); while (lx_space(*e)) e++; return (int)(e - B->t->src); }
 /* a construct that holds for a single object, at the level of the text: 0, or the message (BD_LVMSG) */
 static int bd_level(BindCx *B, int pos, int c) { const char *m = BD_LVMSG[c][B->lvl]; return m ? bd_fail(B, pos, "%s", m) : 0; }
-/* the text does not follow the grammar of the conditions, at pos (N4: a list or a text alone is never a condition; a function with a form of its own written otherwise) */
+/* the text does not follow the grammar of the conditions, at pos (a list or a text alone is never a condition; a function with a form of its own written otherwise) */
 static int bd_syntax(BindCx *B, int pos) { return bd_fail(B, pos, LX_SYNTAX); }
 /* a label of case: its code (a label is a name: red = RED) */
 static long long bd_label(BindCx *B, const char *w) {
@@ -200,10 +200,10 @@ static long long bd_label(BindCx *B, const char *w) {
     for (int i = 0; i < sx->nlab; i++) if (name_eq(sx->lab[i], w)) return -1000000000000LL + i;
     sx->lab = (char **)xrealloc(sx->lab, sizeof(char *) * (size_t)(sx->nlab + 1)); sx->lab[sx->nlab] = xstrdup(w); return -1000000000000LL + sx->nlab++;
 }
-/* I1: A DECLARED SET j NAMED IN A CONDITION (written w, at pos) is worth its elements after its functions, taken when the set of the condition is built (set_cited): a set, or
+/* A DECLARED SET j NAMED IN A CONDITION (written w, at pos) is worth its elements after its functions, taken when the set of the condition is built (set_cited): a set, or
  * the candidate, is built after the picks are made, and its condition gets them later (1: an sref); the conditions of a pick and the chains of [@renders] are made
  * now (0: the elements are SET[j]). j is an INGREDIENT of the set whose condition it is (of the set of this pick): like the sets cited by cross or change, it does not enter the
- * candidates on its own; of the candidate (its columns are the sets, I3: also when a piece is compared with it) or of a chain of [@renders] (M2b5-b) it is only off. -1 with the error */
+ * candidates on its own; of the candidate (its columns are the sets, also when a piece is compared with it) or of a chain of [@renders] it is only off. -1 with the error */
 static int bd_cite(BindCx *B, int pos, const char *w, int j) {
     MosaicCtx *sx = B->sx; int owner = B->owner1 - 1;
     if (owner < 0 && B->E) for (int i = 0; i < NSETS; i++) if (PICK_NAME[i] && !strcmp(PICK_NAME[i], B->E->name)) { owner = i; break; }
@@ -217,7 +217,7 @@ static int bd_cite(BindCx *B, int pos, const char *w, int j) {
     return !why ? 0 : *why ? bd_fail(B, pos, "'%s' %s", w, why) : (B->bad = 1, -1);
 }
 /* the column w (the word kw of the language, 0: not one) of the cross: its index (the first with this name), *nk how many are called so; -1 if none. In the where lines of the
- * candidate the words sep and tail are its separator and its tail (M3-a: the columns after its sets) */
+ * candidate the words sep and tail are its separator and its tail (the columns after its sets) */
 static int bd_column(const BindCx *B, const char *w, int kw, int *nk) {
     const CombSpec *cs = B->colcs; int k0 = -1; *nk = 0;
     if (!cs || !B->D || !B->D->strmode || B->lvl == LVL_PIECE) return -1;
@@ -225,7 +225,7 @@ static int bd_column(const BindCx *B, const char *w, int kw, int *nk) {
     for (int k = 0; k < cs->nit; k++) if (cs->it[k].tok && name_eq(cs->it[k].tok, w)) { if (k0 < 0) k0 = k; (*nk)++; }
     return k0;
 }
-/* I4: a component written once is a column, also with '?' (its text is "" when it is absent); written more than once or floating it is not one piece */
+/* a component written once is a column, also with '?' (its text is "" when it is absent); written more than once or floating it is not one piece */
 static int bd_column_ok(BindCx *B, int pos, const char *w, int k0, int nk) {
     const CItem *it = &B->colcs->it[k0];
     if (nk > 1 || it->hi > 1 || it->fl) return bd_fail(B, pos, it->fl ? "'%s' is floating: it cannot be a column" : "'%s' is written more than once in the cross: it cannot be a column", w);
@@ -319,7 +319,7 @@ static void bd_one_item(BindCx *B, AstNode *n, const char *w, int who) {
     n->bk = BK_ITEMS; n->bt = T_B; n->bw = who; n->bx = L; n->fl |= AF_CASE;
 }
 /* U: AFTER A COMPARISON (and after 'when') a text is written in quotes and a bare word is a name: w, no name there, is the error; so is the name of a set or of an object where a
- * value goes (N4: membership is written with in) */
+ * value goes (membership is written with in) */
 static int bd_bare(BindCx *B, const AstNode *r, const char *w) { return bd_fail(B, r->pos, "'%s' is not a value", w); }
 #define BD_NOTINPOOL "'%s' is not a column, a set or an object of the pool '%s'"
 /* A NAME where a value goes: what it is (bd_lookup), whether the level allows it (BD_SYMMSG, BD_CTXOK), and its meaning */
@@ -372,7 +372,7 @@ static int bd_label_of(BindCx *B, const AstNode *l, AstNode *r, const char *wher
     r->bk = BK_NUM; r->bt = T_N; r->bv = code; r->bf |= BF_LABEL; return 0;
 }
 /* r after the column at of the pool: one of its values, a text in quotes or a number, as it is declared (value == "K", value == 10, value == -1: the minus attached to the
- * number, M2b3-b). 1 = the value, 0 = something else, still to bind (a column, a position, a calculation, a number that is not a value), -1 with the error (a bare word
+ * number). 1 = the value, 0 = something else, still to bind (a column, a position, a calculation, a number that is not a value), -1 with the error (a bare word
  * that is no name: true and false too) */
 static int bd_value(BindCx *B, AstNode *r, int at) {
     int neg = bd_negnum(r); if (r->kind != AK_TEXT && !bd_isword(r) && !neg) return 0;
@@ -439,7 +439,7 @@ BD_DEEP int bd_arith(BindCx *B, AstNode *n) {
     n->bk = BK_ARITH; n->bt = T_N; n->bv = K[n->op]; bd_in(n, l); bd_in(n, r);
     return 0;
 }
-/* I8: a set after 'in' that is not a name, a list or a union of sets is a set of its own, built as a header builds one (hdr_build: a hidden set, its where compiled now), and
+/* a set after 'in' that is not a name, a list or a union of sets is a set of its own, built as a header builds one (hdr_build: a hidden set, its where compiled now), and
  * cited as a name, its text in parentheses: in (cross({A}, {h})) is in ah with [ah] cross({A}, {h}). The set, -1 after the message (written by hdr_build) */
 static int bd_hidden_set(BindCx *B, AstNode *t, const char **w) {
     MosaicCtx *sx = B->sx; const char *src = B->t->src; char *nm = NULL; int n0 = NSETS;
@@ -449,8 +449,8 @@ static int bd_hidden_set(BindCx *B, AstNode *t, const char **w) {
     return j;
 }
 #define BD_NOCLASS "\"%s\" is not a set or a class defined before"     /* (among the pieces: a class can name only the classes before it) */
-/* THE SET AFTER 'in', where the object (who) or the text is one of it: a list, range(A, B), a name (a class of the pieces, an object, a declared or predefined set: G6), sets
- * joined by union, also one inside another (D1), or any other set, a set of its own (I8, I9, G1: (a uppercase), cross(...), a pick). The node t gets what it is (BK_CLS,
+/* THE SET AFTER 'in', where the object (who) or the text is one of it: a list, range(A, B), a name (a class of the pieces, an object, a declared or predefined set), sets
+ * joined by union, also one inside another, or any other set, a set of its own (a set in parentheses, cross(...), a pick). The node t gets what it is (BK_CLS,
  * BK_ITEMS, BK_ANYOF) */
 static int bd_in_set(BindCx *B, AstNode *t, int who) {
     if (t->kind == AK_LIST || bd_is_range(t)) return bd_list_items(B, t, who);
@@ -463,7 +463,7 @@ static int bd_in_set(BindCx *B, AstNode *t, int who) {
         return bd_fail(B, t->pos, BD_NOTINPOOL, w, B->D->label);
     }
     int k = 0, uni = t->kind == AK_GROUP; for (AstNode *it = uni ? t->kid->kid : NULL; it; it = it->next, k++) uni &= (k & 1) == (it->kind == AK_UNION) && (it->kind != AK_CALL || bd_is_range(it));
-    if (!uni || !(k & 1)) { const char *w; int j = bd_hidden_set(B, t, &w); return j < 0 ? -1 : bd_set_items(B, t->pos, w, j, t, who); }     /* I8 */
+    if (!uni || !(k & 1)) { const char *w; int j = bd_hidden_set(B, t, &w); return j < 0 ? -1 : bd_set_items(B, t->pos, w, j, t, who); }     /* a set of its own */
     for (AstNode *it = t->kid->kid; it; it = it->next ? it->next->next : NULL) if (bd_in_set(B, it, who)) return -1;
     t->bk = BK_ANYOF; t->bt = T_B; return 0;
 }
@@ -513,7 +513,7 @@ BD_DEEP int bd_in_expr(BindCx *B, AstNode *n) {
     BList *L; if (t->kind == AK_LIST || bd_is_range(t)) { if (bd_codes(B, t, attr, &L)) return -1; n->bx = L; return 0; }        /* in {2, 5}, in range(A, B) */
     AstNode *nm = t->kind == AK_GROUP && t->kid->kid && !t->kid->kid->next ? t->kid->kid : t;      /* value in (faces) */
     if (nm->kind == AK_NAME || nm->kind == AK_QNAME) return bd_set_codes(B, n, nm->pos, bd_text(B, nm), hc_find_set(B->sx, bd_text(B, nm)), attr);
-    const char *w; int j = bd_hidden_set(B, t, &w);                                                 /* I8: another set, as its name */
+    const char *w; int j = bd_hidden_set(B, t, &w);                                                 /* another set, as its name */
     return j < 0 ? -1 : bd_set_codes(B, n, t->pos, w, j, attr);
 }
 /* like "a%" / matches "re" (x not like, x not matches: negated): the text of the object, or a column of a cross written before it */
@@ -548,7 +548,7 @@ BD_DEEP int bd_pred(BindCx *B, AstNode *n) {
 }
 /* the result after then / else: a word that is not a column, a position or a property is a label; else a number */
 static int bd_case_result(BindCx *B, AstNode *r) {
-    if (r->kind == AK_NAME && !isdigit((unsigned char)r->s[0])) {                               /* (true and false are 1 and 0, never labels: RL11) */
+    if (r->kind == AK_NAME && !isdigit((unsigned char)r->s[0])) {                               /* (true and false are 1 and 0, never labels) */
         const char *w = bd_text(B, r); int kw = bd_kw(B, w);
         if (pe_find_attr(B->D, w) < 0 && bd_ctxvar(kw) < 0 && bd_sprop(kw) < 0) { r->bk = BK_NUM; r->bt = T_N; r->bv = bd_label(B, w); r->bf |= BF_LABEL; return 0; }
     }
@@ -587,7 +587,7 @@ BD_DEEP int bd_case(BindCx *B, AstNode *n) {
     if (s) bd_in(n, s);
     n->bk = BK_CASE; n->bt = T_N; return 0;
 }
-/* L9: value(a), pos(a): a column, a position or a property of one of the two objects of a pair (pv: which one) */
+/* value(a), pos(a): a column, a position or a property of one of the two objects of a pair (pv: which one) */
 BD_DEEP int bd_member(BindCx *B, AstNode *n, int pv) {
     const char *m = bd_dup(B, n->s, (size_t)n->n);
     int kw = bd_kw(B, m), cv = bd_ctxvar(kw), at = pe_find_attr(B->D, m), sp = bd_sprop(kw);
@@ -700,7 +700,7 @@ static int bd_arg(BindCx *B, BCall *c, const char *fn, AstNode *a, int kind, int
             else if (kind == BA_ATTR && a->bk != BK_ATTR) rc = bd_fail(B, a->pos, "run(): the first argument must be an attribute");
         }
         break;
-    case BA_INT: {                                                                             /* a number in a range (run: up to the values of its column): a calculation of numbers (A2) */
+    case BA_INT: {                                                                             /* a number in a range (run: up to the values of its column): a calculation of numbers */
         int hi = f->hi ? f->hi : (c->arg[0] && c->arg[0]->bk == BK_ATTR ? B->D->at[c->arg[0]->bv].nv : 0); long long v = 0;
         if (!ast_const(a, &v) || v < f->lo || v > hi) rc = f->hi ? bd_fail(B, a->pos, f->range, fn) : bd_fail(B, a->pos, f->range, hi);
         c->k = v; break;
@@ -753,7 +753,7 @@ static int bd_ascending(BindCx *B, BCall *c, const char *fn, AstNode *n) {
     }
     return c->narg ? 0 : bd_fail(B, bd_close(B, n), BD_NOARG, fn);
 }
-/* L9: count(a, b, CONDITION): the pairs of objects, a before b, that satisfy the condition, which is about the two objects */
+/* count(a, b, CONDITION): the pairs of objects, a before b, that satisfy the condition, which is about the two objects */
 static int bd_count_pairs(BindCx *B, BCall *c, const char *fn, AstNode *n) {
     AstNode *a1 = n->kid, *a2 = a1->next, *cd = a2->next;
     const char *w1 = bd_text(B, a1), *w2 = bd_text(B, a2);
@@ -788,7 +788,7 @@ BD_DEEP int bd_tcount(BindCx *B, BCall *c, AstNode *n) {
     if (rc) return -1;
     c->cond = p; c->pd = d; n->bk = BK_TCOUNT; n->bt = T_N; return 0;
 }
-/* L58: a numeric function (NUMFN[f]) at the level of the call: its arguments are numbers there, as the operands of an operator */
+/* a numeric function (NUMFN[f]) at the level of the call: its arguments are numbers there, as the operands of an operator */
 BD_DEEP int bd_numfn(BindCx *B, AstNode *n, int f, const char *fn) {
     int na = 0;
     for (AstNode *a = n->kid; a; a = a->next, na++) {
@@ -804,7 +804,7 @@ BD_DEEP int bd_numfn(BindCx *B, AstNode *n, int f, const char *fn) {
 BD_DEEP int bd_call(BindCx *B, AstNode *n) {
     const char *w = bd_dup(B, n->s, (size_t)n->n); int kw = bd_kw(B, w), lvl = B->lvl, pv = 0;
     for (int i = 0; i < 2 && lvl == LVL_PAIR && bd_nkids(n) == 1 && n->kid->kind == AK_NAME; i++) if (B->pv[i] && name_eq(B->pv[i], bd_text(B, n->kid))) pv = i + 1;
-    if (pv) return bd_member(B, n, pv);                                                        /* L9, L60: value(a), pos(a), count(a) in a pair: the column, also named like a function */
+    if (pv) return bd_member(B, n, pv);                                                        /* value(a), pos(a), count(a) in a pair: the column, also named like a function */
     if (numfn(kw) >= 0) return bd_numfn(B, n, numfn(kw), LX_WORDTAB[kw].w);
     int distinct = n->kid && n->kid->kind == AK_DISTINCT;
     const BFn *f = NULL, *other = NULL;
@@ -902,7 +902,7 @@ static long long *bd_keys(BindCx *B, XN *const *keys, int nk, int pos) {
     return tab;
 }
 /* WHAT A FUNCTION OF THE PICK MEANS: the PeAgg it fills (one case per function: this is the meaning, not the reading) */
-/* L9: the pair is side by side when its condition says pos(b) = pos(a) + 1, written in any way: the two sides differ by pos(b) - pos(a) - 1 (k: the coefficients of pos(a), pos(b),
+/* the pair is side by side when its condition says pos(b) = pos(a) + 1, written in any way: the two sides differ by pos(b) - pos(a) - 1 (k: the coefficients of pos(a), pos(b),
  * the constant; s the sign) */
 static int bd_lin(const XN *n, long long k[3], long long s) {
     switch (n->kind) {
@@ -1040,9 +1040,9 @@ static int ut_diag(MosaicCtx *sx, const char *head, const AstTree *t, int a, int
     const char *src = t->full ? t->full : t->src + a; Sb p = { NULL, 0, 0 }; sb_add(&p, "%s", pre ? pre : "");
     lx_diag(sx, head ? head : "sets: ", t->line, t->full ? lx_col(src, src + t->off + pos) : lx_col(src, t->src + pos), src, "%s%s", p.s && strcmp(msg, LX_SYNTAX) ? p.s : "", msg); free(p.s); return -2;
 }
-static int bd_report(MosaicCtx *sx, const BindCx *B, const char *head, const char *pre) { return B->emsg[0] ? ut_diag(sx, head, B->t, B->a, B->epos, pre, B->emsg) : -2; }   /* (no message: written already, I8) */
-/* G8: A LINE OF THE FILE (what it is: kind, set, as RdLine) read once as START into a tree that stays until the context is freed (a condition: a where line, a line of a pick,
- * with the rule RL10 of its lists) */
+static int bd_report(MosaicCtx *sx, const BindCx *B, const char *head, const char *pre) { return B->emsg[0] ? ut_diag(sx, head, B->t, B->a, B->epos, pre, B->emsg) : -2; }   /* (no message: written already) */
+/* A LINE OF THE FILE (what it is: kind, set, as RdLine) read once as START into a tree that stays until the context is freed (a condition: a where line, a line of a pick,
+ * with the rule of the empty text of its lists) */
 static AstTree *rd_tree(MosaicCtx *sx, int kind, int set, int start, const char *text, int line) {
     AstTree *t = (AstTree *)xcalloc(1, sizeof *t); ast_parse(t, start, text, line);
     if (sx->rd_full) { t->full = (char *)ast_alloc(t, strlen(sx->rd_full) + 1); strcpy(t->full, sx->rd_full); t->off = sx->rd_off; sx->rd_full = NULL; }
@@ -1050,8 +1050,8 @@ static AstTree *rd_tree(MosaicCtx *sx, int kind, int set, int start, const char 
     if (p >= 0) { t->nerr = 1; t->epos = p; }
     sx->lines = (RdLine *)xrealloc(sx->lines, sizeof *sx->lines * (size_t)(sx->nlines + 1)); sx->lines[sx->nlines++] = (RdLine){ kind, set, t }; return t;
 }
-/* A UNIT TO BIND (G8): the binder on the pool D at the level lvl (owner1: the set whose condition it is + 1) and the text of the unit alone while it is bound: its end is marked
- * (bd_shut puts it back), so that its messages show it as it is written. A list of it whose last element is empty is an error (RL10). 0, or -1 with the error in B */
+/* A UNIT TO BIND: the binder on the pool D at the level lvl (owner1: the set whose condition it is + 1) and the text of the unit alone while it is bound: its end is marked
+ * (bd_shut puts it back), so that its messages show it as it is written. A list of it whose last element is empty is an error. 0, or -1 with the error in B */
 static int bd_open(BindCx *B, MosaicCtx *sx, const AstUnit *u, const PePool *D, const PePick *E, int lvl, int owner1, const CombSpec *colcs) {
     bd_init(B, sx, u->t, D, E, lvl, owner1, colcs); B->a = u->a; B->e = u->e;
     if (u->e > u->a) { B->keep = u->t->src[u->e]; u->t->src[u->e] = 0; }                  /* (a number the header wrote has no text of its own) */
@@ -1069,7 +1069,7 @@ static XN *bd_text_cond(BindCx *B, AstNode *root, int cur, int first, int *widx)
     MosaicCtx *sx = B->sx; *widx = 0;
     if (bd_expr(B, root)) return NULL;
     if (root->bt != T_B) { bd_fail(B, root->pos, "expected a condition (true or false) on the text of the variant"); return NULL; }
-    if ((root->bf & BF_CTX) && !((root->bf & BF_N) && B->colcs && !(root->bf & BF_POS))) {          /* (L38: n under a cross, the pieces present: comb_nsplit) */
+    if ((root->bf & BF_CTX) && !((root->bf & BF_N) && B->colcs && !(root->bf & BF_POS))) {          /* (n under a cross, the pieces present: comb_nsplit) */
         if (!first || (root->bf & (BF_POS | BF_N))) { bd_fail(B, root->pos, "the condition can use only the text properties and predicates"); return NULL; }
         if (IS_STREAMSPEC(cur) || (COMPOSITE[cur] && !COMPOSITE[cur]->uni) || PICK_NAME[cur]) { bd_fail(B, root->pos, "idx (the place of the element in the list) needs a list written in the file"); return NULL; }
         *widx = 1;
@@ -1184,7 +1184,7 @@ static XN *bd_cut_line(MosaicCtx *sx, const PePick *E, const AstUnit *u) {
     if (!x) bd_report(sx, &B, NULL, NULL);
     bd_shut(&B); return x;
 }
-/* CLASSES(NAME = expression, ...): the classes of the set cur (the arguments of the call c, G4: NAME = value as in every call), added to d (a class can name the ones before it).
+/* CLASSES(NAME = expression, ...): the classes of the set cur (the arguments of the call c, NAME = value as in every call), added to d (a class can name the ones before it).
  * 0, or -1 with the error */
 static int bd_classes(BindCx *B, AstNode *c, PartDef *d) {
     for (AstNode *k = c->kid; k; k = k->next) {
@@ -1200,7 +1200,7 @@ static int bd_classes(BindCx *B, AstNode *c, PartDef *d) {
 }
 static int bd_classes_line(MosaicCtx *sx, int cur, PartDef *d, const AstUnit *u) {
     fxw_init(sx); BindCx B; int rc = bd_open(&B, sx, u, FXW_D, NULL, LVL_PIECE, cur + 1, NULL);
-    if (rc || bd_classes(&B, u->n, d)) rc = bd_report(sx, &B, NULL, rc ? NULL : "classes: ");          /* (RL10 is not about the classes) */
+    if (rc || bd_classes(&B, u->n, d)) rc = bd_report(sx, &B, NULL, rc ? NULL : "classes: ");          /* (the rule of the empty text of a list is not about the classes) */
     bd_shut(&B); return rc;
 }
 /* THE COUNTS OF EXTRACT AND DROP: count(in CLASS) compared with a number (= >= > <= <), = all, in {consecutive numbers}, joined with 'and' (two limits of a class add up) */

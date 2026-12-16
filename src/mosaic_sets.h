@@ -59,7 +59,7 @@ static void si_init(MosaicCtx *sx, SetIdx *x, int i) {
     for (int k = 0; k < NEL[i]; k++) si_insert(x, (const char *const *)SET[i], k);
 }
 static void si_free(SetIdx *x) { free(x->t); x->t = NULL; x->cap = 0; }
-static int si_add(MosaicCtx *sx, SetIdx *x, int i, const char *s, int own) {   /* 1 = added, 0 = was already there (the empty text written is an element too: RL15); own: s is the set's now (freed if it was there) */
+static int si_add(MosaicCtx *sx, SetIdx *x, int i, const char *s, int own) {   /* 1 = added, 0 = was already there (the empty text written is an element too); own: s is the set's now (freed if it was there) */
     sx->si_dup = 0;
     unsigned m = (unsigned)x->cap - 1, h = exp_hash(s) & m;
     while (x->t[h]) { if (!strcmp(SET[i][x->t[h] - 1], s)) { sx->si_dup = x->t[h]; if (own) free((char *)s); return 0; } h = (h + 1) & m; }
@@ -91,20 +91,20 @@ static int new_set_slot(MosaicCtx *sx, const char *name) {
     char *f = nm_fold(name, strlen(name)); int had = pkh_get(&sx->nmix, f) >= 0; pkh_put(&sx->nmix, f, cur); if (had) free(f);
     return cur;
 }
-/* G6: THE PREDEFINED SETS, sets like the others that the file does not declare: the characters from lo to hi whose classes (mosaic_unicode.h) have all of want and none of no.
+/* THE PREDEFINED SETS, sets like the others that the file does not declare: the characters from lo to hi whose classes (mosaic_unicode.h) have all of want and none of no.
  * The simple ones are ASCII, the extended ones (...Ext) take every script; vowels, consonants and letters are lower case (the capitals: letters uppercase), and lettersExt has
- * also the letters of the scripts without case (日本, the Arabic and the Hebrew letters: G1b-b), which are not capitals either */
+ * also the letters of the scripts without case (日本, the Arabic and the Hebrew letters), which are not capitals either */
 static const struct { const char *name; uint32_t lo, hi; unsigned want, no; } SET_PREDEF[] = {
     { "vowels", 'a', 'z', UC_LOWER | UC_VOWEL, 0 }, { "consonants", 'a', 'z', UC_LOWER, UC_VOWEL }, { "letters", 'a', 'z', UC_LOWER, 0 }, { "digits", '0', '9', UC_DIGIT, 0 },
     { "symbols", '!', '~', UC_SYMBOL, 0 }, { "spaces", '\t', ' ', UC_SPACE, 0 }, { "vowelsExt", 1, 0x10FFFF, UC_LOWER | UC_VOWEL, 0 }, { "consonantsExt", 1, 0x10FFFF, UC_LOWER, UC_VOWEL },
     { "lettersExt", 1, 0x10FFFF, UC_LETTER, UC_UPPER }, { "digitsExt", 1, 0x10FFFF, UC_DIGIT, 0 }, { "symbolsExt", 1, 0x10FFFF, UC_SYMBOL, 0 }, { "spacesExt", 1, 0x10FFFF, UC_SPACE, 0 } };
-/* the citations (B4e-4): set j named in a condition or used as a list of values by the set by (-1: the candidate or a chain); j cited by a set outside in[0, nin) that is not
+/* the citations: set j named in a condition or used as a list of values by the set by (-1: the candidate or a chain); j cited by a set outside in[0, nin) that is not
  * switched off (a set switched off is never built: what it cites is not used) */
 static int int_in(const int *v, int n, int x) { for (int q = 0; q < n; q++) if (v[q] == x) return 1; return 0; }
 static void cite_add(MosaicCtx *sx, int j, int by) { sx->cite = (int *)xrealloc(sx->cite, sizeof(int) * (size_t)(2 * sx->ncite + 2)); sx->cite[2 * sx->ncite] = j; sx->cite[2 * sx->ncite++ + 1] = by; }
 static int cite_by(const MosaicCtx *sx, int j, const int *in, int nin) { for (int c = 0; c < sx->ncite; c++) { int by = sx->cite[2 * c + 1]; if (sx->cite[2 * c] == j && !int_in(in, nin, by) && (by < 0 || !USER_OFF[by])) return 1; } return 0; }
-/* THE SET A NAME IS (in any case): one of the file (read with its header), otherwise a predefined set, made now; -1 none. The names are looked up when the whole file is read
- * (A6), so a set of the file with the same name replaces a predefined one, and a predefined set that no name cites does nothing */
+/* THE SET A NAME IS (in any case): one of the file (read with its header), otherwise a predefined set, made now; -1 none. The names are looked up when the whole file is read,
+ * so a set of the file with the same name replaces a predefined one, and a predefined set that no name cites does nothing */
 static int hc_find_set(MosaicCtx *sx, const char *name) {
     int k = nm_find(sx, name); if (k >= 0 && HEADER_TEXT[k] && SETNAME[k][0] != '<') return k;
     for (size_t p = 0; p < sizeof SET_PREDEF / sizeof SET_PREDEF[0]; p++) {
@@ -148,7 +148,7 @@ static const char *path_shown(MosaicCtx *sx, const char *p) {
 /* the set that uses i as an ingredient, skipping the sets written in parentheses (they have no name of their own; one that nobody uses yet shows its text) */
 static const char *owner_name(MosaicCtx *sx, int i) { int o = PARENT_COMPOSITE[i] - 1, g = 0; while (o >= 0 && SETNAME[o][0] == '<' && PARENT_COMPOSITE[o] && g++ < 1000) o = PARENT_COMPOSITE[o] - 1; return o >= 0 ? set_lbl(sx, o) : "?"; }
 /* THE SET A NAME WRITTEN WHERE A SET GOES IS (a component, a part, the pool, sep NAME, change(K, NAME), 'pieces' on): a declared set, or the internal name <N> of a set written in
- * parentheses, exactly (a declared name begins with a letter: B4e-2). -1 none */
+ * parentheses, exactly (a declared name begins with a letter). -1 none */
 static int set_find(MosaicCtx *sx, const char *name) {
     int j = name ? hc_find_set(sx, name) : -1;
     return j < 0 && name && name[0] == '<' ? nm_find(sx, name) : j;

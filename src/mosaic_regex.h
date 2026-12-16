@@ -12,7 +12,7 @@
  *     a|b        one or the other                 ( ... )    group (non-capturing)
  *     * + ?      zero or more, one or more, zero or one      {m}  {m,}  {m,n}    repetitions (at most 100)
  *     (?i) at the start of the pattern: ASCII upper and lower case are equal.
- *     \1 ... \9 (a back-reference: the same text a group found) is an error: an automaton cannot do it, and it is not read as the digit (E13).
+ *     \1 ... \9 (a back-reference: the same text a group found) is an error: an automaton cannot do it, and it is not read as the digit.
  * The search is "anywhere in the text" (like grep): for the whole text write ^...$. */
 #include <stdint.h>
 #include <stdlib.h>

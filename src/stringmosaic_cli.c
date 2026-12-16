@@ -87,7 +87,7 @@ static int run_parse_dump(const Args *a, FILE *out) {
 typedef struct { FILE *out; uint64_t done, limit; MosaicComposer *k; } ListState;
 static void on_candidate(void *user, const char *s, int len) {
     ListState *L = (ListState *)user;
-    if (L->done >= L->limit) return;                         /* (B4b-5: the empty text is a candidate: an empty line) */
+    if (L->done >= L->limit) return;                         /* (the empty text is a candidate: an empty line) */
     mosaic_print_text(L->out, s, len); fputc('\n', L->out);
     if (++L->done >= L->limit) mosaic_composer_stop(L->k);       /* enough: the walk stops */
 }

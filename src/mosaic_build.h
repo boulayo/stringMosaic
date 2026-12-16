@@ -16,13 +16,13 @@ static int ingr_roles(MosaicCtx *sx, int j, const char *owner) {
 static int check_ingredients(MosaicCtx *sx) { for (int j = 0; j < NSETS; j++) if (PARENT_COMPOSITE[j] && ingr_roles(sx, j, owner_name(sx, j))) return -2; return 0; }
 static void expand_warn(MosaicCtx *sx, int i);                                  /* (a set built on demand builds the sets it cites: set_build ... expand_warn ... set_values) */
 /* A SET CITED BY ANOTHER (in NAME, change(K, NAME)) gets its variants, now if they are not built yet: a composite is concatenated first (once: CBSTATE), then its functions; a
- * composite that is being concatenated is cited by one of its own components (B4e-3) */
+ * composite that is being concatenated is cited by one of its own components */
 static void set_build(MosaicCtx *sx, int j) {
     if (COMPOSITE[j] && CBSTATE[j] == BUILD_IN_PROGRESS) { mosaic_msg(sx, "sets: line %d: '%s' contains a set that uses it again\n", HEADER_LINE[j], set_lbl(sx, j)); ERR = 1; }
     else if (COMPOSITE[j] && !EXPDONE[j]) { if (CBSTATE[j] == BUILD_TODO && comb_finish(sx, j)) ERR = 1; } else expand_warn(sx, j);
 }
 static const char *streamed_why(MosaicCtx *sx, int j) { return TEXT_SPEC[j] ? "reads from a text (streamed)" : SPATH[j] ? "reads from a file (streamed)" : "is generated on the fly (it does not fit in the memory limit)"; }   /* a streamed set, in the messages */
-/* H1: A SET USED AS A LIST OF VALUES (the pool of a pick, a part or a component of it, sep NAME, change / insert(K, NAME)): one check and one message for all of them. j (named w,
+/* A SET USED AS A LIST OF VALUES (the pool of a pick, a part or a component of it, sep NAME, change / insert(K, NAME)): one check and one message for all of them. j (named w,
  * -1 when no set has this name), used by the set owner (use: where, for the message), must exist, not be owner nor use it in turn (a cycle), be in memory (a 'file' set is
  * read into memory now; not a text, not generated on the fly) and made (a pick is made after the file is read), with the roles of an ingredient. built: its elements after
  * its functions are built now (sep, change: an ingredient of owner, off; 2: sep and tail, which may have none); otherwise the pool makes its objects from them. 0, or -2 after the message */
@@ -57,7 +57,7 @@ static char *fx_change_chars(MosaicCtx *sx, int i, const StepFns *x) {          
     }
     cs[nc] = 0; return cs;
 }
-/* I1: A SET NAMED IN A CONDITION (in NAME, count(in NAME), classes, the conditions of a pick) is worth its elements after its functions, as everywhere: it is built when the set
+/* A SET NAMED IN A CONDITION (in NAME, count(in NAME), classes, the conditions of a pick) is worth its elements after its functions, as everywhere: it is built when the set
  * whose condition it is (owner, -1: none) is built, in progress meanwhile (a cycle if j uses it); a 'file' set is read into memory. NULL, or what is wrong with j ("": the
  * message is out already) */
 static const char *set_cited(MosaicCtx *sx, int j, int owner) {
@@ -163,7 +163,7 @@ static int expand_sets(MosaicCtx *sx) {
     for (int fl = 0; fl < 2; fl++) for (int q = 0; q < sx->nlw; q++) { int i = sx->lw_ord[q]; if (ISFLOATING[i] == fl && !IS_STREAMED(i) && !OFF[i]) expand_warn(sx, i); }   /* no limit to the variants: expand_one no longer fails */
     return 0;
 }
-/* B3: a set cited by another (cross, permute, union, floating, change, insert, a condition) becomes an ingredient and no longer enters the candidates on its own: one note
+/* a set cited by another (cross, permute, union, floating, change, insert, a condition) becomes an ingredient and no longer enters the candidates on its own: one note
  * per set that uses them, so that it is not a surprise (a predefined set never enters them). The text wraps at words before column 126 (the indent is 6 spaces). */
 static void note_wrap(MosaicCtx *sx, const char *t) {
     int col = 0; const char *p = t;
@@ -219,7 +219,7 @@ static int merge_groups(MosaicCtx *sx) {
     return 0;
 }
 /* after the sets are built: the sets that the conditions of the candidate name get their elements (its columns are its pieces: mosaic_combread.h), and so do those that
- * its functions name (E32: in NAME, count(in NAME), change(K, NAME): they are the functions of a set that is never built) */
+ * its functions name (in NAME, count(in NAME), change(K, NAME): they are the functions of a set that is never built) */
 static int filt_bind(MosaicCtx *sx) {
     if (sx->cfn) fx_resolve_change(sx, sx->cfn - 1);
     for (int c = 0; c < sx->nfpc; c++) fx_srefs(sx, (XN *)sx->fpc[c].x, -1, 0);

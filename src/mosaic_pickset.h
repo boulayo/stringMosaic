@@ -19,7 +19,7 @@ static void pk_register(MosaicCtx *sx, int cur, int lineno, unsigned __int128 ma
 }
 static void sep_line_free(SepLine *s) { hc_items_free(s->v, s->n); free(s->name); memset(s, 0, sizeof *s); }
 /* A 'sep' LINE under a cross or a pick (text: after the word sep), read by the parser of mosaic_ast.h into *s: a list in braces or range(...) are the separators; any
- * other set (G1, L32: a name, a set of its own built now: sep s union {"."}) gives its elements, known at the end of the file. The condition after 'at' is
+ * other set (a name, a set of its own built now: sep s union {"."}) gives its elements, known at the end of the file. The condition after 'at' is
  * kept with the text it is written with. 0, or -2 after the message */
 static int sep_line(MosaicCtx *sx, int kw, int set, const char *text, int line, SepLine *s) {
     const char *word = LX_WORDTAB[kw].w; AstTree *t = rd_tree(sx, kw, set, AST_SEP, text, line); memset(s, 0, sizeof *s); s->line = line;
@@ -201,7 +201,7 @@ static int pk_cross_exclude(MosaicCtx *sx, int pj, const PkAttr *at, int nat, co
     free(ix); free(cols); free(ka); free(nm.s); return rc;
 }
 /* the separators of the sep line s (or the tails of a tail line: word) of the set owner, now that every set is known: the elements of the set it names (sep NAME, sep a union b:
- * its elements after its functions, a list of values, H1), else what it wrote (moved to *v, *n). 0 or -2 */
+ * its elements after its functions, a list of values), else what it wrote (moved to *v, *n). 0 or -2 */
 static int sep_values(MosaicCtx *sx, int owner, const char *word, SepLine *s, char ***v, int *n) {
     int j = set_find(sx, s->name); char use[160];
     if (!s->name) { *v = s->v; *n = s->n; s->v = NULL; s->n = 0; return 0; }
@@ -232,7 +232,7 @@ static int pk_pool_cross(MosaicCtx *sx, PePool *D, int line, const PkAttr *at, i
     for (int a = nat - 1; a >= 0; a--) if (pe_pool_attr(sx, D, at[a].name, at[a].val, at[a].nv, line)) return -2;
     pe_pool_tpl(D, tpl ? tpl : ""); return 0;
 }
-/* H1: the columns of a pool are those of a cross written after 'from' (or in parentheses after it, a part of a union there): a set of its own <N>; any other set is a list of
+/* the columns of a pool are those of a cross written after 'from' (or in parentheses after it, a part of a union there): a set of its own <N>; any other set is a list of
  * values (a cross or a permute with a name: its strings) */
 static int pk_cols(MosaicCtx *sx, int j) { return j >= 0 && COMPOSITE[j] && !COMPOSITE[j]->uni && !COMPOSITE[j]->perm && SETNAME[j][0] == '<'; }
 /* the pool of the set pj (its first pick builds it): a list (also the strings of a cross or a permute), a cross written in the pick, or a union of lists (with at most one cross
@@ -269,7 +269,7 @@ static int pk_pool(MosaicCtx *sx, int pj, int fresh, PePool *D, PkAttr **at, int
     }
     return rc;
 }
-/* ONE SEP LINE of a pick, a cross (or the candidate) now that every set is known (S15: one rule): its separators (*v, *n, to free), and the rule of the 'sep ... at' lines, which
+/* ONE SEP LINE of a pick, a cross (or the candidate) now that every set is known (one rule): its separators (*v, *n, to free), and the rule of the 'sep ... at' lines, which
  * are alternative layouts of the joints with the same separators (*at: those of the first one, at line *atl). e[t]: the first line of the sep (t = 0) or tail (1) lines and
  * whether they all gave nothing so far. 0 or -2 */
 static int sep_take(MosaicCtx *sx, int owner, const char *word, SepLine *s, char ***v, int *n, char ***at, int *nat, int *atl, int e[2][2]) {
@@ -281,7 +281,7 @@ static int sep_take(MosaicCtx *sx, int owner, const char *word, SepLine *s, char
     else if (!same) { hc_items_free(*v, *n); *v = NULL; *n = 0; return hc_err(sx, s->line, "the 'sep ... at' lines have different texts (line %d has another one)", *atl); }
     return 0;
 }
-/* B4c-2: the separators (the tails) are the empty set when all their lines are: no joint (no tail) */
+/* the separators (the tails) are the empty set when all their lines are: no joint (no tail) */
 static void sep_empty(MosaicCtx *sx, int e[2][2]) {
     for (int t = 0; t < 2; t++) if (e[t][1]) mosaic_msg(sx, "WARNING: line %d: '%s' is the empty set: %s\n", e[t][0], t ? "tail" : "sep", t ? "there is nothing to try" : "nothing of two pieces or more is tried");
 }
@@ -343,7 +343,7 @@ static void sc_push(const char ***a, int *n, int *cap, char *s, PkHash *h, int p
     (*a)[(*n)++] = s; if (put) pkh_put(h, s, *n - 1);
 }
 /* THE SEPARATORS AND THE TAILS of the candidate, now that every set is known: the texts of its sep and tail lines, each once in the order of the lines (exactly those: "" is no
- * separator, no tail), and the separators and the conditions of its 'sep ... at' lines (S15: alternative layouts of the joints, the rule of a pick and of a cross). 0 or -2 */
+ * separator, no tail), and the separators and the conditions of its 'sep ... at' lines (alternative layouts of the joints, the rule of a pick and of a cross). 0 or -2 */
 static int asm_seps(MosaicCtx *sx) {
     int atl = 0, rc = 0, e[2][2] = { { 0, 0 }, { 0, 0 } }; PkHash hs = { NULL, NULL, 0, 0 }, ht = { NULL, NULL, 0, 0 }; CombSpec *cs = sx->lw_cs;       /* (the lines of the candidate written as a cross) */
     for (int i = 0; cs && i < cs->nsl + cs->ntl && !rc; i++) {

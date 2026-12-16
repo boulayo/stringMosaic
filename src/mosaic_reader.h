@@ -44,7 +44,7 @@ static int part_resolve(MosaicCtx *sx, int cur) {
     return 0;
 }
 /* cross(...) where(COND) of the set j, before any function: COND is the first where of the cross, before its lines (wfront), on the concatenations (its columns, the pushdown);
- * in the candidate too, before its functions (L47-b) */
+ * in the candidate too, before its functions */
 static void comb_front(MosaicCtx *sx, int j, CombSpec *cs) {
     Step *h = STEPS[j]; if (cs->uni || !h || !h->fns || h->rl || h->npops || !fns_only_where(h->fns)) return;
     AstUnit *u = (AstUnit *)xmalloc(sizeof *u * (size_t)(cs->nwu + 1));
@@ -53,7 +53,7 @@ static void comb_front(MosaicCtx *sx, int j, CombSpec *cs) {
     STEPS[j] = (Step *)h->next; h->next = NULL; steps_free(h);
 }
 /* SET j READY TO BE BUILT, once: its classes, its where(...) right after cross(...), the lines under a cross or a union and the where of its functions (of the candidate's:
- * filt_chain), then the numeric arguments. At the end of the file in the order of the sets, or before, when a condition names the set (I1: it is built then). 0 or -2 */
+ * filt_chain), then the numeric arguments. At the end of the file in the order of the sets, or before, when a condition names the set (it is built then). 0 or -2 */
 static int set_ready(MosaicCtx *sx, int j) {
     if (READY[j]) return 0;
     READY[j] = 1;
@@ -82,7 +82,7 @@ static void hdr_install(MosaicCtx *sx, HdrCanon *H, int cur, int lineno, char *t
     hc_free(H);
 }
 /* THE HEADER of the set cur, or a set written in a line (cur < 0: the set x, its name in *paren, hc_setname: sep s union {"."}, in (a uppercase)), built by mosaic_header.h
- * from its tree t (G8: read once; x: its first item, pre: "[name]" as written, or the word before the set); the sets written in it become hidden sets <N> (in parentheses, the
+ * from its tree t (read once; x: its first item, pre: "[name]" as written, or the word before the set); the sets written in it become hidden sets <N> (in parentheses, the
  * pool of a pick, ...), then the set itself. A syntax error of a header (x: the items read before it) is the message, unless it is where the next item starts and an item
  * before it has an error of its own, which comes first (remove 1: remove without its parentheses). 0, or -2 after the message: the text and a '^' under the place */
 static int hdr_build(MosaicCtx *sx, const char *pre, AstTree *t, AstNode *x, int cur, char **paren, int sign) {
@@ -115,16 +115,16 @@ static AstUnit rd_line(MosaicCtx *sx, int kind, int set, int start, const char *
     if (t->nerr) ut_diag(sx, NULL, t, 0, t->epos, pre, LX_SYNTAX); else u = (AstUnit){ t, t->root, 0, (int)strlen(t->src) };
     return u;
 }
-/* THE BLOCKS (G3): what a line under a header or in a section is. The header goes on to the first line that starts with a clause word (L57, lx_more); from there every line
+/* THE BLOCKS: what a line under a header or in a section is. The header goes on to the first line that starts with a clause word (lx_more); from there every line
  * is a clause of the block (cl: CL_* bits), read on while a bracket is open, and any other line is a syntax error; in [@renders] a line is a chain. A where line holds on
- * the picks; under a list, a file or a union as written at the end of the header, after the functions (L47), and under a cross after them too (L47-b: comb_clauses) */
+ * the picks; under a list, a file or a union as written at the end of the header, after the functions, and under a cross after them too (comb_clauses) */
 enum { BK_LIST, BK_STREAM, BK_UNION, BK_CROSS, BK_PICK, BK_RENDERS };
 static const int BLK[] = { CL_WHERE, CL_WHERE, CL_WHERE, CL_WHERE | CL_SEP | CL_TAIL | CL_DIR, CL_WHERE | CL_SEP, 0 };
 typedef struct { int blk, cur; StepFns *wl; } LsBlock;     /* the block being read: its kind, its set, the step of its where lines (a list) */
 /* A LINE of the block b (line: as read, its end removed; S: the file, for a clause that goes on in the next lines; lj: room for it). 0, or -2 after the message */
 static int body_line(MosaicCtx *sx, LxSrc *S, LsBlock *b, char *line, Sb *lj) {
     int l0 = S->lineno, k = lx_clause(line, BLK[b->blk]), cur = b->cur;
-    if (b->blk == BK_RENDERS) {                                                                /* a render: its tree, read as a chain at the end of the file (A6), the section written twice adds up (D2) */
+    if (b->blk == BK_RENDERS) {                                                                /* a render: its tree, read as a chain at the end of the file, the section written twice adds up */
         lx_strip_comment(line); sx->rd_full = line; sx->rd_off = 0;
         return !*hc_ws(line) || rd_line(sx, LXK_RENDERS, -1, AST_CHAIN, line, l0, "[@renders]: ").t ? 0 : -2;
     }
@@ -154,7 +154,7 @@ static int body_line(MosaicCtx *sx, LxSrc *S, LsBlock *b, char *line, Sb *lj) {
     }
     AstUnit u = rd_line(sx, LXK_WHERE, cur, AST_EXPR, p, l0, NULL); if (!u.t) return -2;  /* the where lines of the block: all of them must hold */
     if (b->blk == BK_CROSS) { if (!cs->nwu) cs->wline = l0; ut_add(&cs->wu, &cs->nwu, u); return 0; }
-    Step *h = STEPS[cur]; while (h && h->next) h = (Step *)h->next;                           /* L47: under a list, a file or a union a where line holds as written at the end of the header */
+    Step *h = STEPS[cur]; while (h && h->next) h = (Step *)h->next;                           /* under a list, a file or a union a where line holds as written at the end of the header */
     if (!b->wl && h && h->fns && fns_only_where(h->fns) && !h->rl && !h->npops) b->wl = (StepFns *)h->fns;   /* (after the functions: with a where(...) written there) */
     if (!b->wl) { Step *s = (Step *)xcalloc(1, sizeof *s); s->fns = b->wl = (StepFns *)xcalloc(1, sizeof(StepFns)); if (h) h->next = s; else STEPS[cur] = s; }
     ut_add(&b->wl->wu, &b->wl->nwu, u); return 0;
@@ -165,7 +165,7 @@ static char *decl_name(char *s) {
     size_t n = strlen(s); while (n && (s[n - 1] == ' ' || s[n - 1] == '\t')) s[--n] = 0;
     return s;
 }
-/* j is used by a set outside in[0, nin) (the sets that read it part after part) or by the candidate, as the sets cite it, not as their text (B4e-4): a component of a cross, a
+/* j is used by a set outside in[0, nin) (the sets that read it part after part) or by the candidate, as the sets cite it, not as their text: a component of a cross, a
  * permute or a union, or change / insert(K, j), of a set that is not switched off; named in a condition or used as a list of values (a pool, sep: the citations) */
 static int set_user(MosaicCtx *sx, int j, const int *in, int nin) {
     if (cite_by(sx, j, in, nin)) return 1;
@@ -176,7 +176,7 @@ static int set_user(MosaicCtx *sx, int j, const int *in, int nin) {
     }
     return 0;
 }
-/* L44: THE NAMES IN THE LINES OF THE FILE (read, not bound yet), read once: for each name (folded, nm_fold) up to three of the sets whose lines name it, by[4 i] how many
+/* THE NAMES IN THE LINES OF THE FILE (read, not bound yet), read once: for each name (folded, nm_fold) up to three of the sets whose lines name it, by[4 i] how many
  * (-1, -2: a section; -3: the pool of a pick) */
 typedef struct { PkHash h; int *by, n; } LwNames;
 static void lw_cite(LwNames *W, const char *s, size_t n, int set) {
@@ -192,14 +192,14 @@ static void lw_cites(LwNames *W, const AstNode *n, int set) {
     }
 }
 static void lw_names_free(LwNames *W) { for (size_t i = 0; i < W->h.cap; i++) free((char *)W->h.k[i]); pkh_free(&W->h); free(W->by); }
-/* L44: set j is named in a line of the file that is not of j nor of x (nor of a set switched off): a component, a pool, a condition, sep NAME, change(K, NAME), a render;
+/* set j is named in a line of the file that is not of j nor of x (nor of a set switched off): a component, a pool, a condition, sep NAME, change(K, NAME), a render;
  * or it is the pool of a pick (also of one switched off: pk_finish) */
 static int lw_named(MosaicCtx *sx, const LwNames *W, int j, int x) {
     char *f = nm_fold(SETNAME[j], strlen(SETNAME[j])); int i = pkh_get(&W->h, f); free(f);
     for (int q = 1; i >= 0 && q <= W->by[4 * i]; q++) if (W->by[4 * i + q] != j && W->by[4 * i + q] != x) return 1;
     return 0;
 }
-/* L44: a component of the candidate that is not a set of its own (written more than once, named elsewhere, a text, a list in braces): a copy, a hidden union of it */
+/* a component of the candidate that is not a set of its own (written more than once, named elsewhere, a text, a list in braces): a copy, a hidden union of it */
 static int lw_copy(MosaicCtx *sx, const CItem *it, int line) {
     char nm[32]; snprintf(nm, sizeof nm, "<%d>", ++sx->nanon); int j = new_set_slot(sx, nm); HEADER_LINE[j] = line; HEADER_TEXT[j] = xstrdup(it->tok ? it->tok : it->lit ? it->lit : "");
     CombSpec *u = (CombSpec *)xcalloc(1, sizeof *u); u->uni = 1; u->lineno = line; u->nit = 1; u->it = (CItem *)xcalloc(1, sizeof(CItem)); COMPOSITE[j] = u;
@@ -207,8 +207,8 @@ static int lw_copy(MosaicCtx *sx, const CItem *it, int line) {
     if (it->inl) { c->inl = (char **)xmalloc(sizeof(char *) * ((size_t)c->ninl + 1)); for (int e = 0; e < c->ninl; e++) c->inl[e] = xstrdup(it->inl[e]); }   /* (also {}: the empty set) */
     return j;
 }
-/* L44: THE PIECES OF THE CANDIDATE (lw_ord). When the only set that no line names (its elements would be the candidates) is a cross(...) or a permute(...) (a
- * where(...) right after it is its first where; L44-g: the functions after it are those of the candidate), it is lowered to the plan of the candidate: its components become the pieces in its order (x?: optional; floating(x) and permute:
+/* THE PIECES OF THE CANDIDATE (lw_ord). When the only set that no line names (its elements would be the candidates) is a cross(...) or a permute(...) (a
+ * where(...) right after it is its first where; the functions after it are those of the candidate), it is lowered to the plan of the candidate: its components become the pieces in its order (x?: optional; floating(x) and permute:
  * floating; a component written more than once or named elsewhere, a text or a list in braces: a copy of its own, a hidden union of it), its lines those of the candidate
  * (sep, tail, directions, where), and the cross is never built. Otherwise the candidate is the cross of the sets of the file in their order (those that nothing uses: the
  * ingredients are off when the sets are built, merge_groups) */
@@ -230,9 +230,9 @@ static void lw_lower(MosaicCtx *sx) {
     if (STEPS[c] && !STEPS[c]->next) comb_front(sx, c, cs);                                  /* (a where(...) before its functions is one of them: filt_chain) */
     for (int k = 0; k < cs->nwu; k++) ut_add(&sx->fu, &sx->nfu, cs->wu[k]);
     cs->nwu = 0; sx->lw_name = SETNAME[c]; sx->lw_cs = cs; COMPOSITE[c] = NULL; OFF[c] = USER_OFF[c] = 1;   /* (its sep, tail and directions lines: those of the candidate) */
-    if (sx->only_set && name_eq(sx->only_set, SETNAME[c])) { free(sx->only_set); sx->only_set = NULL; }   /* E33: only_set naming it: the candidates */
-    if (STEPS[c] && !sx->only_set) sx->cfn = c + 1;                                           /* L44-g: its functions are applied to each candidate as to an element of a set */
-    else { free(HEADER_TEXT[c]); HEADER_TEXT[c] = NULL; steps_free(STEPS[c]); STEPS[c] = NULL; }   /* (E33: only_set naming another set: that set without them) */
+    if (sx->only_set && name_eq(sx->only_set, SETNAME[c])) { free(sx->only_set); sx->only_set = NULL; }   /* only_set naming it: the candidates */
+    if (STEPS[c] && !sx->only_set) sx->cfn = c + 1;                                           /* its functions are applied to each candidate as to an element of a set */
+    else { free(HEADER_TEXT[c]); HEADER_TEXT[c] = NULL; steps_free(STEPS[c]); STEPS[c] = NULL; }   /* (only_set naming another set: that set without them) */
     for (int k = 0; k < sx->nlines; k++) if (sx->lines[k].set == c) sx->lines[k].set = -1;       /* its header and its lines are those of the candidate */
     if (c == NSETS - 1 && !sx->cfn) NSETS--; else SETNAME[c] = xstrdup("<candidate>");         /* (the last set: its slot is given back, the arrays per set are those of the sets alone; a set after it, or its functions: it stays, hidden and off) */
     sx->lw_ord = (int *)xmalloc(sizeof(int) * (size_t)np);
@@ -268,9 +268,9 @@ static int load_sets(MosaicCtx *sx, const char *path) {
                   mosaic_msg(sx, "sets: line %d: the set '%s' is already defined at line %d\n", lineno, nb, HEADER_LINE[k]); free(pre.s); LS_FAIL(); }
               b.cur = new_set_slot(sx, nb); }
             int cur = b.cur; HEADER_LINE[cur] = lineno;
-            int sign = 0; const char *h = rb + 1; for (const char *q; *(q = hc_ws(h)) == '?' || *q == '!'; h = q + 1) sign |= *q == '?' ? 1 : 2;     /* G10: [a]? optional, [a]! switched off, [a]?! both */
+            int sign = 0; const char *h = rb + 1; for (const char *q; *(q = hc_ws(h)) == '?' || *q == '!'; h = q + 1) sign |= *q == '?' ? 1 : 2;     /* [a]? optional, [a]! switched off, [a]?! both */
             sb_add(&pre, "%.*s", (int)(h - rb - 1), rb + 1);
-            int hl0 = lineno; lx_join(&S, h, 0, &lj); lx_more(&S, &lj); lineno = S.lineno;                   /* the header without its comment, up to the next declaration or clause (L57) */
+            int hl0 = lineno; lx_join(&S, h, 0, &lj); lx_more(&S, &lj); lineno = S.lineno;                   /* the header without its comment, up to the next declaration or clause */
             sx->rd_off = (int)pre.n; sb_add(&pre, "%s", lj.s ? lj.s : ""); sx->rd_full = pre.s;                           /* (the line as written, for the messages) */
             AstTree *t = rd_tree(sx, 0, cur, AST_HEADER, lj.s ? lj.s : "", hl0); pre.s[sx->rd_off] = 0; int hrc = hdr_build(sx, pre.s, t, t->root ? t->root->kid : NULL, cur, NULL, sign); free(pre.s);
             if (hrc) { LS_FAIL(); }
@@ -281,9 +281,9 @@ static int load_sets(MosaicCtx *sx, const char *path) {
         if (body_line(sx, &S, &b, line, &lj)) { LS_FAIL(); }
     }
     lx_src_close(&S); free(lj.s);
-    lw_lower(sx);                                                                     /* L44: the candidate written as a cross (with only_set too: its components are not ingredients; E33) */
-    for (int i = 0; i < NSETS; i++) if (set_ready(sx, i)) return -2;                  /* the names are known now (A6): classes, where(...), the lines under cross(...) */
-    int only = sx->only_set ? hc_find_set(sx, sx->only_set) : -1;                     /* MosaicOptions.only_set (L17): one set alone, the only piece, without the lines of the candidate */
+    lw_lower(sx);                                                                     /* the candidate written as a cross (with only_set too: its components are not ingredients) */
+    for (int i = 0; i < NSETS; i++) if (set_ready(sx, i)) return -2;                  /* the names are known now: classes, where(...), the lines under cross(...) */
+    int only = sx->only_set ? hc_find_set(sx, sx->only_set) : -1;                     /* MosaicOptions.only_set: one set alone, the only piece, without the lines of the candidate */
     if (sx->only_set && only < 0) { mosaic_msg(sx, "sets: there is no set named \"%s\"\n", sx->only_set); return -2; }
     if (only >= 0) { for (int i = 0; i < NSETS; i++) OFF[i] = i != only; USER_OFF[only] = ISFLOATING[only] = 0; REQUIRED[only] = 1; sx->lw_ord = (int *)xrealloc(sx->lw_ord, sizeof(int)); sx->lw_ord[0] = only; sx->nlw = 1; sx->only1 = only + 1; }
     else if (asm_seps(sx) || ((sx->nfu || sx->filt_x) && filt_finish(sx))) return -2;                  /* the candidate: its separators and tails, its where lines */
@@ -299,7 +299,7 @@ static int load_sets_default(MosaicCtx *sx) {
     int r = load_sets(sx, SETS_PATH); if (r == -1) { mosaic_msg_tag(sx, MOSAIC_LEVEL_ERROR, MOSAIC_MSG_CANNOT_OPEN); mosaic_msg(sx, "sets: cannot open %s\n", SETS_PATH); return -2; }
     return r;
 }
-/* L30: THE LINES OF THE FILE of set j become its elements in memory, as a list written in the file (a line written again is a copy), within the memory limit: they count
+/* THE LINES OF THE FILE of set j become its elements in memory, as a list written in the file (a line written again is a copy), within the memory limit: they count
  * in it. 0, or -2 after the message */
 static int file_to_list(MosaicCtx *sx, int j) {
     FILE *f = sys_fopen(SPATH[j], "rb"); if (!f) { mosaic_msg(sx, "sets: '%s': cannot read the file %s\n", set_lbl(sx, j), path_shown(sx, SPATH[j])); ERR = 1; return -2; }
@@ -315,7 +315,7 @@ static int file_to_list(MosaicCtx *sx, int j) {
 /* a set j that another one uses (a component, a list of values): a 'file' set that is not the one read part after part is read into memory now. 0, or -2 after the message */
 static int file_use(MosaicCtx *sx, int j) { return j >= 0 && SPATH[j] && !USER_OFF[j] && j != STREAMSET && UNION_GROUP[j] < 0 ? file_to_list(sx, j) : 0; }
 /* THE BYTES that the set s reads part after part, if no set but up (the union s is a part of) uses it: a 'file' or a 'text' set, or a union with such parts (also in the unions
- * written in parentheses inside it, which are read with it); -1: none. A text counts as more bytes than any file (L30-a). mem: the files are read into memory instead */
+ * written in parentheses inside it, which are read with it); -1: none. A text counts as more bytes than any file. mem: the files are read into memory instead */
 static long long stream_bytes(MosaicCtx *sx, int s, int up, int mem, int depth) {
     if (s < 0 || OFF[s] || depth > 6) return -1;
     const CombSpec *cs = COMPOSITE[s] && COMPOSITE[s]->uni && (!depth || union_nested(sx, s)) ? COMPOSITE[s] : NULL;
@@ -326,7 +326,7 @@ static long long stream_bytes(MosaicCtx *sx, int s, int up, int mem, int depth) 
     for (int k = 0; k < cs->nit; k++) { long long z = stream_bytes(sx, set_find(sx, cs->it[k].tok), s, mem, depth + 1); if (z >= 0) n = (n < 0 ? 0 : n) + z; }
     return n;
 }
-/* structure checks after reading, and THE STREAMED SET (L30). The pieces of the candidates that read a file or a text are slots of the backbone: a lone set, or a union (its
+/* structure checks after reading, and THE STREAMED SET. The pieces of the candidates that read a file or a text are slots of the backbone: a lone set, or a union (its
  * parts are alternatives: the stream is the sources one after the other). The slot with a text, otherwise the one that reads the most bytes (the first of them), not floating
  * (a streamed set belongs in the backbone), is read part after part, and the files of the others are read into memory. A text is never read into memory (with another text it
  * would be a product of two streams: not supported): the errors below. 0 or -2. */
@@ -353,7 +353,7 @@ static int check_sets(MosaicCtx *sx) {
 }
 /* the separators and the tails of a candidate without sep or tail lines: none; with lines that give none, the empty set */
 static void finalize_seps_tails(MosaicCtx *sx) {
-    const CombSpec *cs = sx->lw_cs; for (int i = 0; cs && i < cs->nsl && !NSEPS; i++) sx->nosep |= !cs->sl[i].cond.n;    /* B4c-2: sep {} and tail {} are the empty set */
+    const CombSpec *cs = sx->lw_cs; for (int i = 0; cs && i < cs->nsl && !NSEPS; i++) sx->nosep |= !cs->sl[i].cond.n;    /* sep {} and tail {} are the empty set */
     if (NSEPS == 0) sc_push(&SEPS, &NSEPS, &SEPCAP, xstrdup(""), NULL, 0);                    /* (sep {}: "" with no joint to take it, mosaic_compose_prepare) */
     if (NTAILS == 0 && !(cs && cs->ntl)) sc_push(&TAILS, &NTAILS, &TAILCAP, xstrdup(""), NULL, 0);
 }

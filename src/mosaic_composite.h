@@ -10,12 +10,12 @@
  * varies slowest), a template one arrangement of the pieces of a shape: their order, the separator of each joint, the tail. In memory every template gives its concatenations (comb_rec);
  * a composite generated ON THE FLY (too big for the memory cap) is not materialized: its k-th element is rebuilt from k, a mixed-radix number of the shape, the template and the
  * element of each piece (lz_seed). It works like a streamed set: the functions of the header are applied element by element.
- * THE SEPARATORS OF A LAYOUT of the 'sep ... at' lines on n pieces (S15, the rule of the picks): how many plain ones (*ns: the 'sep' lines, the same between all the joints without
+ * THE SEPARATORS OF A LAYOUT of the 'sep ... at' lines on n pieces (the rule of the picks): how many plain ones (*ns: the 'sep' lines, the same between all the joints without
  * 'at'; 0 for none when no joint takes one), and the arrangements: each plain separator (or none) with each separator of 'at'; none when the 'sep' lines give none */
 static uint64_t comb_seps(const CombSpec *cs, int n, unsigned __int128 lay, int *ns) {
     int at = n < 2 || (n < 128 && lay == ((unsigned __int128)1 << n) - 2);       /* every joint takes the separator of 'at' (or there is none) */
     *ns = !cs->sepexact || !cs->nsep || at ? 0 : cs->nsep;
-    return cs->sepexact && !cs->nsep && !at ? 0 : (uint64_t)(*ns ? *ns : 1) * (lay ? (uint64_t)cs->natsep : 1);         /* (B4c-2: sep {} gives no joint) */
+    return cs->sepexact && !cs->nsep && !at ? 0 : (uint64_t)(*ns ? *ns : 1) * (lay ? (uint64_t)cs->natsep : 1);         /* (sep {} gives no joint) */
 }
 /* the shapes of the cross, the layouts of its 'sep ... at' lines for every number of pieces n (64 each) and the arrangements of the separators of n pieces (of all its layouts) */
 static void comb_ix_init(MosaicCtx *sx, CombIx *ix, const CombSpec *cs) {
@@ -36,7 +36,7 @@ static void comb_gen_init(CombGen *g, const CombIx *ix) {                       
 }
 static void comb_gen_free(CombGen *g) { free(g->cp); free(g->bs); free(g->ps); free(g->bfl); free((void *)g->bl); free((void *)g->pl); free(g->buf); }
 /* the shape sh: the copies of each component (cp), its pieces in the written order (bs, bl, bfl: npc pieces, nf of them floating), the concatenations of each of its templates (pe:
- * the product of the sizes of the sets) and the number of its templates (none without pieces, nor when its where on n fails: L38) */
+ * the product of the sizes of the sets) and the number of its templates (none without pieces, nor when its where on n fails) */
 static long double comb_shape(MosaicCtx *sx, CombGen *g, long sh) {
     const CombSpec *cs = g->cs; g->npc = g->nf = 0; g->pe = 1;
     for (int k = cs->nit - 1; k >= 0; k--) { long r = cs->it[k].hi - cs->it[k].lo + 1; g->cp[k] = cs->it[k].lo + (int)(sh % r); sh /= r; }
@@ -134,7 +134,7 @@ static void comb_rec(MosaicCtx *sx, CombGen *g, int pi, size_t m) {
     comb_piece(sx, g, pi, m);
 }
 static void comb_tpl_add(CombGen *g, void *u) {                                                  /* the concatenations of a template, into the set (the where checked on every prefix with pr) */
-    MosaicCtx *sx = (MosaicCtx *)u; for (int k = 0; g->cv && k < g->cs->nit; k++) if (!g->cp[k]) g->cv[k] = NULL;                 /* I4: the column of an optional component that is absent is "" */
+    MosaicCtx *sx = (MosaicCtx *)u; for (int k = 0; g->cv && k < g->cs->nit; k++) if (!g->cp[k]) g->cv[k] = NULL;                 /* the column of an optional component that is absent is "" */
     if (g->pr) comb_prune_arr(sx, g->pr, &g->pr->a, g->ps, g->pl, NULL, g->npc, g->sidx >= 0 ? g->cs->sep[g->sidx] : NULL, g->amask, g->asep);
     comb_rec(sx, g, 0, 0);
 }

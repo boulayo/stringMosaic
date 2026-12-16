@@ -150,7 +150,7 @@ static void mosaic_release(MosaicCtx *sx) {
     rel_free(s, sx->fu); sx->fu = NULL; sx->nfu = 0; if (sx->filt_x) { rel_stepfns(s, (StepFns *)sx->filt_x); sx->filt_x = NULL; } sx->filt_n = NULL; sx->filt_gen = 0;
     for (int c = 0; c < sx->nfpc; c++) rel_free(s, sx->fpc[c].sets);
     rel_free(s, sx->fpc); sx->fpc = NULL; sx->nfpc = 0;
-    for (int k = 0; k < sx->nlines; k++) { ast_free(sx->lines[k].t); free(sx->lines[k].t); }       /* the trees of the lines (G8) */
+    for (int k = 0; k < sx->nlines; k++) { ast_free(sx->lines[k].t); free(sx->lines[k].t); }       /* the trees of the lines */
     rel_free(s, sx->lines); sx->lines = NULL; sx->nlines = 0;
     { MosaicCompPlan *P = &sx->cplan; rel_free(s, P->dir[0]); rel_free(s, P->dir[1]); rel_free(s, P->seplen); rel_free(s, P->taillen); rel_free(s, P->fw); rel_free(s, P->nok); rel_free(s, P->cseps); rel_free(s, P->cat); rel_free(s, P->cmask); comb_prune_done(P->pr); P->pr = NULL;
       if (P->elen) { for (int i = 0; i < P->nelen; i++) rel_free(s, P->elen[i]); } rel_free(s, P->elen); }

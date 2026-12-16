@@ -26,7 +26,7 @@ if __name__ == '__main__':
     new = render()
     cur = open(OUT, encoding='utf-8').read() if os.path.exists(OUT) else ''
     if '--check' in sys.argv:
-        if cur != new: print('mosaic_device_cl.h is stale: run python3 src/stringmosaic/tools/gen_device_cl.py'); sys.exit(1)
+        if cur != new: print('mosaic_device_cl.h is stale: run python3 tools/gen_device_cl.py'); sys.exit(1)
         print('mosaic_device_cl.h is up to date'); sys.exit(0)
     if cur != new: open(OUT, 'w', encoding='utf-8', newline='\n').write(new)
     print('written' if cur != new else 'unchanged', OUT)

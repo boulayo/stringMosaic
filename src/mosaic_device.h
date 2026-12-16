@@ -94,7 +94,7 @@ MosaicDevicePlan *mosaic_device_prepare(MosaicCtx *sx, const MosaicDeviceLimits 
 static int dv_walk(MosaicCtx *sx, const MosaicDevicePlan *p, const int *B, int t, uint32_t *ids, int np, uint32_t sepid, int first, uint32_t base, uint32_t n, MosaicTaskFn fn, void *user, const int *r) {
     if (STOP) return 1;
     if (t == MBK) return fn(user, ids, np, sepid, first);
-    int si = B[t], e0 = t == r[0] ? r[1] : 0, e1 = t == r[0] ? r[2] : NEL[si];          /* r: the slot of a unit cut into pieces (VP1) and its elements e0..e1-1 */
+    int si = B[t], e0 = t == r[0] ? r[1] : 0, e1 = t == r[0] ? r[2] : NEL[si];          /* r: the slot of a unit cut into pieces and its elements e0..e1-1 */
     if (si == STREAMSET) { for (uint32_t k = 0; k < n; k++) { ids[np] = base + k; if (dv_walk(sx, p, B, t + 1, ids, np + 1, sepid, first, base, n, fn, user, r)) return 1; } return 0; }
     if (!REQUIRED[si] && !e0 && dv_walk(sx, p, B, t + 1, ids, np, sepid, first, base, n, fn, user, r)) return 1;
     for (int e = e0; e < e1; e++) { ids[np] = (uint32_t)(p->priv->setbase[si] + e); if (dv_walk(sx, p, B, t + 1, ids, np + 1, sepid, first, base, n, fn, user, r)) return 1; }

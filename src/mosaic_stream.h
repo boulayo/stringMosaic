@@ -65,7 +65,7 @@ static long long stream_count_lines(MosaicCtx *sx, StreamSrc *S) {
                 lines += *q != 0; at_start = 0;
             }
             const char *nl = (const char *)memchr(q, '\n', (size_t)(e - q)); if (!nl) break;
-            q = nl + 1; at_start = 1;                                                 /* (VP5: the end of the line found by memchr) */
+            q = nl + 1; at_start = 1;                                                 /* (the end of the line found by memchr) */
         }
     }
     free(buf); fclose(f);
@@ -82,7 +82,7 @@ static int pick_sample_pieces(MosaicCtx *sx, char **v, int max) {
 }
 
 static uint64_t mix64(uint64_t h) { h += 0x9E3779B97F4A7C15ULL; h = (h ^ (h >> 30)) * 0xBF58476D1CE4E5B9ULL; h = (h ^ (h >> 27)) * 0x94D049BB133111EBULL; return h ^ (h >> 31); }
-/* B3: a place in the k-th of m equal strata of [0, n) (0 < m <= n), fixed by a hash of k and seed: m places spread over all of [0, n), the same at every run, that no regular stride
+/* a place in the k-th of m equal strata of [0, n) (0 < m <= n), fixed by a hash of k and seed: m places spread over all of [0, n), the same at every run, that no regular stride
  * falls in step with (a fixed stride over a cross sees only some of the letters of its last component) */
 static long long strat_at(long long k, long long n, long long m, uint64_t seed) {
     long long lo = (long long)((__int128)k * n / m), hi = (long long)((__int128)(k + 1) * n / m);
@@ -171,7 +171,7 @@ int mosaic_stream_prepare(MosaicCtx *sx, int quiet) { MOSAIC_CUR(sx);
         S->unit0 = unit0; unit0 += S->nch;
         lines += S->lines; var += (long double)S->lines * S->varmean; err += powl((long double)S->lines * S->varmean * S->vrel, 2);
         if (S->nonascii) STREAM_NONASCII = 1;
-        if (S->vest || (S->gen == SRC_PICKS && PE_WHERE_EST)) STREAM_VAREST = 1;                    /* E24-c: a mean measured on a sample is an estimate, also a mean of 1 */
+        if (S->vest || (S->gen == SRC_PICKS && PE_WHERE_EST)) STREAM_VAREST = 1;                    /* a mean measured on a sample is an estimate, also a mean of 1 */
     }
     STREAM_NCH = unit0; STREAM_LINES = lines > 4000000000000000000LL ? 4000000000000000000LL : lines;
     STREAM_VARMEAN = lines > 0 ? var / (long double)lines : 1.0L;      /* lines * varmean = the candidate pieces of all the sources */

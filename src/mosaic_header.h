@@ -5,15 +5,15 @@
  *
  * bh_items builds a header item by item: the chain of STEPS (Step: one per function, in the written order, each with its StepFns, its replace lists and its extract/drop
  * operations), the source of the elements (a list, range, dates, cross / permute / union, file, text or pick: one kind per set), the composite and the elements in
- * braces. A word of the header is the word of its table (HC_FNS: only, the functions, the sources) wherever it is written, whatever is declared (RL16): a set
+ * braces. A word of the header is the word of its table (HC_FNS: only, the functions, the sources) wherever it is written, whatever is declared: a set
  * with that name is written [reverse]. Any other word, and [name], is the name of a set. The SETS OF THEIR OWN written in a header (a set in parentheses, distinct(...), a cross
  * next to union, the pool of a pick written as a list, in parentheses or as a cross, a pick followed by union) become hidden sets <N>, the inner ones first (bh_set).
  * The checks of a header are made here, at the item that breaks them, so that the message can show it (hc_err keeps the message, H->epos the place).
  *
  * The texts (the rules of the lexicon are in mosaic_lex.h; the decisions of the language below):
  *   - the words of the language are case-insensitive, and so are the NAMES chosen by the user (name_eq in mosaic_util.h); only the elements keep their case;
- *   - a text is written in double quotes, the apostrophe is a character (L35); inside a text the escapes \\ \" \' \n \r \t \uXXXX \u{X...} are valid and '\' + a sign = that sign;
- *   - an element of a list in braces is data: a text in quotes, or the text up to the comma without the spaces at its ends (RL10: the empty text is written "");
+ *   - a text is written in double quotes, the apostrophe is a character; inside a text the escapes \\ \" \' \n \r \t \uXXXX \u{X...} are valid and '\' + a sign = that sign;
+ *   - an element of a list in braces is data: a text in quotes, or the text up to the comma without the spaces at its ends (the empty text is written "");
  *   - a bare argument that is a text (interleave, pad, range, dates, units) is read as an element of a list: in quotes, or bare with ' and # as characters;
  *   - file paths are always LITERAL (no escapes), with or without quotes;
  *   - named arguments are written name = value, after the unnamed ones;
@@ -56,7 +56,7 @@ static void *hc_xmalloc(size_t n) { void *p = xmalloc(n ? n : 1); return p; }
 static char *hc_dup(const char *s, size_t n) { char *r = (char *)hc_xmalloc(n + 1); memcpy(r, s, n); r[n] = 0; return r; }
 
 /* ---- texts ----------------------------------------------------------------------------------------------------------------------------------------------------------------- */
-/* a text written as an argument or as a bare name (s[0..n), without the spaces at its edges), read as an element of a list (A4, B4b-3; the parser has checked it): a text in
+/* a text written as an argument or as a bare name (s[0..n), without the spaces at its edges), read as an element of a list (the parser has checked it): a text in
  * quotes, or a bare text in which ' and # are characters like the others; the escapes decoded. A copy, to free */
 static char *hc_plain(const char *s, size_t n) { char *o = (char *)hc_xmalloc(n + 1); int bad; lx_decode(s, s + n, o, &bad); return o; }
 typedef struct { char **a; char **nm; AstNode **nd; int n, np; } HcArgs;      /* a[i] = raw text (without spaces at the edges); nm[i] = name of the named argument (lowercase), NULL for the others; nd[i]: its node (of the tree of a header); np = how many are unnamed (the first ones) */
@@ -71,7 +71,7 @@ static int hc_names_ok(MosaicCtx *sx, const HcArgs *g, int lineno, const char *f
 static const int HC_TEXT_NAMES[] = { LXK_MAX, LXK_MIN, LXK_BOUNDARIES, LXK_MAX_WORDS, LXK_VIEWS, 0 };
 static int hc_named(const HcArgs *g, int kw) { for (int i = g->np; i < g->n; i++) if (lx_kw(g->nm[i], strlen(g->nm[i])) == kw) return i; return -1; }   /* the named argument kw of g: its index, -1 */
 static int hc_isall(const char *s) { s = hc_ws(s); size_t n = strlen(s); while (n && (s[n - 1] == ' ' || s[n - 1] == '\t')) n--; return lx_is(s, n, LXK_ALL); }
-/* A2: a bound of range written in quotes is its text: a calculation made only of numbers is that number (range("08", "12")); its value in *v, 1 = it is one */
+/* a bound of range written in quotes is its text: a calculation made only of numbers is that number (range("08", "12")); its value in *v, 1 = it is one */
 static int hc_const(const char *s, long long *v) { AstTree t; *v = 0; ast_parse(&t, AST_EXPR, s, 0); int k = !t.nerr && ast_const(t.root, v); ast_free(&t); return k; }
 /* the argument i of g as a unit: its node and its text as written, without the spaces at its ends */
 static AstUnit hc_unit(const HB *H, const HcArgs *g, int i) {
@@ -145,8 +145,8 @@ static int hc_step(MosaicCtx *sx, const HcArgs *g, int i, long *step, int lineno
     if (hc_num(sx, g, i, step, lineno, fname)) return -2;
     return *step < 1 ? hc_err(sx, lineno, "'%s': the step must be at least 1", fname) : 0;
 }
-/* range(FROM, TO[, STEP]) (L56: the step without a name): its arguments (hb_args) -> a generator, the one rule of range everywhere (RL22): two integers, also negative, give the numbers; two characters the
- * characters between them by code, also from a digit to a letter (range(0, a)). cap = the most elements allowed (one message for an error, wherever range is written: I5). A FROM written with leading zeros keeps their number of digits (H6: range(08, 12), range(-02, 01) is -02 ... 01). 0 = ok, -2 = error (already printed) */
+/* range(FROM, TO[, STEP]) (the step without a name): its arguments (hb_args) -> a generator, the one rule of range everywhere: two integers, also negative, give the numbers; two characters the
+ * characters between them by code, also from a digit to a letter (range(0, a)). cap = the most elements allowed (one message for an error, wherever range is written). A FROM written with leading zeros keeps their number of digits (range(08, 12), range(-02, 01) is -02 ... 01). 0 = ok, -2 = error (already printed) */
 static int hc_range_gen(MosaicCtx *sx, const HcArgs *g, int lineno, HcGen *gg, double cap) {
     if (g->np < 2 || g->np > 3) return hc_err(sx, lineno, HC_NARGS, "range");
     int rc = -2; memset(gg, 0, sizeof *gg); gg->step = 1;
@@ -182,7 +182,7 @@ static void hb_args(const AstTree *t, const AstNode *call, HcArgs *g) {
         g->nm[g->n] = hc_dup(k->s, (size_t)k->n); for (char *c = g->nm[g->n]; *c; c++) if (*c >= 'A' && *c <= 'Z') *c += 32;
     }
 }
-/* {a, }: RL10, the empty text is written "" (*epos: the place of the message) */
+/* {a, }: an error, the empty text is written "" (*epos: the place of the message) */
 static int hb_trail(MosaicCtx *sx, const AstTree *t, const AstNode *L, int *epos) {
     if (!(L->fl & AF_TRAIL)) return 0;
     *epos = ast_trail(t, L); return hc_err(sx, t->line, LX_SYNTAX);
@@ -338,7 +338,7 @@ static int hc_part(HB *H, HdrCanon *o, AstNode *x) {
 #define HF_PAREN 2u       /* the arguments are written in parentheses */
 #define HF_STEP 4u        /* a function: a step of its own */
 #define HF_ONLY 16u       /* only: the field is in the step right before */
-#define HF_SRC 32u        /* a source of the elements, a set where a set goes (I9) */
+#define HF_SRC 32u        /* a source of the elements, a set where a set goes */
 #define HF_ANCHOR 64u     /* the last kind is the last argument: the count before it takes one or two */
 #define HF_ALL 128u       /* the count accepts 'all' */
 typedef struct { int kw; unsigned fl; unsigned char arg[3]; int nmin, nmax; int off, val; const int *named; } HcFn;
@@ -381,7 +381,7 @@ static int hc_argname(int kw, int name) { const HcFn *f = hc_row(kw); for (const
 static int hc_wordkind(int kw) { const HcFn *f = hc_row(kw); return !f ? 0 : f->fl & HF_SRC ? 1 : 2; }
 #define ATTACH_MIN(x, c) do { if ((c).mn > 0) (x)->mincnt = (int)(c).mn; hc_cnt_store(H, x, &(c)); } while (0)
 static int bh_set(HB *H, AstNode *n);
-/* THE SET WRITTEN AT a where a set goes (G1: the one reader of the sets, in a header, a condition, a line): a name or [name] is the name of a declared set, found at the end of
+/* THE SET WRITTEN AT a where a set goes (the one reader of the sets, in a header, a condition, a line): a name or [name] is the name of a declared set, found at the end of
  * the file; any other set (a list, a call, a pick, a set in parentheses or written without them) is a set of its own <N>. Its name, a copy; NULL after the error */
 static char *hc_setname(HB *H, AstNode *a) {
     if (a->kind != AK_NAME && a->kind != AK_QNAME) { int k = bh_set(H, a); return k < 0 ? NULL : xstrdup(H->hid[k].name); }
@@ -397,7 +397,7 @@ static int hc_component(HB *H, CombSpec *cs, AstNode *a, const char *w) {
         it.fl = 1; a = a->kid; if (a->kind == AK_OPTQ) { it.lo = 0; a = a->kid; }
     }
     if (cs->perm) it.fl = 1;
-    if (a->kind == AK_LIST) {                                                                 /* a set in braces: each element once (RL13), one element is a fixed text */
+    if (a->kind == AK_LIST) {                                                                 /* a set in braces: each element once, one element is a fixed text */
         char **inl; int ni; if (ls_items(H->sx, H->t, a, w, &inl, &ni, &H->epos)) return -2;
         int nu = 0; PkHash u = { NULL, NULL, 0, 0 }; for (int e = 0; e < ni; e++) if (pkh_get(&u, inl[e]) >= 0) free(inl[e]); else { pkh_put(&u, inl[e], 0); inl[nu++] = inl[e]; }
         pkh_free(&u);
@@ -419,7 +419,7 @@ static int hc_arg_list(HB *H, const HcArgs *g, int i, char ***it, int *ni, const
     if (g->nd[i]->kind == AK_LIST) return ls_items(H->sx, H->t, g->nd[i], fname, it, ni, &H->epos);
     *it = (char **)hc_xmalloc(sizeof(char *)); (*it)[0] = hc_plain(g->a[i], strlen(g->a[i])); *ni = 1; return 0;
 }
-/* dates(FROM, TO, FORMAT[, STEP]) (L56: the format and the step without a name): the generator. 0 or -2 */
+/* dates(FROM, TO, FORMAT[, STEP]) (the format and the step without a name): the generator. 0 or -2 */
 static int hc_dates(HB *H, const HcArgs *g, HcGen *gg, const char *w) {
     MosaicCtx *sx = H->sx; int lineno = H->line; memset(gg, 0, sizeof *gg); gg->step = 1;
     char *ta = hc_plain(g->a[0], strlen(g->a[0])), *tb = hc_plain(g->a[1], strlen(g->a[1])); int bad = 0, rc = -2; char **it = NULL; int ni = 0;
@@ -495,7 +495,7 @@ static int hc_chars(HB *H, StepFns *x, AstNode *a, const HcCnt *cnt, int isins, 
     if (isins) { x->insK = (int)cnt->mx; x->insset = cs.s ? cs.s : xstrdup(""); } else { x->change = (int)cnt->mx; x->chset = cs.s ? cs.s : xstrdup(""); }
     return 0;
 }
-/* the table of replace or leet, with the n rules rule[2k] => rule[2k + 1], indexed by the first byte of their left sides (L52); cnt: the count of the occurrences (zero: none) */
+/* the table of replace or leet, with the n rules rule[2k] => rule[2k + 1], indexed by the first byte of their left sides; cnt: the count of the occurrences (zero: none) */
 static ReplaceList *hc_rlist(const HcCnt *cnt, const char *const *rule, int n) {
     ReplaceList *L = (ReplaceList *)xcalloc(1, sizeof *L);
     L->maxk = cnt->mx != INT_MAX ? (int)cnt->mx : 0; L->mink = (int)cnt->mn; L->n = n; L->tmax = 1;
@@ -569,7 +569,7 @@ static int hc_word(HB *H, HdrCanon *o, const HcFn *f, AstNode *nd) {
         if (!n) x->one.op = MOSAIC_RS_SWAPCASE;
         else { x->casek = (int)cnt.mx; x->mincnt = (int)cnt.mn; hc_cnt_store(H, x, &cnt); }
         break;
-    case LXK_LEET: {                                                            /* L52: leet(...) is replace(..., {a => 4, A => 4, e => 3, ...}), leet alone replace(all, ...) */
+    case LXK_LEET: {                                                            /* leet(...) is replace(..., {a => 4, A => 4, e => 3, ...}), leet alone replace(all, ...) */
         static const char *const LEET[] = { "a", "4", "A", "4", "e", "3", "E", "3", "i", "1", "I", "1", "o", "0", "O", "0", "s", "5", "S", "5", "t", "7", "T", "7" };
         if (!n) { cnt.mn = 0; cnt.mx = INT_MAX; }
         o->last->rl = hc_rlist(&cnt, LEET, 12); ATTACH_MIN(x, cnt); break;
@@ -595,7 +595,7 @@ static int hc_word(HB *H, HdrCanon *o, const HcFn *f, AstNode *nd) {
         if (s1.x.n) hc_xset(x, LX_SN1, &s1);
         break;
     }
-    case LXK_INTERLEAVE:                                                        /* interleave(K, TEXT): TEXT after every K characters (L53: the number first) */
+    case LXK_INTERLEAVE:                                                        /* interleave(K, TEXT): TEXT after every K characters (the number first) */
         if ((!v[0].x.n && !fn_ok_il(v[0].v)) || !*t[1]) { rc = hc_err(sx, lineno, "interleave(K, TEXT): TEXT must not be empty and K must be at least 1"); break; }
         hc_one(x, MOSAIC_RS_INTERLEAVE, &v[0], LX_IL, t[1]); t[1] = NULL; break;
     case LXK_PAD: {                                                             /* pad(N, CHAR): up to |N| characters with CHAR; N > 0 on the right, N < 0 on the left */
@@ -695,7 +695,7 @@ static int bh_hidden(HB *H, AstNode *first, AstNode *stop, int pos, int end, int
     d->pos = pos; d->end = end; d->h = x; d->text = text; snprintf(d->name, sizeof d->name, "<%d>", H->n0 + H->nhid); return H->nhid - 1;
 }
 /* A SET OF ITS OWN written at n: a set in parentheses or written without them (also inside the '?' of a component), distinct(X) (the set without the copies of X: a union of
- * one), a source where a set goes (cross(...), range(...), file(...), ...), a pick, a list (the pool of a pick: RL13). Its index; -1 after the error */
+ * one), a source where a set goes (cross(...), range(...), file(...), ...), a pick, a list (the pool of a pick). Its index; -1 after the error */
 static int bh_set(HB *H, AstNode *n) {
     const char *src = H->t->src; if (n->kind == AK_OPTQ) n = n->kid;
     int end = (int)(ast_end(src, n) - src), kw = n->kind == AK_CALL ? lx_kw(n->s, (size_t)n->n) : 0;
@@ -710,7 +710,7 @@ static int bh_set(HB *H, AstNode *n) {
     if (n->kind == AK_PICK || n->kind == AK_LIST || (hc_wordkind(kw) == 1 && n->kind == AK_CALL)) return bh_hidden(H, n, n->next, n->pos, end, n->pos, end, NULL, NULL);
     hc_err(H->sx, H->line, LX_SYNTAX); return -1;                                                  /* not a set */
 }
-/* THE SOURCE of a set (G2-b), the operands [first, stop) joined by union: one operand is the set's own source (a list, range, dates, cross, permute, file, text, a pick), a name
+/* THE SOURCE of a set, the operands [first, stop) joined by union: one operand is the set's own source (a list, range, dates, cross, permute, file, text, a pick), a name
  * or any other set a copy (a union of one); several are a union, each operand a part. 0 or -2 */
 static int hc_source(HB *H, HdrCanon *o, AstNode *first, AstNode *stop) {
     int kw = first->kind == AK_CALL ? lx_kw(first->s, (size_t)first->n) : 0, rc = 0; o->pf = 0;
@@ -720,10 +720,10 @@ static int hc_source(HB *H, HdrCanon *o, AstNode *first, AstNode *stop) {
     for (AstNode *x = first; !rc; x = x->next->next) { H->epos = x->pos; rc = hc_part(H, o, x); if (x->next == stop) break; }
     return rc;
 }
-/* THE ITEMS of a header [first, stop) (it ends at hend; hidden: the header of a set in parentheses) -> o: the signs, the steps in their order and the source (G2-b: the parser
+/* THE ITEMS of a header [first, stop) (it ends at hend; hidden: the header of a set in parentheses) -> o: the signs, the steps in their order and the source (the parser
  * has read one, its operands next to each other). 0, or -2 with the message in sx->hc_cap and the place in H->epos */
 static int bh_items(HB *H, AstNode *first, AstNode *stop, int hend, int hidden, HdrCanon *o) {
-    int rc = 0; memset(o, 0, sizeof *o); if (!hidden) { o->optional = H->sign & 1; o->off = H->sign >> 1; }        /* G10: the signs after the name */
+    int rc = 0; memset(o, 0, sizeof *o); if (!hidden) { o->optional = H->sign & 1; o->off = H->sign >> 1; }        /* the signs after the name */
     for (AstNode *it = first; it != stop && !rc; it = it->next) {
         int kw = it->kind == AK_NAME || it->kind == AK_CALL ? lx_kw(it->s, (size_t)it->n) : 0; const HcFn *f = hc_row(kw);
         H->epos = it->pos;

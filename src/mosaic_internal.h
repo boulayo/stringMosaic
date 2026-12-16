@@ -40,7 +40,7 @@ static void mosaic_vmsg_locked(MosaicCtx *sx, const char *fmt, va_list ap) {
         e = strchr(p, '\n'); if (e) *e = 0;
         int first = p[0] != ' ' || !sx->msg_level;                                         /* a line that starts with a space continues the message */
         if (first) { sx->msg_level = sx->msg_plevel ? sx->msg_plevel : msg_level_of(p); sx->msg_code = sx->msg_pcode; sx->msg_line = msg_line_of(p); sx->msg_plevel = sx->msg_pcode = 0; }
-        if (sx->msg_level == MOSAIC_LEVEL_WARNING && ERR) continue;                    /* M2a-d: after an error the build goes on to its end, and its warnings say nothing more */
+        if (sx->msg_level == MOSAIC_LEVEL_WARNING && ERR) continue;                    /* after an error the build goes on to its end, and its warnings say nothing more */
         if (sx->msg_fn) { MosaicMessage m = { sx->msg_level, sx->msg_code, sx->msg_line, first, p }; sx->msg_fn(sx->msg_user, &m); }
         else { fputs(p, stderr); fputc('\n', stderr); }
     }
@@ -58,7 +58,7 @@ static long long pe_tcount(const XN *n, const char *text);
 /* -- mosaic_reader.h: a set written inside a condition or after 'sep' is read now as a header of its own (a recursion of the readers), and made ready -- */
 static int hdr_build(MosaicCtx *sx, const char *pre, struct AstTree *t, struct AstNode *x, int cur, char **paren, int sign);
 static int set_ready(MosaicCtx *sx, int j);
-/* -- mosaic_build.h: the readers build on demand the sets they name (a pool, sep NAME, a set in a condition: I1, H1), also while the file is read -- */
+/* -- mosaic_build.h: the readers build on demand the sets they name (a pool, sep NAME, a set in a condition), also while the file is read -- */
 static const char *set_cited(MosaicCtx *sx, int j, int owner);
 static int set_values(MosaicCtx *sx, int owner, int j, const char *w, int line, const char *use, int built);
 static void fx_srefs_where(MosaicCtx *sx, const StepFns *w, int owner);

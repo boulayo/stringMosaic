@@ -15,11 +15,11 @@ const MosaicView *mosaic_view(const MosaicCtx *sx) { return &sx->view; }
 #define SG(x) do { h ^= (uint64_t)(x); h *= 1099511628211ULL; } while (0)
 #define SGS(p0) do { const char *p_ = (p0); if (p_) h = sg_hash(h, p_, strlen(p_)); } while (0)
 
-/* THE CANONICAL FORM OF THE FILE (RL8): its lines as the parser read them and ast_print writes them (without the spaces, the comments and the parentheses that change nothing,
+/* THE CANONICAL FORM OF THE FILE: its lines as the parser read them and ast_print writes them (without the spaces, the comments and the parentheses that change nothing,
  * the words of the language in lower case), in an order that does not depend on how the file is arranged where the candidates do not: each set ([name] and its header) with
  * its lines (its where lines in alphabetical order: all of them must hold), the candidate written as a cross as
  * every set (its name is not in it), then [@renders] wherever it is written and the renders of the host. The elements are not in it (mosaic_content_signature) */
-/* R5a-a: a where(...) of the header that is a where line under it, written as one: the last items of the header of a set that is not a pick (L47, L47-b: a where line holds at
+/* a where(...) of the header that is a where line under it, written as one: the last items of the header of a set that is not a pick (a where line holds at
  * the end of the header, also under a cross) */
 static int sg_wline(MosaicCtx *sx, int set, const AstNode *x) {
     if (x->kind != AK_WHERE || (set >= 0 && PICK_NAME[set])) return 0;
@@ -55,10 +55,10 @@ static void sg_canon(MosaicCtx *sx, Sb *o) {
     }
     sg_lines(sx, o, LXK_RENDERS, -1); sg_lines(sx, o, LXK_RENDERS, -2);
 }
-/* THE SIGNATURE OF THE CONFIGURATION (RL8): the canonical form of the file and the version of what a file means; and what the file does not write but decides which candidates
+/* THE SIGNATURE OF THE CONFIGURATION: the canonical form of the file and the version of what a file means; and what the file does not write but decides which candidates
  * exist and how the work is cut: the elements each set has and the roles the checks gave it, the streamed sources (a resume is tied to the file and to its cut), the
  * separators and the tails. Not the elements themselves (see mosaic_content_signature) */
-#define SG_MODEL "stringmosaic 8"          /* the meaning of a written file: another text here when the same file gives other candidates (1: M4, left(2) gives the element too; 2: L44, the spaces of a candidate are no longer cleaned; 3: L44-i, the same candidates in units numbered otherwise: the last set of a prefix varies first; 4: L47, a where line under a list holds after the functions of its header; 5: E26, a number in a union or in a set after its functions; L58, / and % truncate toward zero; B4b-5, the empty text is a candidate; 6: B4b-6, a function can give the empty text; 7: L47-b, the where lines under a cross hold after its functions; B6-a, a repeat computed to 0 times gives the empty text; 8: E32, the sets that the functions of the candidate name have their elements) */
+#define SG_MODEL "stringmosaic 8"          /* the meaning of a written file: another text here when the same file gives other candidates (1: left(2) gives the element too; 2: the spaces of a candidate are no longer cleaned; 3: the same candidates in units numbered otherwise: the last set of a prefix varies first; 4: a where line under a list holds after the functions of its header; 5: a number in a union or in a set after its functions; / and % truncate toward zero; the empty text is a candidate; 6: a function can give the empty text; 7: the where lines under a cross hold after its functions; a repeat computed to 0 times gives the empty text; 8: the sets that the functions of the candidate name have their elements) */
 uint64_t mosaic_signature(MosaicCtx *sx) { MOSAIC_CUR(sx);
     uint64_t h = 1469598103934665603ULL; Sb c = { NULL, 0, 0 }; sg_canon(sx, &c);
     SGS(SG_MODEL); SGS(c.s); free(c.s);
@@ -66,7 +66,7 @@ uint64_t mosaic_signature(MosaicCtx *sx) { MOSAIC_CUR(sx);
     for (int q = 0; q < NSRC; q++) {                      /* every source: what it is, how big it is and how it is cut */
         const StreamSrc *S = &SRC[q];
         SG(S->set); SG(S->gen); SG(S->ord); SG(S->mem); SG(S->size); SG(S->lines); SG(S->chunk); if (S->gen == SRC_PICKS) SG(PE_NU);
-        const char *p = S->path; size_t nb = p && BASE_DIR ? strlen(BASE_DIR) : 0;   /* the path as written (D9): the folder of the sets file is not signed */
+        const char *p = S->path; size_t nb = p && BASE_DIR ? strlen(BASE_DIR) : 0;   /* the path as written: the folder of the sets file is not signed */
         if (nb && !strncmp(p, BASE_DIR, nb)) { p += nb; if (*p == '/') p++; }
         SGS(p);
     }

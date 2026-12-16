@@ -7,8 +7,8 @@
  * DEDUPLICATION: a candidate of 0 or 1 piece is the same for every separator and every direction (no separator appears, the order does not matter), so it is tried once:
  * 'one' = the candidates of exactly one piece. Total = tails * [ directions * separators * (per_dirsep - empty - one) + one + empty ]; with one direction and one separator it
  * gives back per_dirsep. With the 'sep ... at' lines of the candidate the separators (the cells of the composer) depend on the number of pieces: the candidates of each number of
- * pieces k are counted (the floating sets placed as one more variable of the polynomials) and multiplied by the cells that give a candidate of k pieces. The empty text written in a set is an element (RL15),
- * and a candidate that is the empty text is a candidate like the others (B4b-5), also the all-empty one: it is tried once, as one of a piece.
+ * pieces k are counted (the floating sets placed as one more variable of the polynomials) and multiplied by the cells that give a candidate of k pieces. The empty text written in a set is an element,
+ * and a candidate that is the empty text is a candidate like the others, also the all-empty one: it is tried once, as one of a piece.
  * A streamed set is counted as a single line, times its lines and the mean number of variants per line; an optional one adds the candidates without it. */
 
 /* what a count looks at: the streamed set counts as an empty slot when nostream is 1 (the candidates in which the file is absent) */

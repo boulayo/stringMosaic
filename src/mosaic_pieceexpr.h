@@ -17,7 +17,7 @@ static void px_elems(const XN *x, char **out, int *n) {
     px_elems(x->a, out, n); px_elems(x->b, out, n); px_elems(x->c, out, n);
 }
 
-/* the strings tok[0..n) (the longest first) by their first byte, as the left sides of replace (L52): ix[b] - 1 is the first that starts with the byte b, ix[256 + k] - 1 the
+/* the strings tok[0..n) (the longest first) by their first byte, as the left sides of replace: ix[b] - 1 is the first that starts with the byte b, ix[256 + k] - 1 the
  * next one after k */
 static int *px_index(char *const *tok, int n) {
     int *ix = (int *)xcalloc(256 + (size_t)n, sizeof(int));

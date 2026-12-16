@@ -202,7 +202,7 @@ static void pe_smc_adapt(PeSmc *Z) {
     }
 }
 /* *relerr = the relative standard error of the returned estimate (1e9 if it could not be estimated). work = about this many evaluations of the rules in the first round; wmax = the
- * evaluations of all the rounds, *used those of the rounds made (E25: the rounds stop on a count of work, not on the clock, so the same file always gives the same number) */
+ * evaluations of all the rounds, *used those of the rounds made (the rounds stop on a count of work, not on the clock, so the same file always gives the same number) */
 static long double pe_estimate(MosaicCtx *sx, const PePlan *P, long work, uint64_t seed, double *relerr, double wmax, double *used) {
     int m = P->m; *relerr = 1e9; long double best_mean = 0; *used = (double)work;
     if (m > PE_SMC_MAXM) {
@@ -244,7 +244,7 @@ static long double pe_estimate(MosaicCtx *sx, const PePlan *P, long work, uint64
     free(Z.cand); free(Z.Q); free(Z.Acc); return best_mean;
 }
 /* the total of the candidates of the plans PE_PLANS[0..PE_NP) from what pe_count found for each, and how reliable it is (PE_NCAND_EST, PE_NCAND_RELERR): asked for the picks
- * generated on the fly only, because the picks collected in memory are counted (E15) */
+ * generated on the fly only, because the picks collected in memory are counted */
 static long double pe_count_summary(MosaicCtx *sx) {
     long double tot = 0, evar = 0; int est = 0;
     for (int p = 0; p < PE_NP; p++) {
@@ -258,7 +258,7 @@ static long double pe_count_summary(MosaicCtx *sx) {
  * of what is left (between PE_EST_MIN and PE_EST_MAX seconds of a typical PC), and its work per round shrinks with a small share. A pick of range(1, 120) objects has 120 plans: without a budget each
  * one was estimated with the full work, about a second each, and the total exceeded two minutes. */
 #define PE_EST_WORK 6000000L                                                      /* evaluations of the rules per round of an estimate (about 1e7 with the tails) */
-#define PE_EST_SEC 1e7                                                            /* E25: the evaluations of a second of estimate on a typical PC; the seconds below are counted in work */
+#define PE_EST_SEC 1e7                                                            /* the evaluations of a second of estimate on a typical PC; the seconds below are counted in work */
 #define PE_EST_TIME 30.0                                                          /* seconds for the estimates of all the plans */
 #define PE_EST_MIN 0.25
 #define PE_EST_MAX 12.0
@@ -355,7 +355,7 @@ static int pe_leaf_emit(PeSt *S, void *u) {
             int t = S->seq[i]; const char *tx = D->name0[t]; int l = (int)strlen(tx);
             memcpy(buf + cl, tx, (size_t)l); cl += l;
         }
-        buf[cl] = 0;                                                            /* (B4b-6: the empty text too, a pick of empty objects) */
+        buf[cl] = 0;                                                            /* (the empty text too, a pick of empty objects) */
         if (E->tset >= 0 && !sx->pe_notext && !pk_text_ok(sx, E->tset, buf)) continue;
         em->fn(em->u, buf, cl);
         if (em->stopp && *em->stopp) return 1;

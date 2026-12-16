@@ -188,7 +188,7 @@ static int pe_register(MosaicCtx *sx, PePlan *P, XN *n) {                       
     if ((r = pe_register(sx, P, n->b))) return r;
     return pe_register(sx, P, n->c);
 }
-/* THE LAYOUTS of the 'sep ... at' lines (conditions cut[0..ncut)) for m pieces, of a pick or a cross (S15: one rule): the masks of the joints where the separator of 'at' goes
+/* THE LAYOUTS of the 'sep ... at' lines (conditions cut[0..ncut)) for m pieces, of a pick or a cross (one rule): the masks of the joints where the separator of 'at' goes
  * (bit g = after piece g), each line one alternative, a mask once; a line that holds at no joint gives none. No line that holds: only mask 0. */
 static int sep_layouts(XN *const *cut, int ncut, const PePool *D, int m, unsigned __int128 *out, int max) {
     int n = 0;

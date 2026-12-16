@@ -1,21 +1,21 @@
 /* mosaic_lex.h - THE LEXICON of the sets language: the characters of a name, the words of the language (one table), the texts in quotes and the escapes (one rule), the comments
  * (one rule), the brackets, the tokens with their position, the lines of the sets file (logical lines, data lines and clause lines) and the messages with the line, the column and
- * a mark under the place. Every reader of the sets file takes these rules from here instead of writing them again (step R1 of the restoration of the readers).
+ * a mark under the place. Every reader of the sets file takes these rules from here instead of writing them again.
  *
- *   characters    a NAME is written with letters, digits, '_' and the bytes >= 0x80 (name_ch); where a set goes a hyphen joins two words (the parser: RL5)
+ *   characters    a NAME is written with letters, digits, '_' and the bytes >= 0x80 (name_ch); where a set goes a hyphen joins two words (the parser)
  *   words         LX_WORDS below: every word of the language once, with its category (reserved: never a name in a condition; the others can be a name too, as in
- *                 PostgreSQL's kwlist.h) and the readers that know it; lx_kw finds a word in any case (D3: CASE = case, UNION = union)
- *   texts         "..." is a text; the apostrophe is always a character (L35: don't, 'tis); a '"' opens a text unless it follows a name character (5"); a backslash takes
+ *                 PostgreSQL's kwlist.h) and the readers that know it; lx_kw finds a word in any case (CASE = case, UNION = union)
+ *   texts         "..." is a text; the apostrophe is always a character (don't, 'tis); a '"' opens a text unless it follows a name character (5"); a backslash takes
  *                 the character that follows it, so \" never ends a text (lx_qend); an element (of a list, a text argument) is read by one rule (lx_item)
  *                 and its escapes \\ \n \r \t \uXXXX \u{X...} and '\' + a sign (lx_esc) decoded by one function (lx_decode); matches and the paths take the span as written
  *   comments      '#' starts a comment at the start of a line or after a space or a tab, outside quotes, everywhere (lx_comment); '#' attached to a word is part of the word
  *   brackets      ( [ { open and ) ] } close outside quotes; a backslash makes the bracket that follows it a character (lx_depth, lx_scan)
- *   tokens        lx_tok: a word, a number, a text in quotes, a [name] (only when the reader asks for it), a symbol (!= <= >= => or one character; L34: == too, which no
+ *   tokens        lx_tok: a word, a number, a text in quotes, a [name] (only when the reader asks for it), a symbol (!= <= >= => or one character; == too, which no
  *                 rule takes: a syntax error, never two =), an escape \x;
  *                 each with its span in the line (no copy: no length limit) and whether a space comes before it
  *   lines         lx_src_*: the lines of the file or of MosaicOptions.sets_text (the BOM of the first line and the line ends removed); lx_line_kind says what a line is;
  *                 lx_join makes a logical line: without its comment, continued on the next lines while a bracket is open (as Python does); lx_clause says whether a line
- *                 is a clause (where, sep, tail, directions: what a block allows is the table BLK of mosaic_reader.h); lx_more reads the rest of a header (L57: up to
+ *                 is a clause (where, sep, tail, directions: what a block allows is the table BLK of mosaic_reader.h); lx_more reads the rest of a header (up to
  *                 the next declaration or the first clause)
  *   messages      lx_diag: "sets: line L, column C: MESSAGE", then the line and a '^' under the column (lx_mark: a long line is shown around the place). A text that does
  *                 not follow the grammar has ONE message, LX_SYNTAX, at the place where the reading stops (a bracket or a quote never closed: where it opens); the other
@@ -25,7 +25,7 @@
 /* ---------------------------------------------------------------------------------------------------- characters */
 /* THE character of a name written bare, everywhere (the header, the conditions, the pick lines): an ASCII letter, a digit, '_', or a byte >= 0x80 (a letter of another script: Città, Σ).
  * Anything else in a name (a space, a symbol) needs brackets: [bad words], in [bad words]. The hyphen is not a name character in a condition, where it is also the minus: there a name
- * with a hyphen is one where a set or a name goes (in bad-words, pick 2 from bad-words: the parser joins the words, RL5); the lines that are not read by the parser yet take it as a
+ * with a hyphen is one where a set or a name goes (in bad-words, pick 2 from bad-words: the parser joins the words); the lines that are not read by the parser yet take it as a
  * part of the word (hc_isid). */
 static inline int name_ch(int c) { unsigned char u = (unsigned char)c; return (u >= 'a' && u <= 'z') || (u >= 'A' && u <= 'Z') || (u >= '0' && u <= '9') || u == '_' || u >= 0x80; }
 static int hc_isid(int c) { return name_ch(c) || c == '-'; }
@@ -38,7 +38,7 @@ static int name_ncmp(const char *a, const char *b, size_t n) { for (; n; a++, b+
 /* ---------------------------------------------------------------------------------------------------- the words of the language
  * One entry per word, X(ID, "word", flags), in ALPHABETICAL ORDER (lx_kw searches the table by halves, as PostgreSQL does with its kwlist.h; tests/t_readers.py checks the
  * order). The flags say the category and which readers know the word (a word without flags is a word of the header, of the sections or of the lines of a pick):
- *   LW_RES   reserved in the conditions (RL9: the words of their structure): never a name there, [like] is the name (the others can be a name too: a function is the
+ *   LW_RES   reserved in the conditions (the words of their structure): never a name there, [like] is the name (the others can be a name too: a function is the
  *            function only when a '(' follows it, count == 1 is the column count; and a name written like a word wins)
  *   LW_COND  a word of the conditions: written in capitals it is still the word (CASE = case), unless a name of the user is written so
  *   LW_AGG   a function of the whole pick (count(...), sum(...), ...)      LW_SPROP a number of the text of an object (len, bytes)
@@ -100,7 +100,7 @@ static int lx_kw_exact(const char *w) { int k = lx_kw(w, strlen(w)); return k &&
 static int lx_is(const char *s, size_t n, int kw) { return lx_kw(s, n) == kw; }
 
 /* ---------------------------------------------------------------------------------------------------- texts and escapes */
-/* THE DELIMITER OF A TEXT is the double quote; the apostrophe is always a character (L35: don't, 'tis, rock'n'roll). A '"' at p (in the line that starts at s0) opens a text,
+/* THE DELIMITER OF A TEXT is the double quote; the apostrophe is always a character (don't, 'tis, rock'n'roll). A '"' at p (in the line that starts at s0) opens a text,
  * unless it follows a letter, a digit or a non-ASCII character (5" is a character) */
 static inline int lx_qopen(const char *s0, const char *p) { return *p == '"' && (p == s0 || !name_ch((unsigned char)p[-1])); }
 /* THE END OF A TEXT. p on the opening '"': the closing one, NULL if missing. A backslash takes the character that follows it. */
@@ -232,7 +232,7 @@ static const char *lx_tok(const char *s0, const char *p, int fl, LxTok *t) {
     return p + t->n;
 }
 static int lx_sym(const LxTok *t, char c) { return t->kind == LX_SYM && t->n == 1 && t->s[0] == c; }      /* the token is the one-character symbol c */
-/* A NAME IN BRACKETS, where a set is declared and wherever a name is cited (A8, B4e-2, M2b3-c): s[0..n) (without its brackets and the spaces at its edges) has no text in
+/* A NAME IN BRACKETS, where a set is declared and wherever a name is cited: s[0..n) (without its brackets and the spaces at its edges) has no text in
  * quotes ([bad words], never ["bad words"]) and begins with a letter, of any script (so no name cites a set written in parentheses, <N>, and an object such as 2c is written
  * in a list, {2c}). 0, or 1 and *at the place of the error */
 static int lx_qname_bad(const char *s, size_t n, const char **at) {
@@ -292,7 +292,7 @@ static void lx_join(LxSrc *s, const char *t, int clause, Sb *j) {
     }
 }
 
-/* THE ELEMENT written in s0[a..e) (an element of a list, an argument that is a text: one rule, A4): without the spaces and tabs at its two
+/* THE ELEMENT written in s0[a..e) (an element of a list, an argument that is a text: one rule): without the spaces and tabs at its two
  * ends (a space after an odd number of backslashes is escaped and stays), the whole element in quotes or a bare text, *a and *e its ends. 0, or 1 with *a on the place
  * of the error (the quote that is not closed, the text after the closing one). (The elements read with file() and text() are data of another kind: file_line_elem.) */
 static int lx_item(const char *s0, const char **a, const char **e) {
@@ -328,17 +328,17 @@ static int lx_diag(MosaicCtx *sx, const char *pre, int line, int col, const char
 static int lx_syntax(MosaicCtx *sx, int line, int col, const char *src) { return lx_diag(sx, "sets: ", line, col, src, LX_SYNTAX); }      /* the one message of a text that does not follow the grammar */
 
 /* ---------------------------------------------------------------------------------------------------- the clauses */
-/* THE CLAUSES (G3): the words that start a clause line (a block allows some of them: a bit for each) */
+/* THE CLAUSES: the words that start a clause line (a block allows some of them: a bit for each) */
 enum { CL_WHERE = 1, CL_SEP = 2, CL_TAIL = 4, CL_DIR = 8, CL_N = 4 };
 static const int CL_KW[] = { LXK_WHERE, LXK_SEP, LXK_TAIL, LXK_DIRECTIONS };
-/* THE FIRST WORD OF A LINE (A5): the clause among ok (CL_*) that the text starts with, in any case, followed by what it takes after a space or attached (where(len > 3),
+/* THE FIRST WORD OF A LINE: the clause among ok (CL_*) that the text starts with, in any case, followed by what it takes after a space or attached (where(len > 3),
  * sep{"-"}; where-x and where#x are words of their own, as for lx_tok): its index k (CL_KW[k]), -1 otherwise. It runs on every data line: the word is not read as a token */
 static int lx_clause(const char *text, int ok) {
     const char *p = text; while (lx_space(*p) || *p == '\r') p++;
     for (int k = 0; ok >> k; k++) { const LxWord *w = &LX_WORDTAB[CL_KW[k]]; if ((ok >> k & 1) && !name_ncmp(p, w->w, w->len) && !hc_isid(p[w->len]) && p[w->len] != '#') return k; }
     return -1;
 }
-/* L57: A HEADER GOES ON TO THE NEXT DECLARATION. The lines after it (in *j, read by lx_join) are a part of it, an end of line being a space, up to a [header], a [@section] or a
+/* A HEADER GOES ON TO THE NEXT DECLARATION. The lines after it (in *j, read by lx_join) are a part of it, an end of line being a space, up to a [header], a [@section] or a
  * line that starts with a clause word (put back for the reader of the lines); the empty lines and the comments are skipped */
 static void lx_more(LxSrc *s, Sb *j) {
     for (char *t; (t = lx_src_line(s)); ) {

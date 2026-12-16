@@ -56,7 +56,7 @@ static int fn_interleave(const char *v, int n, const char *T, long K, char *o) {
     for (int i = 0; i < n; q++) { int l = u8_clen((const unsigned char *)v + i, n - i); if (q > 0 && q % K == 0) { memcpy(o + m, T, (size_t)tl); m += tl; } memcpy(o + m, v + i, (size_t)l); m += l; i += l; }
     o[m] = 0; return m;
 }
-/* replacements: the rule with the longest left side that matches at s+i (index, or -1); of two rules with the same left side, the last one (E14): among those that start with s[i],
+/* replacements: the rule with the longest left side that matches at s+i (index, or -1); of two rules with the same left side, the last one: among those that start with s[i],
  * the last one first */
 static int replace_match(const ReplaceList *L, const char *s, int n, int i) {
     int best = -1, bl = 0;

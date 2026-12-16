@@ -25,7 +25,7 @@ static inline uint mosaic_dev_find(__global const uint *tasks, uint ntasks, uint
 }
 
 /* builds the candidate of the global index gid in s[0 .. MOSAIC_DEV_BUF - 1] (zeros after it). Returns its length; *counted = 0: no candidate, 1: a candidate that the
- * length window leaves out, 2: a candidate to try (the empty text too: B4b-5). */
+ * length window leaves out, 2: a candidate to try (the empty text too). */
 static inline uint mosaic_dev_build(uint gid, __global const uint *tasks, uint ntasks, __global const uchar *blob, __global const uint *eoff,
                                     __global const uint *meta, __global const uint *cnt, uchar *s, uint *counted) {
     uint t = mosaic_dev_find(tasks, ntasks, gid);

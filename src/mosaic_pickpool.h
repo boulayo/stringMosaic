@@ -119,7 +119,7 @@ static const char *pe_name_err(const PePool *D, const char *n) {
     if (!*n) return "empty name";
     if (strlen(n) >= PE_NAMEMAX) return "too long (max 1023 characters)";
     if (isdigit((unsigned char)n[0])) return "cannot start with a digit";
-    if (pe_find_ctx(n) >= 0) return "it is a reserved word";                          /* a position: pos, n, ... (RL9: any other word can be a column, [like] where it is reserved) */
+    if (pe_find_ctx(n) >= 0) return "it is a reserved word";                          /* a position: pos, n, ... (any other word can be a column, [like] where it is reserved) */
     if (pe_find_attr(D, n) >= 0) return "it is already used as an attribute";
     if (pe_item_find(D, n) >= 0) return "it is already the name of an item of the pool";
     return NULL;

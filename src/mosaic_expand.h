@@ -4,7 +4,7 @@
 /* The variants of a set: the functions of its header applied step after step, in the written order (mosaic_steps.h): each step works on everything the previous
  * ones produced and adds its variants (with only they take the place of the strings). The functions of this file are the historical ones (remove, swap, change,
  * replace and leet, extract / drop); the others are in mosaic_functions.h.
- * Duplicate variants are eliminated with a hash table (open addressing); the empty string is a variant like the others (B4b-6: a function can give it). No cap on the
+ * Duplicate variants are eliminated with a hash table (open addressing); the empty string is a variant like the others (a function can give it). No cap on the
  * variants per set.
  * All of this before the parts of a union are joined (each part filtered on its own). */
 /* Reusable expansion context. Two modes:

@@ -117,7 +117,7 @@ static void fx_pre(ExpCtx *c, const Step *s, FxSnap *sn) {
     if (!x->only || s->npops) return;                                   /* (a partition with only replaces the strings itself: exp_pass_part) */
     sn->kind = 1; sn->n0 = c->n; sn->pm = (unsigned char *)exp_buf((char **)&c->kb, &c->kbn, (size_t)c->n + 1); memset(sn->pm, 0, (size_t)c->n + 1);
     c->pm = sn->pm; c->tn0 = c->n; c->track = 1;
-    if (x->lx[LX_MAX].n || x->lx[LX_REP0].n || x->lx[LX_REP1].n) { StepFns xr; for (int i = 0; i < c->n; i++) sn->pm[i] = fx_resolve(x, c->v[i], &xr) > 0; }   /* a count or a repeat computed to "no change": the element as it is (M1-c) */
+    if (x->lx[LX_MAX].n || x->lx[LX_REP0].n || x->lx[LX_REP1].n) { StepFns xr; for (int i = 0; i < c->n; i++) sn->pm[i] = fx_resolve(x, c->v[i], &xr) > 0; }   /* a count or a repeat computed to "no change": the element as it is */
     else if ((x->swap > 0 || x->swapany > 0 || x->swapd) && !x->mincnt) for (int i = 0; i < c->n; i++) sn->pm[i] = 1;      /* the "up to K" swaps include zero swaps (the other functions regenerate the original by themselves: see exp_add) */
 }
 static void fx_post(MosaicCtx *sx, ExpCtx *c, const Step *s, FxSnap *sn) {

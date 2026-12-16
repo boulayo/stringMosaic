@@ -1,15 +1,15 @@
-/* mosaic_ast.h - THE SYNTAX TREE of the sets language (step R2 of the restoration of the readers): the grammar of docs/LANGUAGE.md § A read by hand, by recursive descent with precedence
+/* mosaic_ast.h - THE SYNTAX TREE of the sets language: the grammar of docs/LANGUAGE.md § A read by hand, by recursive descent with precedence
  * climbing for the binary operators, on the tokens of mosaic_lex.h; the canonical text of a tree.
  *
  *   tree       AstNode: a syntactic kind (AK_*), an operator (AO_*), the position of its first token, the text of its token and its children. NO name is resolved: a word is a
- *              name (AK_NAME), not a set, a column or a function of the pick; that is the binder's work (step R3). All the nodes of a tree and a copy of its text live in one
+ *              name (AK_NAME), not a set, a column or a function of the pick; that is the binder's work. All the nodes of a tree and a copy of its text live in one
  *              arena (AstTree), freed in one go (ast_free).
  *   parser     ast_parse(tree, START, text, line): START says what the text is (an expression, a header, a line of a pick or of a cross, a chain). The errors
  *              carry the byte where they are (the reader prints them with the line, the column and a '^'); the parser stops at the first one, wherever it is.
  *   canonical  ast_print: the text of a tree with the words of the language in lower case (a name that the binder found an object of a pool as written: its case counts; one
  *              that the readers found a name as the names compare it), one space around the binary operators, texts in double quotes (not an element of a list that needs
  *              none) and the parentheses only where the precedence needs them; the signature of the configuration is
- *              computed on it (RL8, mosaic_sig.h). ast_parse(ast_print(ast_parse(x))) is the same tree as ast_parse(x), for every text the parser accepts (ast_eq and
+ *              computed on it (mosaic_sig.h). ast_parse(ast_print(ast_parse(x))) is the same tree as ast_parse(x), for every text the parser accepts (ast_eq and
  *              --parse-ast: mosaic_pdump.h). */
 
 /* ---------------------------------------------------------------------------------------------------- the tree */
@@ -33,10 +33,10 @@ static const char *const AO_TEXT[] = { "", "or", "and", "=", "!=", "<", "<=", ">
 #define AF_PER 64u           /* a where line of a pick with 'per NAME' */
 #define AF_AT 128u           /* a sep line with 'at CONDITION' */
 #define AF_TRUE 512u         /* the boolean true */
-#define AF_TRAIL 1024u       /* a list whose last element is empty: {a, } (an error in a condition: RL10; not part of the tree) */
+#define AF_TRAIL 1024u       /* a list whose last element is empty: {a, } (an error in a condition; not part of the tree) */
 #define AF_CASE 2048u        /* a name whose case counts: the binder found it an object of a pool (the canonical text writes it as it is, even if it is a word of the language) */
-#define AF_VALUE 4096u       /* a calculation of numbers that the builder of the header read as its value (A2: left(2 + 3) is left(5)): the canonical text writes the value */
-#define AF_FOLD 8192u        /* a name that the readers found a name (of a set, a column, a class...): the canonical text writes it as the names compare it (R5a-a) */
+#define AF_VALUE 4096u       /* a calculation of numbers that the builder of the header read as its value (left(2 + 3) is left(5)): the canonical text writes the value */
+#define AF_FOLD 8192u        /* a name that the readers found a name (of a set, a column, a class...): the canonical text writes it as the names compare it */
 typedef struct AstNode AstNode;
 struct AstNode {
     unsigned char kind, op;  /* AK_*, AO_* */
@@ -51,7 +51,7 @@ struct AstNode {
     long long bv;            /* the binder: a value (a number, a label, a position, an attribute, a property, an operator) */
     void *bx;                /* the binder: what else the lowering needs (a resolved list, a row of the table of the functions) */
     int tb, te;              /* an argument of a call of the header (the value of a named one): its text as written, up to the ',' or the ')' (mosaic_header.h) */
-    int xerr, xpos;          /* an argument that must be a number or a condition and is not one: its text read alone has a syntax error, at this byte (G8: reported in its place) */
+    int xerr, xpos;          /* an argument that must be a number or a condition and is not one: its text read alone has a syntax error, at this byte (reported in its place) */
 };
 /* the starting symbols: what a text is */
 enum { AST_EXPR, AST_HEADER, AST_PICKWHERE, AST_SEP, AST_CHAIN, AST_NSTARTS };
@@ -72,7 +72,7 @@ static void *ast_alloc(AstTree *t, size_t n) {
     void *p = (char *)(t->blk + 1) + t->blk->used; t->blk->used += n; return p;
 }
 static void ast_free(AstTree *t) { for (AstBlk *b = t->blk, *nx; b; b = nx) { nx = b->next; free(b); } memset(t, 0, sizeof *t); }
-/* A UNIT (mosaic_types.h, G8): its text, the part of its line (a number the header wrote for a calculation: the text of its node); a unit added to a list */
+/* A UNIT (mosaic_types.h): its text, the part of its line (a number the header wrote for a calculation: the text of its node); a unit added to a list */
 static const char *ut_s(const AstUnit *u) { return u->e > u->a ? u->t->src + u->a : u->n->s; }
 static int ut_n(const AstUnit *u) { return u->e > u->a ? u->e - u->a : u->n->n; }
 static int ut_same(const AstUnit *a, const AstUnit *b) { return !a->n || !b->n ? a->n == b->n : ut_n(a) == ut_n(b) && !memcmp(ut_s(a), ut_s(b), (size_t)ut_n(a)); }   /* written the same */
@@ -95,7 +95,7 @@ static const char *ast_end(const char *src, const AstNode *n) {
 }
 /* the text of an element of a list: a text in quotes or a bare text, its escapes decoded (the parser has checked them), in the arena of t */
 static char *ast_entry(AstTree *t, const AstNode *e) { char *o = (char *)ast_alloc(t, (size_t)e->n + 1); int bad; lx_decode(e->s, e->s + e->n, o, &bad); return o; }
-/* THE ARITHMETIC of the numbers of the expressions (L58: SQL on the integers), the same in the folding of the constants (ast_const) and in the evaluators: an operator or a
+/* THE ARITHMETIC of the numbers of the expressions (SQL on the integers), the same in the folding of the constants (ast_const) and in the evaluators: an operator or a
  * numeric function (X_ADD ... X_MOD, X_POW ... X_LEAST; a, and b for two operands). A result beyond the bounds of the domain is the bound; / and % truncate toward zero, as in
  * PostgreSQL (-7 / 2 = -3, -7 % 2 = -1), and by 0 they give 0; sqrt is the integer part (0 for a negative number), a negative power the integer part of 1 / x^-y */
 static long long pe_clamp(__int128 x) { return x > PE_POS ? PE_POS : (x < PE_NEG ? PE_NEG : (long long)x); }
@@ -122,11 +122,11 @@ static long long pe_arith(int k, long long a, long long b) {
     default: return a < b ? a : b;                                                             /* X_LEAST */
     }
 }
-/* the numeric functions of SQL (L58): their node, their arguments (at least, at most); a function of one argument has no b */
+/* the numeric functions of SQL: their node, their arguments (at least, at most); a function of one argument has no b */
 static const struct { int kw, x, lo, hi; } NUMFN[] = { { LXK_ABS, X_ABS, 1, 1 }, { LXK_SIGN, X_SIGN, 1, 1 }, { LXK_SQRT, X_SQRT, 1, 1 }, { LXK_MOD, X_MOD, 2, 2 },
                                                        { LXK_POWER, X_POW, 2, 2 }, { LXK_GREATEST, X_GREATEST, 1, 64 }, { LXK_LEAST, X_LEAST, 1, 64 } };
 static int numfn(int kw) { for (int i = 0; i < (int)(sizeof NUMFN / sizeof NUMFN[0]); i++) if (NUMFN[i].kw == kw) return i; return -1; }
-/* A2: THE VALUE of a calculation made only of numbers (numbers, true and false, the operators, the numeric functions and brackets: 2 - 2, -1, (1 + 1) * 3, abs(-2)), computed
+/* THE VALUE of a calculation made only of numbers (numbers, true and false, the operators, the numeric functions and brackets: 2 - 2, -1, (1 + 1) * 3, abs(-2)), computed
  * as the conditions compute it, when the text is read: 1 = it is one */
 static int ast_const(const AstNode *n, long long *v) {
     static const int K[] = { [AO_ADD] = X_ADD, [AO_SUB] = X_SUB, [AO_MUL] = X_MUL, [AO_DIV] = X_DIV, [AO_MOD] = X_MOD, [AO_POW] = X_POW };
@@ -148,7 +148,7 @@ static int ast_const(const AstNode *n, long long *v) {
     default: return 0;
     }
 }
-/* RL10: the empty text of a list is written "" ({a, } is an error, as {a, , b}); in a condition (and a list of the header) the place of the '}' of the first list of n (n or
+/* the empty text of a list is written "" ({a, } is an error, as {a, , b}); in a condition (and a list of the header) the place of the '}' of the first list of n (n or
  * what is inside it) whose last element is empty, -1 if none */
 static int ast_trail(const AstTree *t, const AstNode *n) {
     int p = n->kind == AK_LIST && (n->fl & AF_TRAIL) ? (int)(lx_close(t->src, t->src + n->pos) - t->src) : -1;
@@ -199,7 +199,7 @@ static AstNode *ap_one(AstP *P, int kind, const char *at, AstNode *kid) { AstNod
 static AstNode *ap_two(AstP *P, int kind, int op, const char *at, AstNode *a, AstNode *b) { AstNode *n = ap_new(P, kind, at); n->op = (unsigned char)op; n->kid = a; if (a) a->next = b; else n->kid = b; return n; }
 static const char *ap_ws(const char *p) { while (lx_space(*p)) p++; return p; }
 
-/* THE WORDS OF THE HEADER are one table (HC_FNS, mosaic_header.h), which the parser reads too (G4): the kinds of the arguments of a call (an integer or a calculation on the
+/* THE WORDS OF THE HEADER are one table (HC_FNS, mosaic_header.h), which the parser reads too: the kinds of the arguments of a call (an integer or a calculation on the
  * element, all too, a count (K or min, max), a text, a set (the characters of change and insert, distinct), the table of replace, a path, an end of range, a date, a condition
  * or a definition, a component) and what a word is */
 enum { HA_INT = 1, HA_INTALL, HA_CNT, HA_TEXT, HA_SET, HA_TABLE, HA_PATH, HA_VALUE, HA_DATE, HA_BODY, HA_COMP };
@@ -210,8 +210,8 @@ static int hc_wordkind(int kw);                     /* the word kw in a header: 
 static AstNode *ap_set_term(AstP *P);
 static AstNode *ap_hcall(AstP *P, AstNode *call);
 
-/* A NAME where a name goes (a set, a column, a class): a word, or a number, with the words and numbers attached to it by hyphens (bad-words, v-a, set-2: RL5, decided by
- * the place in the grammar, not by the names declared) */
+/* A NAME where a name goes (a set, a column, a class): a word, or a number, with the words and numbers attached to it by hyphens (bad-words, v-a, set-2: decided
+ * by the place in the grammar, not by the names declared) */
 static AstNode *ap_set_word(AstP *P) {
     LxTok t = *ap_peek(P); ap_next(P);
     const char *e = t.s + t.n;
@@ -222,7 +222,7 @@ static AstNode *ap_set_word(AstP *P) {
     }
     AstNode *n = ap_new(P, AK_NAME, t.s); n->s = t.s; n->n = (int)(e - t.s); return n;
 }
-/* [name]: a name, whatever its characters (RL1), without quotes and beginning with a letter (lx_qname_bad) */
+/* [name]: a name, whatever its characters, without quotes and beginning with a letter (lx_qname_bad) */
 static AstNode *ap_qname(AstP *P) {
     LxTok t = *ap_peek(P); ap_next(P);
     const char *a = ap_ws(t.s + 1), *e = t.s + t.n - 1, *at; while (e > a && lx_space(e[-1])) e--;
@@ -258,7 +258,7 @@ static AstNode *ap_braces(AstP *P, int table) {
         if (*q == ',') return ap_fail(P, q);
         AstNode *it = NULL;
         LxTok w; const char *we = lx_tok(P->s0, q, LX_NAMES | LX_DATA, &w); int rg = w.kind == LX_WORD && *ap_ws(we) == '(' && lx_kw(w.s, w.n) == LXK_RANGE;
-        if (!table && w.kind == LX_WORD && (*we == '(' || rg)) {                                              /* range(A, B, STEP): another call is no generator (L43) */
+        if (!table && w.kind == LX_WORD && (*we == '(' || rg)) {                                              /* range(A, B, STEP): another call is no generator */
             if (!rg) return ap_fail(P, q);
             ap_seek(P, q); it = ap_set_word(P); if (!ap_hcall(P, it)) return NULL; it->kind = AK_CALL; q = P->p;
         } else if (table) {
@@ -368,7 +368,7 @@ static AstNode *ap_primary(AstP *P) {
     switch (t.kw) {                                                                          /* the words that have a place in the grammar */
     case LXK_TRUE: case LXK_FALSE: { ap_next(P); AstNode *n = ap_tok(P, AK_BOOL, &t); if (t.kw == LXK_TRUE) n->fl |= AF_TRUE; return n; }
     case LXK_CASE: return ap_case(P);
-    default:                                                                                 /* a reserved word is never a value (RL9: [like] is the name); the others (count, pos...) are names where a value goes, a call when '(' follows */
+    default:                                                                                 /* a reserved word is never a value ([like] is the name); the others (count, pos...) are names where a value goes, a call when '(' follows */
         if (LX_WORDTAB[t.kw].flags & LW_RES) return ap_fail(P, t.s);
     }
     ap_next(P); LxTok n2 = *ap_peek(P);
@@ -377,13 +377,13 @@ static AstNode *ap_primary(AstP *P) {
         if (t.kw == LXK_PATTERN) return ap_pattern_args(P, c);
         if (t.kw == LXK_RANGE) return ap_hcall(P, c);
         LxTok s, z; ap_peek2(P, &s); lx_tok(P->s0, s.s + s.n, LX_NAMES, &z);
-        if (t.kw == LXK_COUNT && lx_sym(&s, '*') && lx_sym(&z, ')')) { ap_seek(P, z.s + 1); return c; }      /* L36: count(*), the objects */
+        if (t.kw == LXK_COUNT && lx_sym(&s, '*') && lx_sym(&z, ')')) { ap_seek(P, z.s + 1); return c; }      /* count(*), the objects */
         if (t.kw == LXK_COUNT && lx_sym(&s, ')')) return ap_fail(P, s.s);                                      /* (count() is an error) */
         return ap_args(P, c, ap_arg);
     }
     return ap_tok(P, AK_NAME, &t);
 }
-/* the operators between two operands: or (1), and (2), the tests (4: comparisons, in, not in, like, matches; one per operand), + - (5), * / % (6), ^ (7, L58: above * as in
+/* the operators between two operands: or (1), and (2), the tests (4: comparisons, in, not in, like, matches; one per operand), + - (5), * / % (6), ^ (7: above * as in
  * PostgreSQL, and left associative). 'not' (3) and the unary minus (8) are prefixes: -2 ^ 2 is (-2) ^ 2 */
 enum { PR_OR = 1, PR_AND, PR_NOT, PR_TEST, PR_ADD, PR_MUL, PR_POW, PR_UNARY, PR_PRIMARY };
 static int ap_binop(AstP *P, int *prec, int *ntok) {
@@ -396,7 +396,7 @@ static int ap_binop(AstP *P, int *prec, int *ntok) {
         if (t->kw == LXK_LIKE || t->kw == LXK_MATCHES) return t->kw == LXK_LIKE ? AO_LIKE : AO_MATCHES;
         if (t->kw != LXK_NOT) return 0;
         LxTok t2; ap_peek2(P, &t2); int o = ap_word(&t2, LXK_IN) ? AO_IN : ap_word(&t2, LXK_LIKE) ? AO_LIKE : ap_word(&t2, LXK_MATCHES) ? AO_MATCHES : 0;
-        if (o) *ntok = 2;                                                                      /* x not in, and (L33) x not like, x not matches */
+        if (o) *ntok = 2;                                                                      /* x not in, and x not like, x not matches */
         return o;
     }
     if (t->kind != LX_SYM) return 0;
@@ -456,11 +456,11 @@ static AstNode *ap_expr(AstP *P, int minp) {
     P->depth--; return l;
 }
 
-/* ---- the sets and the header (G9-m2) ----
+/* ---- the sets and the header ----
  * AN OPERAND: a name, [name], {list}, a call that gives a set (cross(...), range(...), file(...), distinct(...), ...), pick N from OPERAND, or a set in parentheses.
  * A SET, where a set goes (after in and sep, a component, the set of change / insert, inside distinct(...) and in parentheses): the operands joined by union, then its steps
  * (the functions, where), which hold for the whole set. It reaches the end of what contains it (the ')' or the ',' that closes it, the end of a where without parentheses,
- * which takes the rest) or a word that cannot go on with a set (and, or, a comparison, then, at ...). A text in quotes is not a set (RL1) */
+ * which takes the rest) or a word that cannot go on with a set (and, or, a comparison, then, at ...). A text in quotes is not a set */
 static AstNode *ap_group(AstP *P);
 static AstNode *ap_pick(AstP *P);
 static AstNode *ap_where_item(AstP *P);
@@ -472,7 +472,7 @@ static AstNode *ap_operand(AstP *P) {
     if (ap_word(t, LXK_PICK)) return ap_pick(P);
     if (t->kind != LX_WORD && t->kind != LX_NUM) return ap_fail(P, t->s);                       /* (a text in quotes is not a set) */
     LxTok t2; ap_peek2(P, &t2); int k = hc_wordkind(t->kw);
-    if (lx_sym(&t2, '(') ? k != 1 : k) return ap_fail(P, t->s);                                 /* G7 (RL16): a word of the header is never the bare name of a set, and only a source is called */
+    if (lx_sym(&t2, '(') ? k != 1 : k) return ap_fail(P, t->s);                                 /* a word of the header is never the bare name of a set, and only a source is called */
     AstNode *n = ap_set_word(P);
     if (lx_sym(ap_peek(P), '(')) { n->kind = AK_CALL; return ap_hcall(P, n); }
     return n;
@@ -524,7 +524,7 @@ static AstNode *ap_harg(AstP *P, int need) {
     if (e && !P->bad && (lx_sym(ap_peek(P), ',') || lx_sym(ap_peek(P), ')'))) return e;
     P->bad = 0;
     const char *end = lx_scan(st, ",)"); if (!end) return ap_open(P, st);
-    AstNode *n = ap_item_text(P, st, end); if (!n) return NULL;                              /* the rule of an element of a list (A4) */
+    AstNode *n = ap_item_text(P, st, end); if (!n) return NULL;                              /* the rule of an element of a list */
     if (!n->n) return ap_fail(P, st);
     if (need) {                                                                                 /* its text alone: its end marked while it is read */
         AstTree er; memset(&er, 0, sizeof er); AstP Q = *P; Q.et = &er; Q.from = n->s; char *z = (char *)n->s + n->n, c = *z; *z = 0; ap_seek(&Q, n->s);
@@ -540,7 +540,7 @@ static AstNode *ap_raw(AstP *P) {
     AstNode *n = ap_span(P, AK_RAW, st, end); if (!n->n) return ap_fail(P, st);
     ap_seek(P, end); return n;
 }
-/* NAME = value (G4: in every call): a name (a word, also with hyphens, or [name]; a text in quotes is not one) followed by one '=' ('==' is a syntax error) */
+/* NAME = value (in every call): a name (a word, also with hyphens, or [name]; a text in quotes is not one) followed by one '=' ('==' is a syntax error) */
 static int ap_is_named(AstP *P) {
     const char *p0 = P->p; LxTok t = *ap_peek(P); int r = 0;
     if (t.kind == LX_WORD || t.kind == LX_NAME || t.kind == LX_TEXT) { if (t.kind != LX_WORD) ap_next(P); else ap_set_word(P); r = lx_sym(ap_peek(P), '='); }
@@ -562,7 +562,7 @@ static AstNode *ap_component(AstP *P) {
     if (lx_sym(ap_peek(P), '?')) { ap_next(P); return ap_one(P, AK_OPTQ, P->s0 + x->pos, x); }
     return x;
 }
-/* THE ARGUMENTS OF A CALL of the header, read as the row of its word says (hc_argkind: a keyword, never a name declared in the file): NAME = value in every call (G4), a component
+/* THE ARGUMENTS OF A CALL of the header, read as the row of its word says (hc_argkind: a keyword, never a name declared in the file): NAME = value in every call, a component
  * a set with its '?', a path or a date its text as written, the table of replace a table, the others an expression or a text. The cursor is on the '(' */
 static AstNode *ap_hcall(AstP *P, AstNode *call) {
     int kw = lx_kw(call->s, (size_t)call->n);
@@ -629,8 +629,8 @@ static AstNode *ap_hitem(AstP *P) {
     if (t.kind == LX_SYM && !lx_sym(&t, '{') && !lx_sym(&t, '(')) return ap_fail(P, t.s);
     return t.kind == LX_WORD ? ap_step(P) : ap_operand(P);
 }
-/* THE HEADER of a set (G2-b): its roles and its steps, anywhere, and ONE source: the operands joined by union, read as a set where a set goes (ap_setx: the steps after it go on
- * in the header). A pick followed by union is one operand: pick 1 from p union q is (pick 1 from p) union q (RL17). The signs ? and ! go right after the name (G10: the reader
+/* THE HEADER of a set: its roles and its steps, anywhere, and ONE source: the operands joined by union, read as a set where a set goes (ap_setx: the steps after it go on
+ * in the header). A pick followed by union is one operand: pick 1 from p union q is (pick 1 from p) union q. The signs ? and ! go right after the name (the reader
  * of the file reads them there). It is the root from the start: after an error, the items read before it (hdr_build) */
 static AstNode *ap_header(AstP *P) {
     AstNode *h = P->t->root = ap_new(P, AK_HEADER, NULL), **tail = &h->kid; int src = 0;
@@ -662,7 +662,7 @@ static AstNode *ap_pick_where(AstP *P) {
     }
     return ap_at_end(P, n);
 }
-/* a sep line: a set (L32: a bare word is a name; M1-d: range(1, 2) is a set; L46: a text in quotes is not one), then [at CONDITION] */
+/* a sep line: a set (a bare word is a name; range(1, 2) is a set; a text in quotes is not one), then [at CONDITION] */
 static AstNode *ap_sep(AstP *P) {
     const char *s0 = ap_peek(P)->s; AstNode *v = ap_set_term(P);
     if (!v) return NULL;
@@ -714,9 +714,9 @@ static int ast_prec(const AstNode *n) {
 }
 /* the word of a call: the word of the language in lower case, another word as written */
 static void ast_word(Sb *o, const char *s, int n) { int k = lx_kw(s, (size_t)n); if (k) sb_add(o, "%s", LX_WORDTAB[k].w); else sb_add(o, "%.*s", n, s); }
-/* a name as the names compare it (R5a-a: Name and name are written the same) */
+/* a name as the names compare it (Name and name are written the same) */
 static void ast_fold(Sb *o, const char *s, int n) { for (const char *e = s + n, *p = s; s < e; p = s) { uint32_t c = name_char(&s); char b[4]; if (c < 0x110000u) sb_add(o, "%.*s", u8_enc(c, b), b); else sb_add(o, "%c", *p); } }
-/* a text in quotes that is the same element of a list without them (R5a-a: {a} and {"a"}): the length of its text, otherwise 0 */
+/* a text in quotes that is the same element of a list without them ({a} and {"a"}): the length of its text, otherwise 0 */
 static int ast_plain(const AstNode *n) {
     int k = n->kind == AK_TEXT ? n->n - 2 : 0;
     for (int i = 1; i <= k; i++) if (!isalnum((unsigned char)n->s[i]) && n->s[i] != '_' && n->s[i] != '-' && n->s[i] != '.' && (unsigned char)n->s[i] < 0x80) return 0;
