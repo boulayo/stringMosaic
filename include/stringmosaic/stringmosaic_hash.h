@@ -220,12 +220,14 @@ static void mh_sha512(const uint8_t *msg, size_t len, uint8_t out[64]) {
 
 /* ---- the choice, once: the SHA instructions when the CPU has them and they give the same states as the portable code; the portable code with portable = 1 (for a CPU or
  * a virtual machine that stops with "illegal instruction") and on other CPUs and compilers ---- */
+#ifdef MH_HAVE_SHANI
 static int mh_agree(MhBlockFn fast, MhBlockFn ref, const uint32_t *init, size_t bytes) {     /* the self-test: the same state after two blocks of varied bytes */
     uint32_t a[8], b[8]; uint8_t blk[64];
     for (int i = 0; i < 64; i++) blk[i] = (uint8_t)(i * 37 + 11);
     memcpy(a, init, bytes); memcpy(b, init, bytes); fast(a, blk); ref(b, blk); fast(a, blk); ref(b, blk);
     return memcmp(a, b, bytes) == 0;
 }
+#endif
 static MhCpu mh_cpu(int portable) {
     MhCpu c = { mh_sha256_block_c, mh_sha1_block_c };
     if (portable) return c;
