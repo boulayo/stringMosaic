@@ -8,7 +8,7 @@ struct MosaicCtx;
 typedef void (*PeListFn)(struct MosaicCtx *sx, const char *s, int len);   /* callback: receives each bare candidate of a pick */
 typedef void (*PeFn)(void *u, const char *s, int len);                     /* a sink of bare candidates: the picks are handed to it one by one */
 
-/* THE PLAN OF THE ASSEMBLY (mosaic_compose_prepare) */
+/* THE PLAN OF THE ASSEMBLY (cm_prepare) */
 typedef struct {
     int ndir; int *dir[2];                                   /* the directions and the order of the backbone in each one */
     int nsep; const char *const *seps; int *seplen;          /* the separators of the cells (with 'sep ... at': one cell per layout, separator and separator of 'at') */
@@ -25,7 +25,7 @@ typedef struct MosaicCtx {
     MosaicView view;                                         /* what the host reads (mosaic_view_fill) */
     MosaicMessageFn msg_fn; void *msg_user; Sb msgbuf; int msg_plevel, msg_pcode, msg_level, msg_code, msg_line;   /* the messages: the host's callback (or stderr) and the line being built by partial prints */
     SysMutex msg_lock;                                       /* one message at a time: the threads of a stream share the context (and so the line being built) */
-    int err;                                                 /* 1 = an error was reported (message already given): mosaic_build / mosaic_stream_prepare return -2, a run stops */
+    int err;                                                 /* 1 = an error was reported (message already given): mosaic_build / mosaic_prepare return -2, a run stops */
     volatile int stop_int;                                   /* the module's own stop of a walk (the picks collected in memory overflow the budget): never the host's flag */
     const volatile int *stop_host;                           /* MosaicOptions.stop: the host's flag, only read (a flag that stays 0 when the host gives none) */
     void (*on_oom)(void *user); void *on_oom_user;           /* MosaicOptions.on_oom */
@@ -109,7 +109,7 @@ typedef struct MosaicCtx {
     long double stream_varmean; int stream_varest; double stream_relerr;   /* the mean variants per line (1 if the 'file' set has no transformations; estimated from a sample: stream_varest, with this relative error) */
     int stream_nonascii;                                     /* the streamed file has bytes >= 0x80 (the host needs it for the length window in characters) */
     /* ---- the composition (mosaic_compose.h) ---- */
-    MosaicCompPlan cplan;                                    /* the assembly of the candidates (mosaic_compose_prepare) */
+    MosaicCompPlan cplan;                                    /* the assembly of the candidates (cm_prepare) */
     /* ---- the tests of the readers (mosaic_pdump.h) ---- */
     FILE *pd_out;                                            /* mosaic_parse_dump: where build_all prints the stage 'read' (NULL: no dump) */
     char *pd_dir, *pd_entry;                                 /* MosaicTestOptions.dump_corpus (FOLDER); FOLDER/HASH of the copy of the sets text being read (its data files go to FOLDER/HASH.d) */

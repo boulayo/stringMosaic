@@ -13,8 +13,7 @@ int main(int argc, char **argv) {
     MosaicCtx *m = mosaic_new(&o);                            /* 2. the context */
     if (!m) return 3;
     if (mosaic_build(m)                                       /* 3. read, check, plan the memory, expand (a message is already on stderr) */
-        || (mosaic_view(m)->streaming && mosaic_stream_prepare(m, 1))   /*    a set that is not in memory: cut it into units */
-        || mosaic_compose_prepare(m)) { mosaic_free(m); return 2; }     /* 4. the plan of the assembly */
+        || mosaic_prepare(m, 1)) { mosaic_free(m); return 2; }   /* 4. a set that is not in memory cut into units; the plan of the assembly */
     MosaicComposer *k = mosaic_composer_new(m, on_candidate, NULL, NULL, 0);   /* 5. a composer (one per thread) */
     mosaic_compose_all(k);                                    /* 6. every candidate, in order */
     mosaic_composer_free(k);

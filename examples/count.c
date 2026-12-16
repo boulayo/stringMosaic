@@ -21,7 +21,7 @@ int main(int argc, char **argv) {
     o.sets_path = argv[1]; o.message = on_message; o.message_user = &seen;
     MosaicCtx *m = mosaic_new(&o);
     if (!m) return 3;
-    if (mosaic_build(m) || (mosaic_view(m)->streaming && mosaic_stream_prepare(m, 1)) || mosaic_compose_prepare(m)) {
+    if (mosaic_build(m) || mosaic_prepare(m, 1)) {
         fprintf(stderr, "%d error(s)\n", seen.errors); mosaic_free(m); return 2;
     }
     MosaicCountOptions co; mosaic_count_options_init(&co);

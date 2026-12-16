@@ -5,7 +5,7 @@
  * work. The host sees a small READ-ONLY VIEW (how many sets, units, renders, whether a set is streamed, how good the count is) and nothing of how the sets are put together. The module
  * owns everything else: the context is OPAQUE and its inside can change without recompiling the host.
  * Typical use:   MosaicOptions o; mosaic_options_init(&o); o.sets_path = "sets.txt";
- *                MosaicCtx *m = mosaic_new(&o);  mosaic_build(m);  (if mosaic_view(m)->streaming: mosaic_stream_prepare(m, 1);)  mosaic_compose_prepare(m);
+ *                MosaicCtx *m = mosaic_new(&o);  mosaic_build(m);  mosaic_prepare(m, 1);
  *                MosaicComposer *k = mosaic_composer_new(m, cand, skip, user, 0);  mosaic_compose_all(k);
  * Several contexts in one process are independent. Link with  libstringmosaic.a -lm -lpthread . How a program uses it: docs/INTEGRATION.md of the module.
  * Three headers complete this one: stringmosaic_hash.h (the hash library: a component of its own, which needs nothing of the module), stringmosaic_device.h (the
@@ -108,9 +108,8 @@ int mosaic_render_maxlen(const MosaicCtx *c, int id, int len);                  
 int mosaic_render(const MosaicCtx *c, int id, const char *s, int len, char *out, int cap);   /* the render of s into out (NUL-terminated): its length; -1 if cap < mosaic_render_maxlen. Thread-safe */
 int mosaic_render_step(const MosaicCtx *c, const MosaicRenderStep *st, const char *s, int len, char *out, int cap);   /* one step of a chain (mosaic_render_steps) on s into out, as mosaic_render applies it: its length; -1 if cap could be too small. Thread-safe */
 /* ---- how many candidates ---- */
-long double mosaic_count_candidates(MosaicCtx *c);        /* the candidates: exact for the sets in memory (closed form, no enumeration), by the mean variants per line for a streamed set, an estimate for picks; after mosaic_compose_prepare (and mosaic_stream_prepare when a set is streamed) */
-/* How many candidates come out of the length window and the conditions of the candidate (the number the host will really try). Call it after mosaic_compose_prepare (and mosaic_stream_prepare when the view says
- * streaming). Without a window and without conditions nothing is left out and the answer is mosaic_count_candidates. With them:
+long double mosaic_count_candidates(MosaicCtx *c);        /* the candidates: exact for the sets in memory (closed form, no enumeration), by the mean variants per line for a streamed set, an estimate for picks; after mosaic_prepare */
+/* How many candidates come out of the length window and the conditions of the candidate (the number the host will really try). Call it after mosaic_prepare. Without a window and without conditions nothing is left out and the answer is mosaic_count_candidates. With them:
  * - EXACT when the number before the filters is at most exact_limit (or force_exact is 1): the units of work are composed, in parallel, with the module's composer, and the candidates that pass are
  *   counted (nothing is printed or kept). Pushed-down conditions leave out whole parts without composing them, so this is often much faster than the count before the filters suggests.
  * - ESTIMATED otherwise: a sample of the units, chosen by a fixed seed (the same file always gives the same answer), is composed (only the beginning of a long unit); the fraction of the
@@ -162,7 +161,7 @@ typedef struct MosaicView {
     int streaming;                              /* 1: a set is streamed (read from a file, generated on the fly, a text, picks): the units are chunks of it (mosaic_stream_*) */
     int stream_gen;                             /* what the streamed set is made of: MOSAIC_STREAM_* */
     int stream_opt;                             /* 1: the streamed set is optional: one more unit tries the candidates WITHOUT it */
-    long stream_nch;                            /* units of work of the streamed set (after mosaic_stream_prepare) */
+    long stream_nch;                            /* units of work of the streamed set (after mosaic_prepare) */
     long long stream_lines;                     /* its elements (estimated for picks; capped at 4e18) */
     long double stream_total;                   /* the same number as a long double (picks: the estimate as it is, not capped) */
     long double stream_varmean;                 /* mean number of variants per element */
@@ -178,11 +177,14 @@ void mosaic_free(MosaicCtx *c);
 /* Reads the file, checks it, plans the memory, builds the picks and the composites, expands the functions, joins the unions read part after part, fixes separators and tails, prepares the pieces.
  * 0 = ok; other = error (the message has already gone to MosaicOptions.message or stderr; the suggested exit code is 2). */
 int mosaic_build(MosaicCtx *c);
-const MosaicView *mosaic_view(const MosaicCtx *c);        /* valid until mosaic_free; the same pointer, updated by mosaic_build and mosaic_stream_prepare */
+/* Prepares the counts and the composition, after mosaic_build: a set that is not in memory (the view says streaming) is counted, cut into units of work and its variants
+ * estimated (a report goes to the messages unless quiet is 1), then the plan of the assembly is made (directions, separators, the units of work). 0 = ok; -2 = error
+ * (the message is already out). */
+int mosaic_prepare(MosaicCtx *c, int quiet);
+const MosaicView *mosaic_view(const MosaicCtx *c);        /* valid until mosaic_free; the same pointer, updated by mosaic_build and mosaic_prepare */
 
 /* ---- the streamed set ---- */
 typedef void (*MosaicPieceFn)(void *user, const char *piece);
-int  mosaic_stream_prepare(MosaicCtx *c, int quiet);      /* counts, cuts into units (view->stream_nch) and estimates the variants; 0 or -2 (the message is already out) */
 MosaicStream *mosaic_stream_open(MosaicCtx *c, int expand);   /* the cursor of one thread (expand = 1: the pieces are the variants after the functions of the set) */
 void mosaic_stream_close(MosaicStream *st);
 int  mosaic_stream_owner(const MosaicCtx *c, long unit);  /* the part of the union the unit belongs to (for a lone streamed set: that set): the set the pieces of the unit come from */
@@ -198,7 +200,6 @@ uint64_t mosaic_content_signature(MosaicCtx *c);          /* the content: the el
 char *mosaic_plan_save(MosaicCtx *c);
 
 /* ---- reports ---- */
-int mosaic_compose_prepare(MosaicCtx *c);                   /* the plan of the assembly and its units: after mosaic_build, and after mosaic_stream_prepare when the view says streaming (fills the view) */
 enum { MOSAIC_C_NOFILTER = 1 };                             /* a flag of mosaic_composer_new: no window and no conditions (to measure the generation alone) */
 MosaicComposer *mosaic_composer_new(MosaicCtx *c, MosaicCandFn cand, MosaicSkipFn skip, void *user, int flags);   /* skip may be NULL; flags: 0 or MOSAIC_C_NOFILTER (stringmosaic_testing.h has one more) */
 void mosaic_composer_free(MosaicComposer *k);
@@ -210,7 +211,7 @@ void mosaic_composer_stop(MosaicComposer *k);               /* the walk of this 
 /* EVERY CANDIDATE WITH ALL THE CORES: the candidates as lines of text, each written as mosaic_print_text writes it and ended by '\n', composed by `threads` threads (0 = all the CPUs).
  * Each thread composes whole units of work into a block of its own (about 1 MB) and hands it to fn when it is full and at the end: fn gets whole lines only, one call at a time
  * (no lock needed in fn). With 1 thread the lines come in the order of mosaic_compose_all; with more, the blocks come in the order in which they are finished, every candidate
- * once. fn returns 0 to go on, anything else to stop (a write error, enough lines). Call it after mosaic_compose_prepare.
+ * once. fn returns 0 to go on, anything else to stop (a write error, enough lines). Call it after mosaic_prepare.
  * Returns the lines handed to fn. */
 typedef int (*MosaicBlockFn)(void *user, const char *lines, size_t bytes, uint64_t nlines);
 uint64_t mosaic_compose_parallel(MosaicCtx *c, int threads, MosaicBlockFn fn, void *user);

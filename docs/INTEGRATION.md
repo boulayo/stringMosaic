@@ -45,8 +45,7 @@ the same time. `examples/minimal.c` is the whole life:
     MosaicCtx *m = mosaic_new(&o);                            /* 2. the context */
     if (!m) return 3;
     if (mosaic_build(m)                                       /* 3. read, check, plan the memory, expand (a message is already on stderr) */
-        || (mosaic_view(m)->streaming && mosaic_stream_prepare(m, 1))   /*    a set that is not in memory: cut it into units */
-        || mosaic_compose_prepare(m)) { mosaic_free(m); return 2; }     /* 4. the plan of the assembly */
+        || mosaic_prepare(m, 1)) { mosaic_free(m); return 2; }   /* 4. a set that is not in memory cut into units; the plan of the assembly */
     MosaicComposer *k = mosaic_composer_new(m, on_candidate, NULL, NULL, 0);   /* 5. a composer (one per thread) */
     mosaic_compose_all(k);                                    /* 6. every candidate, in order */
     mosaic_composer_free(k);
@@ -59,8 +58,9 @@ the same time. `examples/minimal.c` is the whole life:
    their `user` pointers must live as long as the context. It returns `NULL` only when the memory is short or the options were not prepared.
 3. **`mosaic_build`** reads the sets file, checks it, plans the memory and expands the functions of the sets. 0 is success; otherwise the message is already
    out (§ 8) and the program usually ends with exit code 2.
-4. When the view says `streaming` (§ 6), **`mosaic_stream_prepare`** counts the set that is not in memory and cuts it into units. Then
-   **`mosaic_compose_prepare`** makes the plan of the assembly: the directions, the separators, the units of work. The counts and the composition come after it.
+4. **`mosaic_prepare(m, quiet)`** prepares the counts and the composition: when the view says `streaming` (§ 6) it counts the set that is not in memory and
+   cuts it into units (with a report among the messages unless `quiet` is 1), then it makes the plan of the assembly: the directions, the separators, the units
+   of work. The counts and the composition come after it.
 5. A **composer** walks the candidates for one thread: `mosaic_composer_new(m, cand, skip, user, flags)`. `cand(user, s, len)` gets each candidate (`s` ends
    with a NUL; a candidate can contain any byte but NUL); `skip(user, n)`, if not `NULL`, the number of candidates left out by the length window and the
    conditions; `flags` is 0, or `MOSAIC_C_NOFILTER` to measure the composition without the conditions.
@@ -87,8 +87,8 @@ the same time. `examples/minimal.c` is the whole life:
 
 ### The view (`MosaicView`)
 
-`mosaic_view(m)` is a small read-only structure, the same pointer until `mosaic_free`, refreshed by `mosaic_build`, `mosaic_stream_prepare` and
-`mosaic_compose_prepare`: `nsets`, `sets_file`, `has_filter` (the candidate has conditions beyond the length, or functions), `has_window` (it has a length
+`mosaic_view(m)` is a small read-only structure, the same pointer until `mosaic_free`, refreshed by `mosaic_build` and `mosaic_prepare`:
+`nsets`, `sets_file`, `has_filter` (the candidate has conditions beyond the length, or functions), `has_window` (it has a length
 window), `nunits` (the units of work, § 5); for a set that is not in memory `streaming`, `stream_gen` (`MOSAIC_STREAM_LINES`, `_COMPOSITE`, `_TEXT`,
 `_PICKS`), `stream_opt` (it is optional), `stream_nch` (its units), `stream_lines`, `stream_total` (its elements), `stream_varmean` (the mean number of variants
 per element), `stream_varest` (that mean is measured on a sample); for the count `ncand_estimated` (0 exact, 1 estimated, 2 a rough estimate of picks) and
@@ -142,9 +142,9 @@ from any thread.
 The work is cut into **units of work**: `view->nunits` of them, numbered from 0. Their number and their size depend only on the sets file and on the memory
 plan, never on the threads, so another run, or another machine, cuts the work in the same way.
 
-- **One composer per thread.** A context is shared by the threads that compose (after `mosaic_compose_prepare` it is only read); each thread has its own
-  composer, and its own cursor of the stream when a set is not in memory. `mosaic_build`, `mosaic_stream_prepare` and `mosaic_compose_prepare` must not run on
-  the same context at the same time as anything else.
+- **One composer per thread.** A context is shared by the threads that compose (after `mosaic_prepare` it is only read); each thread has its own
+  composer, and its own cursor of the stream when a set is not in memory. `mosaic_build` and `mosaic_prepare` must not run on the same context at the same time
+  as anything else.
 - **The stack.** The walk is recursive, one level per piece of a candidate: a thread that composes needs `mosaic_compose_stack_bytes(m)` bytes of stack (about
   8 MB). `mosaic_compose_parallel` and the exact count make their threads with it; a program that makes its own threads gives them that stack (the main thread of
   Linux has 8 MB, that of Windows 1 MB).
@@ -175,7 +175,7 @@ At most one set is not kept in memory: a `file(…)` of any size (of several, th
 set whose variants do not fit in the budget, a `cross` or `permute` too big to be materialized, a `text(…)`, big picks, or one union of them read part after
 part. The view says `streaming`. Its elements are generated or read **a piece at a time**, never held in memory, and its chunks are the units of work:
 
-- `mosaic_stream_prepare(m, quiet)` counts it, cuts it into `view->stream_nch` chunks and estimates its variants per element (`quiet` = 1: no report).
+- `mosaic_prepare(m, quiet)` counts it, cuts it into `view->stream_nch` chunks and estimates its variants per element (`quiet` = 1: no report).
 - `mosaic_stream_open(m, 1)` makes the cursor of one thread (1: the pieces are the variants after the functions of the set); `mosaic_stream_run` walks a chunk,
   `mosaic_stream_stop(st)` ends it from inside the piece function (when the composer it feeds has stopped), `mosaic_stream_close` frees the cursor.
 - `mosaic_stream_sample(m, out, max)` gives pieces spread over the whole set (tests and measures).
@@ -240,7 +240,7 @@ static void on_message(void *user, const MosaicMessage *msg) {      /* every mes
 }
 ```
 
-The functions that can fail return an error code and have already sent the message: `mosaic_build` and `mosaic_stream_prepare` (0 or not), `mosaic_new`
+The functions that can fail return an error code and have already sent the message: `mosaic_build` and `mosaic_prepare` (0 or not), `mosaic_new`
 (`NULL`). The tool `stringmosaic` ends with exit code 2 for an error in the options, in the sets file or in writing `--out`, 3 when it cannot make a context. A program that reads
 numbers for its own options can read them as the tool does, with the same messages: `mosaic_read_number`.
 
@@ -295,7 +295,7 @@ candidates around the pieces of a task (to find again on the CPU a candidate tha
 
 ## 14. Known limits
 
-- `mosaic_build` and `mosaic_stream_prepare` do not run at the same time as anything else on the same context; the units can be composed by several threads at
+- `mosaic_build` and `mosaic_prepare` do not run at the same time as anything else on the same context; the units can be composed by several threads at
   the same time, each with its own composer and cursor.
 - Under LeakSanitizer a few error paths of the parser of the headers leave small allocations; `mosaic_free` releases everything else.
 - Tried with GCC and Clang on Linux, Clang on macOS and MinGW-w64 on Windows (built by the workflow of the repository; locally also cross-compiled and run under

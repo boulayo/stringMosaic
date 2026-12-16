@@ -105,9 +105,8 @@ static int run(const Args *a, FILE *out, FILE *err) {
     if (rc == 0 && !a->list && !a->count && !a->outp) mosaic_dump(m, out, a->dump);   /* --count wins over --list and --out */
     else if (rc == 0) {
         const MosaicView *v = mosaic_view(m);
-        if (v->streaming && mosaic_stream_prepare(m, a->quiet)) rc = 2;        /* a set that is not in memory: count it and cut it into units */
-        if (rc == 0) {
-            mosaic_compose_prepare(m);                                         /* the plan of the assembly and its units */
+        if (mosaic_prepare(m, a->quiet)) rc = 2;                               /* a set that is not in memory counted and cut into units; the plan of the assembly */
+        else {
             if ((!a->quiet || a->count) && v->nsets > 0) {                       /* the summary: one line per set; the memory plan and the assembly with --explain */
                 mosaic_print_sets(m, err);
                 if (a->explain) { mosaic_print_memory(m, err); mosaic_print_assembly(m, err); }

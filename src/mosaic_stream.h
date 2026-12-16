@@ -7,7 +7,7 @@
  *   - the picks of a pool, by the units of the plans                                         (gen = 3)
  * The host sees one thing: UNITS (chunks) of work, which it can give to threads, to a GPU, to other machines or to a resumed run, and for every unit a sequence of PIECES (the seeds after the
  * functions of the set). The units of the sources follow one another (the first source's, then the second's...): a candidate takes its piece from one member of the group only, so the
- * sources are alternatives and there is nothing to multiply (and no deduplication between them). mosaic_stream_prepare() counts and cuts; mosaic_stream_open() makes the cursor of one
+ * sources are alternatives and there is nothing to multiply (and no deduplication between them). stream_prepare() counts and cuts; mosaic_stream_open() makes the cursor of one
  * thread; mosaic_stream_run() walks a unit and calls the host for every piece; mosaic_stream_owner() says which set of the group a unit belongs to. */
 
 typedef struct MosaicStream {
@@ -162,8 +162,8 @@ static int src_prepare(MosaicCtx *sx, StreamSrc *S, int quiet) {
     return 0;
 }
 
-/* prepares the stream: size, line count, cut into chunks (the units of work), mean number of variants per seed. 0 or -2 (message printed). */
-int mosaic_stream_prepare(MosaicCtx *sx, int quiet) { MOSAIC_CUR(sx);
+/* prepares the stream (mosaic_prepare): size, line count, cut into chunks (the units of work), mean number of variants per seed. 0 or -2 (message printed). */
+static int stream_prepare(MosaicCtx *sx, int quiet) {
     long unit0 = 0; long long lines = 0; long double var = 0, err = 0; STREAM_NONASCII = 0; STREAM_VAREST = 0;
     for (int q = 0; q < NSRC; q++) {
         StreamSrc *S = &SRC[q];

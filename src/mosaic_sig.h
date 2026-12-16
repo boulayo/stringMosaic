@@ -2,7 +2,7 @@
  * CONTENT (the elements themselves, or a sample of the streamed file), the memory plan as text, and the one-line-per-set summary.
  * The host mixes these with its own settings: it never looks inside the sets to compute them. */
 
-/* The view: the numbers the host needs, copied from the context (refreshed by mosaic_build, mosaic_compose_prepare and mosaic_stream_prepare); sets_file points into the context. */
+/* The view: the numbers the host needs, copied from the context (refreshed by mosaic_build and mosaic_prepare); sets_file points into the context. */
 static void mosaic_view_fill(MosaicCtx *sx) {
     MosaicView *v = &sx->view;
     memset(v, 0, sizeof *v);
@@ -133,7 +133,7 @@ static long long sg_stream_count(MosaicCtx *sx) {
     long long n = 0;
     for (int q = 0; q < NSRC; q++) {
         const StreamSrc *S = &SRC[q];
-        if (!S->mem && S->lines == 0) return (long long)NEL[STREAMSET];            /* a file not counted yet (before mosaic_stream_prepare) */
+        if (!S->mem && S->lines == 0) return (long long)NEL[STREAMSET];            /* a file not counted yet (before mosaic_prepare) */
         n += S->gen == SRC_PICKS ? (PE_STREAM_EST > 4e18L ? 4000000000000000000LL : (long long)PE_STREAM_EST) : (S->mem ? S->nseeds : S->lines);
         if (n > 4000000000000000000LL) n = 4000000000000000000LL;
     }

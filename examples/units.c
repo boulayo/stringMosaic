@@ -18,7 +18,7 @@ int main(int argc, char **argv) {
     o.ram_budget = (uint64_t)1 << 30;                                /* a fixed budget, not 80% of the free memory: the same plan on every machine */
     MosaicCtx *m = mosaic_new(&o);
     if (!m) return 3;
-    if (mosaic_build(m) || (mosaic_view(m)->streaming && mosaic_stream_prepare(m, 1)) || mosaic_compose_prepare(m)) { mosaic_free(m); return 2; }
+    if (mosaic_build(m) || mosaic_prepare(m, 1)) { mosaic_free(m); return 2; }
     const MosaicView *v = mosaic_view(m);
     if (argc == 2) {
         printf("units: %ld\nsignature: %016llx\ncontent signature: %016llx\n", v->nunits, (unsigned long long)mosaic_signature(m), (unsigned long long)mosaic_content_signature(m));

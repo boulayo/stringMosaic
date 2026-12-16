@@ -387,13 +387,13 @@ static void pd_built(MosaicCtx *sx, FILE *o) {
     fprintf(o, "content signature: %016llx\n", (unsigned long long)mosaic_content_signature(sx));
 }
 /* Reads the sets of the context (as mosaic_build does) and prints what the readers built: the stage 'read' (from build_all, right after the file is read), then, if the build
- * succeeds, the stage 'built' after mosaic_compose_prepare. The messages go where the options of the context say (the tool prints them in the dump). 0 = ok, 2 = error. */
+ * succeeds, the stage 'built' after the plan of the assembly (cm_prepare). The messages go where the options of the context say (the tool prints them in the dump). 0 = ok, 2 = error. */
 int mosaic_parse_dump(MosaicCtx *sx, FILE *out) { MOSAIC_CUR(sx);
     fprintf(out, "stringmosaic parse dump 1\n");
     sx->pd_out = out;
     int r = mosaic_build(sx);
     sx->pd_out = NULL;
-    if (r == 0) { mosaic_compose_prepare(sx); pd_built(sx, out); }
+    if (r == 0) { cm_prepare(sx); pd_built(sx, out); }
     fprintf(out, "result: %s\n", r ? "error" : "ok"); fflush(out);
     return r ? 2 : 0;
 }

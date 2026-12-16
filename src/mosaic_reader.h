@@ -354,6 +354,6 @@ static int check_sets(MosaicCtx *sx) {
 /* the separators and the tails of a candidate without sep or tail lines: none; with lines that give none, the empty set */
 static void finalize_seps_tails(MosaicCtx *sx) {
     const CombSpec *cs = sx->lw_cs; for (int i = 0; cs && i < cs->nsl && !NSEPS; i++) sx->nosep |= !cs->sl[i].cond.n;    /* sep {} and tail {} are the empty set */
-    if (NSEPS == 0) sc_push(&SEPS, &NSEPS, &SEPCAP, xstrdup(""), NULL, 0);                    /* (sep {}: "" with no joint to take it, mosaic_compose_prepare) */
+    if (NSEPS == 0) sc_push(&SEPS, &NSEPS, &SEPCAP, xstrdup(""), NULL, 0);                    /* (sep {}: "" with no joint to take it, cm_prepare) */
     if (NTAILS == 0 && !(cs && cs->ntl)) sc_push(&TAILS, &NTAILS, &TAILCAP, xstrdup(""), NULL, 0);
 }

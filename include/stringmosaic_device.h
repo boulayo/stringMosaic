@@ -32,7 +32,7 @@ typedef struct MosaicDevicePlan {
     struct MosaicDevicePriv *priv;
 } MosaicDevicePlan;
 typedef int (*MosaicTaskFn)(void *user, const uint32_t *ids, int np, uint32_t sep_id, int first);   /* a task: np piece ids, the separator id, first = the first cell of the walk; returns 1 to stop the walk */
-MosaicDevicePlan *mosaic_device_prepare(MosaicCtx *c, const MosaicDeviceLimits *lim);   /* after mosaic_compose_prepare; always returns a plan (free it with mosaic_device_free) */
+MosaicDevicePlan *mosaic_device_prepare(MosaicCtx *c, const MosaicDeviceLimits *lim);   /* after mosaic_prepare; always returns a plan (free it with mosaic_device_free) */
 void mosaic_device_free(MosaicDevicePlan *p);
 int  mosaic_device_unit(MosaicCtx *c, const MosaicDevicePlan *p, long unit, MosaicTaskFn fn, void *user);   /* the tasks of a unit of work (0 <= unit < view.nunits), one call of fn per leaf; 1 = stopped by fn or by a stop request */
 int  mosaic_device_stream(MosaicCtx *c, const MosaicDevicePlan *p, uint32_t base, uint32_t n, MosaicTaskFn fn, void *user);   /* the tasks of the pieces of a streamed set loaded on the device with the ids base .. base + n - 1, in every direction and separator */

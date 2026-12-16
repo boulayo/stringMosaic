@@ -37,8 +37,8 @@ static CombPrune *cm_prune_new(MosaicCtx *sx) {
     }
     return pr;
 }
-/* the plan of the assembly: directions, separators, lengths of the elements, tails, units. Called after mosaic_build and again after mosaic_stream_prepare (it is idempotent) */
-int mosaic_compose_prepare(MosaicCtx *sx) { MOSAIC_CUR(sx);
+/* the plan of the assembly (mosaic_prepare): directions, separators, lengths of the elements, tails, units; after the stream is prepared (it is idempotent) */
+static int cm_prepare(MosaicCtx *sx) {
     MosaicCompPlan *P = &sx->cplan;
     P->ndir = ASM_DIR == 2 ? 2 : 1; if (MBK <= 1) P->ndir = 1;   /* one set in the backbone: the reverse order is the same */
     P->nsep = NSEPS; P->seps = (const char *const *)SEPS; P->np = MBK + NFLOATING;
@@ -108,6 +108,10 @@ int mosaic_compose_prepare(MosaicCtx *sx) { MOSAIC_CUR(sx);
     if (sx->nfpc || P->pr || P->nok) P->fw = cn_floating_table(sx, 0, MBK + NFLOATING + 2, &P->fww);   /* row j: the ways to place the floating sets from j on (what an early check or a cut prefix leaves out) */
     mosaic_view_fill(sx);
     return 0;
+}
+int mosaic_prepare(MosaicCtx *sx, int quiet) { MOSAIC_CUR(sx);
+    if (STREAMSET >= 0 && stream_prepare(sx, quiet)) return -2;               /* a set that is not in memory: counted and cut into units first */
+    return cm_prepare(sx);
 }
 static void cm_skip_none(void *user, uint64_t n) { (void)user; (void)n; }       /* the host does not count the candidates left out (skip = NULL) */
 MosaicComposer *mosaic_composer_new(MosaicCtx *sx, MosaicCandFn cand, MosaicSkipFn skip, void *user, int flags) { MOSAIC_CUR(sx);

@@ -87,7 +87,7 @@ che scrive tutte le candidate di un file degli insiemi in un file di testo con t
     o.sets_path = argv[1];
     MosaicCtx *m = mosaic_new(&o);
     if (!m) return 3;
-    if (mosaic_build(m) || (mosaic_view(m)->streaming && mosaic_stream_prepare(m, 1)) || mosaic_compose_prepare(m)) { mosaic_free(m); return 2; }
+    if (mosaic_build(m) || mosaic_prepare(m, 1)) { mosaic_free(m); return 2; }
     FILE *out = fopen(argv[2], "wb");
     if (!out) { perror(argv[2]); mosaic_free(m); return 2; }
     long long n = mosaic_compose_to_file(m, argc == 4 ? atoi(argv[3]) : 0, out);   /* each thread writes whole blocks of lines, one fwrite per block */

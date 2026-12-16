@@ -36,7 +36,7 @@ static void tag_oom(void *u) { _exit(oom_to == 'A' && *(const char *)u == 'A' ? 
 static MosaicCtx *tagged(const char *tag) {
     MosaicOptions o; mosaic_options_init(&o); o.sets_text = "[a] {x}\n[@renders]\nreverse\n[candidate] cross(a)\n  where like \"%x%\"\n"; o.message = tag_msg; o.message_user = (void *)tag;
     o.on_oom = tag_oom; o.on_oom_user = (void *)tag; MosaicCtx *m = mosaic_new(&o);
-    if (!m || mosaic_build(m) || mosaic_compose_prepare(m)) exit(2);
+    if (!m || mosaic_build(m) || mosaic_prepare(m, 1)) exit(2);
     return m;
 }
 static int oom_in_a(int render) {                                    /* a text of 1 GB (only its length: the copy is not made) under a limit of 512 MB */
@@ -87,7 +87,7 @@ static void piece_stop(void *u, const char *pc) { (void)pc; ((Buf *)u)->pieces++
 static void interface(const char *dir) {
     const char *T = "[a] {x, y}\n[b] {1, 22}\n[j] {Z}\n[candidate] cross(a, b?, floating(j?))\n  sep {\"\", -}\n  tail {\"\", \"!\"}\n[@renders]\nraw\nsha256 uppercase\nreverse\n";
     Msgs ms = { 0 }; MosaicCtx *m = ctx(T, NULL, &ms, NULL);
-    if (!m || mosaic_build(m) || mosaic_compose_prepare(m)) { CHECK(0, "the sets of the interface build"); return; }
+    if (!m || mosaic_build(m) || mosaic_prepare(m, 1)) { CHECK(0, "the sets of the interface build"); return; }
     const MosaicView *v = mosaic_view(m); static Buf all, units, again, one;
     MosaicComposer *k = mosaic_composer_new(m, put, NULL, &all, 0); mosaic_compose_all(k); mosaic_composer_free(k);
     units.k = k = mosaic_composer_new(m, put_explain, NULL, &units, 0);
@@ -137,7 +137,7 @@ static void interface(const char *dir) {
     char wp[600]; snprintf(wp, sizeof wp, "%s/words.txt", dir); FILE *wf = fopen(wp, "w"); if (wf) { fputs("p1\nq2\nr3\n", wf); fclose(wf); }
     MosaicOptions o; mosaic_options_init(&o); o.sets_text = "[a] {x}\n[w] file(\"words.txt\")\n[candidate] cross(a?, w?)\n"; o.base_dir = dir; o.message = on_msg; o.message_user = &ms;
     m = mosaic_new(&o);
-    if (!m || mosaic_build(m) || !mosaic_view(m)->streaming || mosaic_stream_prepare(m, 1) || mosaic_compose_prepare(m)) { CHECK(0, "a streamed set builds"); return; }
+    if (!m || mosaic_build(m) || mosaic_prepare(m, 1) || !mosaic_view(m)->streaming) { CHECK(0, "a streamed set builds"); return; }
     v = mosaic_view(m); all.n = units.n = 0; k = mosaic_composer_new(m, put, NULL, &all, 0); mosaic_compose_all(k); mosaic_composer_free(k);
     units.k = k = mosaic_composer_new(m, put, NULL, &units, 0); units.st = mosaic_stream_open(m, 1);
     for (long u = 0; u < v->stream_nch; u++) { units.pieces = mosaic_stream_owner(m, u); mosaic_stream_run(units.st, u, piece, &units); }
@@ -158,7 +158,7 @@ static void interface(const char *dir) {
         FILE *af = fopen(wp, "w"); if (af) { fputs(i == 1 ? "x\nw\n" : "x\ny\n", af); fclose(af); }
         o.sets_text = i == 2 ? "[a] file(\"words.txt\") uppercase\n[b] {1, 22}\n" : "[a] file(\"words.txt\")\n[b] {1, 22}\n";
         m = mosaic_new(&o); sg[i][0] = sg[i][1] = 0;
-        if (m && !mosaic_build(m) && (!mosaic_view(m)->streaming || !mosaic_stream_prepare(m, 1)) && !mosaic_compose_prepare(m)) { sg[i][0] = mosaic_signature(m); sg[i][1] = mosaic_content_signature(m); }
+        if (m && !mosaic_build(m) && !mosaic_prepare(m, 1)) { sg[i][0] = mosaic_signature(m); sg[i][1] = mosaic_content_signature(m); }
         mosaic_free(m);
     }
     CHECK(sg[0][0] && sg[1][0] == sg[0][0] && sg[1][1] != sg[0][1] && sg[2][0] != sg[0][0], "mosaic_signature, mosaic_content_signature: other elements in the file change the content only, a function the configuration");
@@ -170,7 +170,7 @@ static void explain_red3(void *u, const char *s, int len) { (void)len; if (!strc
 static void explain_and_renders(void) {
     MosaicOptions o; mosaic_options_init(&o); o.sets_text = "[colour] {red, blue}\n[digit] {1, 2, 3}\n[candidate] cross(colour uppercase, digit)\n"; o.renders = "repeat(len - 1)\nleft(len / 2)";
     MosaicCtx *m = mosaic_new(&o); void *k = NULL;
-    if (!m || mosaic_build(m) || mosaic_compose_prepare(m)) { CHECK(0, "the sets of the explanation build"); return; }
+    if (!m || mosaic_build(m) || mosaic_prepare(m, 1)) { CHECK(0, "the sets of the explanation build"); return; }
     k = mosaic_composer_new(m, explain_red3, NULL, &k, 0); mosaic_compose_all((MosaicComposer *)k); mosaic_composer_free((MosaicComposer *)k);
     CHECK(!strcmp(how, "pieces: (colour uppercase) = \"RED\", digit = \"3\""), "mosaic_explain: a set in parentheses by its text, (colour uppercase) = \"RED\"");
     char r1[400], r2[400], r3[400]; int l1 = mosaic_render(m, 0, "a", 1, r1, sizeof r1), l2 = mosaic_render(m, 0, "ab", 2, r2, sizeof r2), l3 = mosaic_render(m, 0, "abc", 3, r3, sizeof r3);
@@ -191,7 +191,7 @@ static void left_out(void) {
         { "[a] {x, y}\n[b] {1, 2}\n[j] {Z}\n[candidate] cross(a?, b?, floating(j?))\n  sep {\"\", -}\n  where b = \"1\"\n", 21 } };
     for (int i = 0; i < 3; i++) {
         MosaicOptions o; mosaic_options_init(&o); o.sets_text = T[i].text; MosaicCtx *m = mosaic_new(&o); char what[160];
-        if (!m || mosaic_build(m) || mosaic_compose_prepare(m)) { CHECK(0, "the sets of the count of what is left out build"); return; }
+        if (!m || mosaic_build(m) || mosaic_prepare(m, 1)) { CHECK(0, "the sets of the count of what is left out build"); return; }
         inv_pass = inv_skip = 0; MosaicComposer *k = mosaic_composer_new(m, inv_cand, inv_skip_fn, NULL, 0); mosaic_compose_all(k); mosaic_composer_free(k);
         snprintf(what, sizeof what, "case %d: the candidates handed out (%llu) and those left out (%llu) make mosaic_count_candidates (%.0Lf)", i + 1, (unsigned long long)inv_pass,
                  (unsigned long long)inv_skip, mosaic_count_candidates(m));
@@ -223,7 +223,7 @@ static int same_lines(char *a, char *b, uint64_t n) {             /* the same li
 static void parallel(void) {
     MosaicOptions o; mosaic_options_init(&o); o.sets_text = "[a] {range(0, 999), \"t\\tab\"}\n[b] {range(0, 499)}\n[candidate] cross(a, b?)\n  sep {\"\", -}\n";
     MosaicCtx *m = mosaic_new(&o);
-    if (!m || mosaic_build(m) || mosaic_compose_prepare(m)) { CHECK(0, "the sets of mosaic_compose_parallel build"); return; }
+    if (!m || mosaic_build(m) || mosaic_prepare(m, 1)) { CHECK(0, "the sets of mosaic_compose_parallel build"); return; }
     Lines all = { NULL, 0, 0, 0, 1, 0 }, one = all, four = all, stop = all; stop.stop_at = 2;
     MosaicComposer *k = mosaic_composer_new(m, put_all, NULL, &all, 0); mosaic_compose_all(k); mosaic_composer_free(k);
     uint64_t n1 = mosaic_compose_parallel(m, 1, on_block, &one), n4 = mosaic_compose_parallel(m, 4, on_block, &four), ns = mosaic_compose_parallel(m, 3, on_block, &stop);
@@ -266,7 +266,7 @@ int main(int argc, char **argv) {
     CHECK(!strcmp(mosaic_version(), STRINGMOSAIC_VERSION), "the library and the header have the same version");
     { Msgs m = { 0 }; Cands c = { "", 0 }; MosaicCtx *x = ctx("[a] {x}\n[b] {y}\n[candidate] cross(a?, b)\n  sep {\"\", -}\n", NULL, &m, NULL);
       CHECK(x && mosaic_build(x) == 0, "sets_text: the sets as a text build");
-      mosaic_compose_prepare(x); MosaicComposer *k = mosaic_composer_new(x, on_cand, NULL, &c, 0); mosaic_compose_all(k); mosaic_composer_free(k);
+      mosaic_prepare(x, 1); MosaicComposer *k = mosaic_composer_new(x, on_cand, NULL, &c, 0); mosaic_compose_all(k); mosaic_composer_free(k);
       CHECK(!strcmp(c.out, "y xy x-y "), "sets_text: the candidates");
       char *plan = mosaic_plan_save(x); CHECK(plan && !strncmp(plan, "PLAN RAM ", 9), "mosaic_plan_save gives the plan as text");
       Msgs m2 = { 0 }; MosaicCtx *y = ctx("[a] {x}\n[b] {y}\n[candidate] cross(a?, b)\n  sep {\"\", -}\n", NULL, &m2, plan);
