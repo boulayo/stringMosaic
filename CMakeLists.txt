@@ -4,7 +4,7 @@
 # A program adds the module with add_subdirectory(stringmosaic) or FetchContent and links it with  target_link_libraries(app stringmosaic)  (docs/INTEGRATION.md).
 # Options: STRINGMOSAIC_TOOL and STRINGMOSAIC_TESTS (ON when this is the main project).
 cmake_minimum_required(VERSION 3.21)
-project(StringMosaic VERSION 0.17.0 LANGUAGES C)
+project(StringMosaic VERSION 0.17.1 LANGUAGES C)
 option(STRINGMOSAIC_TOOL "build the command-line tool stringmosaic" ${PROJECT_IS_TOP_LEVEL})
 option(STRINGMOSAIC_TESTS "the tests of the module (ctest; needs Python 3)" ${PROJECT_IS_TOP_LEVEL})
 if(PROJECT_IS_TOP_LEVEL AND NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)

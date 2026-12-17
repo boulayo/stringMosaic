@@ -25,8 +25,8 @@ extern "C" {
  * sets file ---- */
 #define STRINGMOSAIC_VERSION_MAJOR 0
 #define STRINGMOSAIC_VERSION_MINOR 17
-#define STRINGMOSAIC_VERSION_PATCH 0
-#define STRINGMOSAIC_VERSION "0.17.0"
+#define STRINGMOSAIC_VERSION_PATCH 1
+#define STRINGMOSAIC_VERSION "0.17.1"
 const char *mosaic_version(void);                 /* the version of the library, "MAJOR.MINOR.PATCH" */
 
 typedef struct MosaicCtx MosaicCtx;               /* opaque: everything the module keeps */
