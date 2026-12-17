@@ -13,6 +13,7 @@ struct MosaicComposer {
     const char **cv; int early;                                             /* the conditions of the candidate on pieces: cv[set] = the piece the set gave to the candidate being composed (NULL cv: no such condition, or no filter at all); early: the conditions are checked as soon as their pieces are chosen (otherwise on the finished candidate) */
     const CmParts *ex_parts; const char *ex_el; int ex_pos, ex_tail, ex_dir, ex_sep;   /* what the candidate being handed out is made of (mosaic_explain): the pieces, one more piece at ex_pos, the tail, the direction, the separator */
     ExpCtx *fx;                                                             /* the variants of a candidate through the functions of the candidate (sx->cfn) */
+    int64_t vgain;                                                         /* the variants of the functions of the candidate minus the candidates they came from (the estimate of the count wants the candidates) */
     int pon, *po; CombArr pa; long long smv[WB_MAX];                       /* the bounds of the candidate on the prefixes (pon: on in this cell): the tables of the cell, the byte where each prefix ends (-1: not as the like starts), the measures of the streamed piece */
 };
 
@@ -234,7 +235,7 @@ static void cm_try(MosaicComposer *k, const char *s, int len) {
 static __attribute__((noinline)) void cm_variants(MosaicComposer *k, const char *s) {   /* the candidate and its variants, as the functions of a set give them (each once) */
     MosaicCtx *sx = k->sx; char *seed[1] = { (char *)s };
     if (!k->fx && !(k->fx = exp_ctx_new_arena(65536))) oom();
-    exp_pipeline_p(sx, k->fx, STEPS[sx->cfn - 1], seed, 1);
+    exp_pipeline_p(sx, k->fx, STEPS[sx->cfn - 1], seed, 1); k->vgain += k->fx->n - 1;
     for (int i = 0; i < k->fx->n; i++) cm_try(k, k->fx->v[i], (int)strlen(k->fx->v[i]));
 }
 static void cm_final(MosaicComposer *k, const char *s, int len) {          /* s is NUL-terminated (the empty text is a candidate too) */

@@ -6,9 +6,9 @@
  * the stream if it is optional), with the module's own composer, so the window, the conditions on the whole string and the conditions on pieces are applied by the same code.
  * The estimate takes a sample of the units, spread over all of them by a fixed seed (one unit at a random place of each stratum, the strata visited in a random order), composes each unit
  * (only the beginning of it, when it is long; of a set generated on the fly, seeds spread over all of the unit) and keeps what the composer decided: the candidates it handed out (they
- * passed) and those it counted as left out (skip). The fraction that passed, times the count before the filters, is the estimate; its error comes from how much that fraction changes
- * from unit to unit; when none passed, the answer is an upper bound. When the sample covers every unit entirely the answer is exact. Included by stringmosaic.c, after
- * mosaic_compose.h. */
+ * passed) and those it counted as left out (skip). The fraction that passed, times the count before the filters, is the estimate (with functions of the candidate: the variants that
+ * passed per candidate, which counts once however many variants it gave); its error comes from how much that fraction changes from unit to unit; when none passed, the answer is an
+ * upper bound. When the sample covers every unit entirely the answer is exact. Included by stringmosaic.c, after mosaic_compose.h. */
 
 typedef struct { CmRun run; uint64_t pass, skip, work, cap; long *next, n; } CfRun;    /* one thread (the composer's callbacks get it: run comes first) */
 static void cf_cap(CfRun *r) { if (r->cap && r->work >= r->cap) mosaic_composer_stop(r->run.k); }   /* the sample of a unit is full (the stream ends it too) */
@@ -43,24 +43,27 @@ static int cf_sample(MosaicCtx *sx, const MosaicCountOptions *o, MosaicCountResu
     if (!cm_run_open(sx, &run.run, cf_cand, cf_skip)) { free(ord); free(y); free(m); return 0; }
     uint64_t target = o->sample ? o->sample : 1000000; long cuts = S < 32 || run.run.st ? S : 32; uint64_t cap = target / (uint64_t)cuts; if (cap < 1000) cap = 1000;   /* a streamed set: a little of every unit */
     if (run.run.st) { long double per = STREAM_LINES > 0 ? r->before / (long double)STREAM_LINES : 1; run.run.st->samp = per > 1 ? (long long)(cap / per) + 1 : (long long)cap; }   /* the seeds of a unit on the fly that fill cap, over all of it */
-    uint64_t work = 0, cut = 0; long used = 0;
+    uint64_t work = 0, cut = 0; long used = 0; double sv = 0;                    /* sv: what was decided with each variant of the functions of the candidate counted */
     for (long i = 0; i < S && work < target && !STOP; i++) {
         long u = (long)strat_at(ord[i], n, S, o->seed);
-        run.pass = run.skip = run.work = 0; run.cap = cap; cm_run_unit(&run.run, u);
+        run.pass = run.skip = run.work = 0; run.cap = cap; run.run.k->vgain = 0; cm_run_unit(&run.run, u);
         if (run.work >= cap || (run.run.st && run.run.st->part)) cut++;                  /* this unit was cut (only its beginning counts) or sampled */
-        y[used] = (double)run.pass; m[used] = (double)(run.pass + run.skip); work += run.work; used++;
+        y[used] = (double)run.pass; m[used] = (double)(run.pass + run.skip) - (double)run.run.k->vgain;   /* m: the candidates decided, each once however many variants it gave */
+        work += run.work; sv += (double)(run.pass + run.skip); used++;
     }
     cm_run_close(&run.run);
     double sy = 0, sm = 0; for (long i = 0; i < used; i++) { sy += y[i]; sm += m[i]; }
     r->sample = (uint64_t)sm; r->sample_units = used;
     if (used == n && cut == 0) { r->after = (long double)sy; exact = 1; }        /* every unit was composed entirely: this is the count, not an estimate */
-    else if (sy > 0) {                                                           /* the fraction that passed, and its relative error from how much it changes from unit to unit */
+    else if (sy > 0) {                                                           /* what passed per candidate, and its relative error from how much it changes from unit to unit */
         double p = sy / sm, var = 0, mbar = sm / (double)used;
         if (used > 1) { for (long i = 0; i < used; i++) { double d = y[i] - p * m[i]; var += d * d; } var = var / ((double)used * (double)(used - 1)) / (mbar * mbar) / (p * p); }
-        double bin = (1 - p) / (p * sm);                                         /* at least the binomial error of the candidates seen */
+        double bin = p < 1 ? (1 - p) / (p * sm) : 0;                            /* at least the binomial error of the candidates seen (p is above 1 when they give several variants) */
         if (var < bin) var = bin;
         r->after = roundl(r->before * (long double)p); r->relerr = sqrt(var);
-    } else if (used > 0) { r->after = roundl(r->before * 3.0L / (long double)used); r->relerr = 1.0; r->bound = 1; }   /* none passed: in at most 3 units out of 'used' some pass (95 %) */
+    } else if (used > 0) {                                                       /* none passed: in at most 3 units out of 'used' some pass (95 %), with as many variants per candidate as the sample */
+        r->after = roundl(r->before * 3.0L / (long double)used * (sm > 0 ? sv / sm : 1)); r->relerr = 1.0; r->bound = 1;
+    }
     free(ord); free(y); free(m);
     return exact;
 }

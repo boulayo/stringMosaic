@@ -113,13 +113,13 @@ long double mosaic_count_candidates(MosaicCtx *c);        /* the candidates: exa
  * - EXACT when the number before the filters is at most exact_limit (or force_exact is 1): the units of work are composed, in parallel, with the module's composer, and the candidates that pass are
  *   counted (nothing is printed or kept). Pushed-down conditions leave out whole parts without composing them, so this is often much faster than the count before the filters suggests.
  * - ESTIMATED otherwise: a sample of the units, chosen by a fixed seed (the same file always gives the same answer), is composed (only the beginning of a long unit); the fraction of the
- *   decided candidates that passed, times the count before the filters, is the estimate; relerr is its relative standard error (0.03 = 3 %). If the sample happens to cover every unit
- *   entirely the answer is exact and says so. */
+ *   decided candidates that passed (with functions of the candidate: the variants that passed per candidate), times the count before the filters, is the estimate; relerr is its
+ *   relative standard error (0.03 = 3 %). If the sample happens to cover every unit entirely the answer is exact and says so. */
 typedef struct MosaicCountOptions {
     size_t   size;            /* sizeof(MosaicCountOptions): written by mosaic_count_options_init */
     long double exact_limit;  /* count exactly when the candidates before the filters are at most this many (default 1e8: about a second with several threads) */
     int      force_exact;     /* 1: count exactly whatever the number (it can take very long) */
-    uint64_t sample;          /* the estimate stops after this many candidates were decided by the composer (default 1000000) */
+    uint64_t sample;          /* the estimate stops after this many candidates were decided by the composer (each variant of the functions of the candidate counts; default 1000000) */
     uint64_t seed;            /* the seed of the sample (default fixed) */
 } MosaicCountOptions;
 typedef struct MosaicCountResult {
@@ -129,7 +129,7 @@ typedef struct MosaicCountResult {
     int      functions;       /* 1: the candidate has functions: after counts their variants, and can be more than before */
     int      estimated;       /* 1: after is an estimate with relative standard error relerr */
     double   relerr;          /* relative standard error of after (0 when exact) */
-    uint64_t sample;          /* an estimate: the candidates the sample decided (passed or left out) ... */
+    uint64_t sample;          /* an estimate: the candidates the sample decided (passed or left out; before the functions of the candidate) ... */
     long     sample_units;    /* ... in this many units of work */
     int      before_estimated;/* 1: before is itself an estimate (picks, a streamed set measured on a sample); relerr already includes its error */
     double   before_relerr;

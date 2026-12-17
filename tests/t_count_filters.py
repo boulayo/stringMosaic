@@ -43,6 +43,18 @@ r = run(fn, '--list', '1'); check('LT-a: --list with functions of the candidate:
                               re.search(r'(?m)^2 candidates.*\n\(before the functions and the conditions: --count tells how many pass\)', r.stderr) is not None, r.stderr[-300:])
 n, r = count('[a] {range(1, 30000)}\n[b] {x, y}\n[c] cross(a, b) uppercase\n  where len >= 3\n', '--count-limit', '10', '--count-sample', '100')
 check('LT-a: an estimate with functions of the candidate says so too', '(after the functions and the conditions, estimated on a sample of ' in r.stderr, r.stderr[-300:])
+# RV-a: the estimate counts how many variants each candidate of the sample gives (it took the share of the variants that passed: about 60000 here, the number before the functions)
+A = '[a] {range(1, 30000)}\n[b] {sat, tea, xy, ok}\n'
+for nm, text in (('uppercase', '[a] {range(1, 30000)}\n[b] {x, y}\n[c] cross(a, b) uppercase\n  where len >= 3\n'), ('capitalize', A + '[c] cross(b, a) capitalize\n  where len >= 4\n'),
+                 ('leet (up to 8 variants)', A + '[c] cross(a, b) leet\n  where len >= 4\n'), ('leet(1, 1) only (none for xy)', A + '[c] cross(a, b) leet(1, 1) only\n  where len >= 4\n'),
+                 ('conditions that only some variants pass', A + '[c] cross(a, b) leet uppercase\n  where like "%4%" and len >= 5\n')):
+    ne, _ = count(text, '--count-exact'); n, r = count(text, '--count-limit', '10', '--count-sample', '20000')
+    m = re.search(r'estimated on a sample of \S+ candidates \((\d+) before\), error about (\d+)%', r.stderr); err = int(m.group(2)) / 100 if m else 0
+    check('RV-a: the estimate with %s in the candidate is inside 3 times its error of the exact count, and close' % nm,
+          m and ne and n is not None and abs(n - ne) <= 3 * err * ne and abs(n - ne) <= 0.1 * ne, (n, ne, r.stderr[-300:]))
+n, r = count(A + '[c] cross(a, b) leet\n  where len < 4 and like "1%"\n', '--count-limit', '10', '--count-sample', '20000')
+check('RV-a: none of the sample passes: an upper bound, with the variants per candidate, that contains the number (3)', n is not None and n >= 3 and 'none passed in a sample of' in r.stderr
+      and 'fewer than' in r.stderr, r.stderr[-300:])
 
 # without the conditions of the candidate nothing changes
 plain = '[a] {x, y, z}\n[b] {x, y, w}\n'

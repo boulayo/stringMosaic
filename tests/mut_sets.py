@@ -201,6 +201,8 @@ MUT = [
  ('d10e_the_highest_value_rounded', 'mosaic_countf.h', "while (strtold(h, NULL) != hi && p < 21);", "while (0);", ['t_count_filters']),
  ('d10e_the_exponent_with_its_sign', 'mosaic_countf.h', "if (t) snprintf(t, sizeof h", "if (0) snprintf(t, sizeof h", ['t_count_filters']),
  ('e24c_a_mean_of_one_exact', 'mosaic_stream.h', "if (S->vest || (S->gen == SRC_PICKS", "if ((S->vest && S->varmean != 1.0L) || (S->gen == SRC_PICKS", ['t_count_filters']),
+ # RV-a: the estimate of --count with functions of the candidate: the variants that passed per candidate, not per variant
+ ('rva_the_share_of_the_variants', 'mosaic_countf.h', "(double)(run.pass + run.skip) - (double)run.run.k->vgain;", "(double)(run.pass + run.skip);", ['t_count_filters']),
 ]
 ARGS = {'t_list': ['1', '80'], 't_partitions': ['3', '60', 'quick']}
 import mutlib
