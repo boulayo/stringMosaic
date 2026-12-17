@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """The tests of StringMosaic, run on its tool stringmosaic.
 
-Usage:  python3 tests/run_tests.py [quick|full|mut] [--only NAME,NAME] [--tool STRINGMOSAIC]          (or, in this folder: make test, make test-full, make SAN=asan test)
+Usage:  python3 tests/run_tests.py [quick|full|slow|mut] [--only NAME,NAME] [--tool STRINGMOSAIC]          (or, in this folder: make test, make test-full, make SAN=asan test)
 
   quick  (default, ~4 minutes)  the language suites, the tool, the documents, the examples, the module built alone: run it before every commit
   full   quick + the slow and random suites
+  slow   how often the estimates of the picks exceed the error they declare, on many seeds (tests/README.md): about 20 minutes
   mut    the mutation scripts (tests/README.md): about an hour
 
 The tool is built once with the Makefile of the module in a private folder; --tool uses an existing one (make test passes the one it built, also with SAN=asan).
@@ -65,12 +66,13 @@ CATALOG = [
     ('t_pick_words',     'full',  'lang', []),
     ('fuzz_pickrules',   'full',  'lang', []),
     ('t_picks_doc',      'full',  'lang', []),
+    ('t_estimate_seeds', 'slow',  'tool', []),
     ('mut_sets',         'mut',   'none', []),
     ('mut_pickset',      'mut',   'none', []),
     ('mut_picks',        'mut',   'none', []),
     ('mut_partitions',   'mut',   'none', []),
 ]
-TIERS = {'quick': ['quick'], 'full': ['quick', 'full'], 'mut': ['mut']}
+TIERS = {'quick': ['quick'], 'full': ['quick', 'full'], 'slow': ['slow'], 'mut': ['mut']}
 
 
 def run(tests, root, cwd, live=()):

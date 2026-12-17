@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Usage: python3 tests/mut_pickset.py [number_of_cases] [mutation_name ...]
-# "Test of the tests" for the SQL-like picks (pick N from POOL, the pool as a set, copies, where / sep / sep at / ascending, cross pools and 'per', the look-ahead of the counts): deliberately breaks, one at a time, the delicate
+# "Test of the tests" for the SQL-like picks (pick N from POOL, the pool as a set, copies, where / sep / sep at / ascending, cross pools and 'per', the look-ahead of the counts, the error of the estimate): deliberately breaks, one at a time, the delicate
 # points in a COPY of the module, rebuilds the tool and runs tests/t_pickset.py (the random cases against a Python model) and, for the estimate, tests/t_estimate.py: every mutation must be detected (at least one FAIL).
 # The look-ahead of the counts only makes the search shorter: a mutation that WEAKENS it (it prunes less) changes no list, only the quality of the estimate, and is found by t_estimate.py.
 import sys
@@ -67,6 +67,11 @@ MUT = [
  ('lookahead_ge_bound', C, "case OP_GE: al = k <= 0 ? all : (k < 128 ? all << k : 0); break;", "case OP_GE: al = k <= 0 ? all : (k < 128 ? all << (k + 1) : 0); break;"),
  ('lookahead_le_bound', C, "case OP_LE: al = k < 0 ? 0 : (k < 127 ? ~(all << (k + 1)) : all); break;", "case OP_LE: al = k < 0 ? 0 : (k < 127 ? ~(all << k) : all); break;"),
  ('lookahead_in_list', C, "for (int k = 0; k < c->nlist; k++) if (c->list[k] >= 0 && c->list[k] < 128) al |= (unsigned __int128)1 << c->list[k]; }", "for (int k = 0; k < c->nlist && k < 1; k++) if (c->list[k] >= 0 && c->list[k] < 128) al |= (unsigned __int128)1 << c->list[k]; }"),
+ # ---- RV-b: the error that the estimate declares (t_estimate recomputes it from the rounds; the probes of a long pick whose rule cuts only at the end: declared unreliable)
+ ('rvb_rounds_not_compared', C, "if (nr > 1 && chi > nr - 1) vp *= chi / (nr - 1);", ""),
+ ('rvb_first_round_not_compared', C, "for (int k = 0; k < nr; k++) { double d = (double)rmean[k] - pm;", "for (int k = first; k < nr; k++) { double d = (double)rmean[k] - pm;"),
+ ('rvb_no_lognormal', C, "if (!dead && (double)(mean * mean) * expm1(lv) > v) v = (double)(mean * mean) * expm1(lv);", ""),
+ ('rvb_tail_ignored', C, "*relerr = pe_tail_index(X.w, nu * per) < 2 ? 1e9 : (double)(sqrtl(var) / sum);", "*relerr = (double)(sqrtl(var) / sum);"),
  # ---- E23: the workers that build a set from a pick end when every unit is taken (as before E23: they waited on the units taken past the end, and slept for ever)
  ('par_worker_waits_past_the_end', C, "< X->nu; )\n        if (X->stop || n - __atomic_load_n(&X->merged, __ATOMIC_ACQUIRE) <= X->window) pe_par_one(X);",
   ">= 0; )\n        if (X->stop || n - __atomic_load_n(&X->merged, __ATOMIC_ACQUIRE) <= X->window) { if (!pe_par_one(X)) return NULL; }"),

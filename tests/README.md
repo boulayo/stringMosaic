@@ -1,8 +1,8 @@
 # The tests of StringMosaic
 
 Run them from the folder of the module with `make test` (the quick tier, a few minutes), `make test-full` (all of them) or `make SAN=asan test` (on the tool built
-with AddressSanitizer and UBSan); with CMake, `ctest --test-dir build` runs the quick tier on the tool that CMake built. `python3 tests/run_tests.py [quick|full|mut]
-[--only NAME,NAME] [--tool STRINGMOSAIC]` does the same (`mut`: the mutations, below). Every test can also be run alone: its first lines say how. The catalog, with
+with AddressSanitizer and UBSan); with CMake, `ctest --test-dir build` runs the quick tier on the tool that CMake built. `python3 tests/run_tests.py [quick|full|slow|mut]
+[--only NAME,NAME] [--tool STRINGMOSAIC]` does the same (`slow`: the error of the estimates, `mut`: the mutations, below). Every test can also be run alone: its first lines say how. The catalog, with
 the tier and the kind of every test, is at the top of `run_tests.py`.
 
 **How the tests check.** Almost every test compares the module with an independent reference written in Python (the candidates of a set, of a composite, of a pick, of a
@@ -65,13 +65,18 @@ examples or `api_check.c` with the compiler (`$CC`, or `cc`).
 The language must not change by accident: a sets file must give the same candidates, the same counts, the same messages and the same signatures as before, except
 where a change says otherwise. Three tools check it; none of them is run by `make test`.
 
-**The mutations** (the tests of the tests). `mut_sets.py` (121 mutations: the functions of the sets, the composites, the candidate, the readers, `--list`),
-`mut_pickset.py` (45: the picks as written), `mut_picks.py` (41: the bounds of the engine of the picks) and `mut_partitions.py` (62: the classes and the partitions)
+**The mutations** (the tests of the tests). `mut_sets.py` (122 mutations: the functions of the sets, the composites, the candidate, the readers, `--list`),
+`mut_pickset.py` (49: the picks as written, the error of their estimate), `mut_picks.py` (41: the bounds of the engine of the picks) and `mut_partitions.py` (62: the classes and the partitions)
 each break one line of the sources at a time, in a copy of the module, rebuild the tool and run the suites that must notice it: every mutation must be found by at
 least one failing suite. `mutlib.py` is their machinery: it first runs the suites on the unchanged module (they must pass), then the mutants side by side, one
 every two cores. `python3 tests/run_tests.py mut` runs the four (about an hour), `python3 tests/mut_sets.py NAME` one mutation. A mutation that survives is a hole
 in the tests, or a mutation that changes nothing (then it is commented out with the reason); a text that is no longer in the sources is reported as STALE and the
 script must be updated with the code.
+
+**The error of the estimates.** `t_estimate_seeds.py STRINGMOSAIC [SEEDS]` estimates hard picks whose exact count is known (the 10 cards and the 7 pairs of the
+guide, rules that cut only at the end, two picks collected in memory) with SEEDS seeds each (`--pick-seed`, default 50) and counts how often the estimate is farther from
+the exact count than 1, 2 and 3 times the error it declares: for an honest error about 32 %, 5 % and less than 1 %. `python3 tests/run_tests.py slow` runs it (about 20
+minutes).
 
 **The corpus.** `collect_corpus.py OUT` collects every sets text that the module reads while its guide, its examples and its tests run, one file per text
 (`OUT/HASH.sets`, with the data files it reads in `OUT/HASH.d/`): the tool copies there what it reads when the variable `MOSAIC_DUMP_CORPUS` names a folder

@@ -64,12 +64,13 @@ static int pe_children(const PePlan *P, PeSt *S, int d, int *cand) {            
 /* estimate of the (weighted) number of leaves of the LONG picks (more than PE_SMC_MAXM items), by STRATIFIED Knuth: the prefixes of objects of the first levels are all listed (exact), under each one a few random probes are launched (each probe descends choosing at random
  * among the unpruned children and weighs the product of the children); the mean is correct, and the variance is much lower than that of the probes from the root, which were wrong by as much as 50% with the rules that prune late.
  * *succ = how many probes reached the bottom (if few, the estimate is unreliable); *relerr = the relative standard error of the estimate, from the variance of the probes inside each prefix
- * (the prefixes are exhaustive, so their means add up and so do their variances). The prefixes are probed in parallel (MosaicOptions.threads), each with its generator, fixed by
- * (seed, prefix), and added up in their order: the estimate is the same with any number of threads. */
+ * (the prefixes are exhaustive, so their means add up and so do their variances), or 1e9 when the weights of the probes have a tail too heavy for a variance to describe their error
+ * (pe_tail_index: the rules that cut only at the end make the paths that weigh most the rarest ones). The prefixes are probed in parallel (MosaicOptions.threads), each with its
+ * generator, fixed by (seed, prefix), and added up in their order: the estimate is the same with any number of threads. */
 #ifndef PE_EST_TARGET
 #define PE_EST_TARGET 20000
 #endif
-typedef struct { MosaicCtx *sx; const PePlan *P; const PePre *T; int dp, per; uint64_t seed; long nu, next; long double *mean, *var; long *succ; } PeProbes;
+typedef struct { MosaicCtx *sx; const PePlan *P; const PePre *T; int dp, per; uint64_t seed; long nu, next; long double *mean, *var; long *succ; double *w; } PeProbes;
 static void *pe_probe_worker(void *a) {                                          /* the probes of the prefixes, taken one at a time by every thread */
     PeProbes *X = (PeProbes *)a; MosaicCtx *sx = X->sx; MOSAIC_CUR(sx); const PePlan *P = X->P; int dp = X->dp, per = X->per; PeSt S;
     int *cand = (int *)xmalloc(sizeof(int) * (size_t)PE_MAXT);          /* the unpruned children of a level (256 KB: not on the stack) */
@@ -87,6 +88,7 @@ static void *pe_probe_worker(void *a) {                                         
                 int t = cand[pick]; S.seq[d] = t; S.used[t]++; pe_place(&S, d, t); S.d = d + 1; wgt *= nc;
             }
             if (!dead) { usum += wgt; usq += wgt * wgt; nsucc++; }
+            X->w[(size_t)u * (size_t)per + (size_t)pr] = dead ? 0 : (double)(wgt / per);      /* what the probe adds to the estimate */
             for (int i = dp; i < d && i < P->m; i++) S.used[S.seq[i]]--;          /* back to the prefix */
             S.d = dp;
         }
@@ -94,6 +96,16 @@ static void *pe_probe_worker(void *a) {                                         
         X->mean[u] = mean; X->var[u] = sv > 0 ? sv / per : 0; X->succ[u] = nsucc;
     }
     free(cand); return NULL;
+}
+static int pe_desc(const void *a, const void *b) { double x = *(const double *)a, y = *(const double *)b; return (x < y) - (x > y); }
+/* Hill's estimate of the tail index of the largest of the n values of w (sorted here, from the largest): below 2 their variance is not finite, and the variance of a sample of them
+ * does not describe its error (the probes of a pick of 40 objects whose rule cuts only at the end: 0.4 to 0.9; of the picks that the probes estimate well: no tail, the largest
+ * weights are many and equal) */
+static double pe_tail_index(double *w, long n) {
+    qsort(w, (size_t)n, sizeof *w, pe_desc);
+    long M = (long)(3 * sqrt((double)n)); if (M > n / 5) M = n / 5;
+    double h = 0; for (long i = 0; i < M && w[M] > 0; i++) h += log(w[i] / w[M]);
+    return h > 0 ? (double)M / h : 1e9;
 }
 static long double pe_estimate_probes(MosaicCtx *sx, const PePlan *P, int probes, uint64_t seed, long *succ, double *relerr) {
     PeSt S; long double sum = 0, var = 0; long nsucc = 0;
@@ -108,15 +120,15 @@ static long double pe_estimate_probes(MosaicCtx *sx, const PePlan *P, int probes
     *relerr = 1e9; if (succ) *succ = 0;
     if (dp && T.n == 0) { free(T.v); *relerr = 0; return 0; }                    /* no prefix survives the first levels: the plan has no leaves (an exact zero) */
     long nu = dp ? T.n : 1; int per = (int)((probes + nu - 1) / nu); if (per < 2) per = 2;
-    PeProbes X = { sx, P, &T, dp, per, mix64(seed), nu, 0, (long double *)xmalloc(sizeof(long double) * (size_t)nu), (long double *)xmalloc(sizeof(long double) * (size_t)nu), (long *)xmalloc(sizeof(long) * (size_t)nu) };
+    PeProbes X = { sx, P, &T, dp, per, mix64(seed), nu, 0, (long double *)xmalloc(sizeof(long double) * (size_t)nu), (long double *)xmalloc(sizeof(long double) * (size_t)nu), (long *)xmalloc(sizeof(long) * (size_t)nu), (double *)xmalloc(sizeof(double) * (size_t)nu * (size_t)per) };
     int nth = THREADS > 0 ? THREADS : sys_ncpu(); if (nth > 64) nth = 64; if (nth > nu) nth = (int)nu;
     SysThread th[64]; int nt = 0;
     for (int t = 0; t < nth - 1; t++) if (!sys_thread_create(&th[nt], pe_probe_worker, &X)) nt++;
     pe_probe_worker(&X); for (int t = 0; t < nt; t++) sys_thread_join(&th[t]);
     for (long u = 0; u < nu; u++) { sum += X.mean[u]; var += X.var[u]; nsucc += X.succ[u]; }      /* in the order of the prefixes */
-    free(X.mean); free(X.var); free(X.succ); free(T.v);
     if (succ) *succ = nsucc;
-    if (sum > 0) *relerr = (double)(sqrtl(var) / sum);
+    if (sum > 0) *relerr = pe_tail_index(X.w, nu * per) < 2 ? 1e9 : (double)(sqrtl(var) / sum);
+    free(X.mean); free(X.var); free(X.succ); free(X.w); free(T.v);
     return sum;
 }
 /* Estimate of the (weighted) number of leaves: SEQUENTIAL MONTE CARLO for the first levels and the EXACT count of the last K levels (Knuth's estimate, with resampling and a Rao-Blackwell tail).
@@ -226,7 +238,7 @@ static void pe_smc_adapt(const PeSmc *Z, double *Q, double *Acc) {
  * same number). The rounds stop at an error of 2 %, or, when fit > 0, as soon as the plan is clearly below fit leaves (the set will be collected in memory, where it is counted
  * exactly: the estimate only chooses memory or on the fly, and the size of the units): from the second round (the first with an adapted proposal: the first round can miss the
  * rare big paths), with an error of at most PE_EST_COARSE and the estimate plus three times its error below fit. The 8 replicas of a round run in parallel (MosaicOptions.threads),
- * each with its generator, fixed by (seed, round, replica): the estimate is the same with any number of threads */
+ * each with its generator, fixed by (seed, round, replica): the estimate is the same with any number of threads. The error describes the estimate (tests/t_estimate_seeds.py) */
 #define PE_EST_COARSE 0.10
 static long double pe_estimate(MosaicCtx *sx, const PePlan *P, long work, uint64_t seed, double *relerr, double wmax, double *used, long double fit) {
     int m = P->m; *relerr = 1e9; long double best_mean = 0; *used = (double)work;
@@ -266,14 +278,23 @@ static long double pe_estimate(MosaicCtx *sx, const PePlan *P, long work, uint64
             }
             free(rep[r].A); free(rep[r].B); free(rep[r].wt);
         }
-        long double mean = sum / R; long double v = 0; for (int r = 0; r < R; r++) v += (e[r] - mean) * (e[r] - mean);
-        rmean[nr] = mean; rvar[nr] = (double)(v / (R - 1) / R); rw[nr] = (double)N; rdead[nr] = dead; nr++;
-        if (PE_STATS) { mosaic_msg_tag(sx, MOSAIC_LEVEL_INFO, 0); mosaic_msg(sx, "[est] round %d: L=%d K=%d N=%ld tail~%.0f nodes, %.2fs, replicas:", round, Z.L, m - Z.L, N, tcost, pe_now() - t1); for (int r = 0; r < R; r++) mosaic_msg(sx, " %.3Lg", e[r]); mosaic_msg(sx, "\n"); }
+        /* the variance of a replica. Its estimate is a product over the levels, so its logarithm is close to normal (the central limit theorem of the particle estimates is
+         * lognormal): measured on the logarithms, which one rare big replica does not swing, it is e^(their variance) - 1 relative, when that is more than the variance of the replicas */
+        long double mean = sum / R; double v = 0, lm = 0, lv = 0;
+        for (int r = 0; r < R; r++) { v += (double)((e[r] - mean) * (e[r] - mean)) / (R - 1); if (!dead) lm += log((double)e[r]) / R; }
+        for (int r = 0; r < R && !dead; r++) lv += (log((double)e[r]) - lm) * (log((double)e[r]) - lm) / (R - 1);
+        if (!dead && (double)(mean * mean) * expm1(lv) > v) v = (double)(mean * mean) * expm1(lv);
+        rmean[nr] = mean; rvar[nr] = v / R; rw[nr] = (double)N; rdead[nr] = dead; nr++;
+        if (PE_STATS) { mosaic_msg_tag(sx, MOSAIC_LEVEL_INFO, 0); mosaic_msg(sx, "[est] round %d: L=%d K=%d N=%ld tail~%.0f nodes, %.2fs, replicas:", round, Z.L, m - Z.L, N, tcost, pe_now() - t1); for (int r = 0; r < R; r++) mosaic_msg(sx, " %.9Lg", e[r]); mosaic_msg(sx, "\n"); }
         /* the estimate so far: the rounds that used an adapted proposal (all of them if there is only the first), weighted by their particles. Not by their variances: a round that missed the rare big
-         * paths has a small variance and a small mean, and would be favoured */
-        int first = nr > 1 ? 1 : 0; double sw = 0, sm = 0, sv = 0; int ndead = 0;
+         * paths has a small variance and a small mean, and would be favoured. The rounds (the first too) are independent estimates of the same number: when their means differ more
+         * than their errors say, the error grows by that much (Birge's ratio) */
+        int first = nr > 1 ? 1 : 0; double sw = 0, sm = 0, sv = 0, chi = 0; int ndead = 0;
         for (int k = first; k < nr; k++) { sw += rw[k]; sm += rw[k] * (double)rmean[k]; sv += rw[k] * rw[k] * rvar[k]; ndead += rdead[k]; }
-        double pm = sm / sw, pre = pm > 0 ? sqrt(sv) / sw / pm : 1e9;
+        double pm = sm / sw, vp = sv / (sw * sw);
+        for (int k = 0; k < nr; k++) { double d = (double)rmean[k] - pm; if (d != 0 && rvar[k] + vp > 0) chi += d * d / (rvar[k] + vp); }
+        if (nr > 1 && chi > nr - 1) vp *= chi / (nr - 1);
+        double pre = pm > 0 ? sqrt(vp) / pm : 1e9;
         if (pm > 0 && ndead * 4 >= (nr - first) * R) pre = pre > 0.5 ? pre : 0.5;       /* a quarter of the replicas found nothing: the mean rests on a few rare paths */
         *relerr = pre; best_mean = (long double)pm;
         *used += (double)work * mult[round];
@@ -325,7 +346,7 @@ static void pe_count(MosaicCtx *sx) {
             P->est_kind = 1; P->relerr = re > 1e8 ? 1.0 : re;
             if (leaves <= 0 && re == 0) { P->est_kind = 0; P->relerr = 0; }        /* the plan has no leaves: an exact zero */
             else if (leaves <= 0 || re > 0.30) { P->est_kind = 2; P->est_bad = 1; }      /* nothing found, or an error beyond 30 %: unreliable estimate */
-            if (PE_STATS) { mosaic_msg_tag(sx, MOSAIC_LEVEL_INFO, 0); mosaic_msg(sx, "plan %d (pick %s, %d items, segments %d): ESTIMATE %.0Lf weighted leaves, error %.1f%%\n", p, PE_PICKS[P->ext].name, P->m, P->nseg, leaves, 100.0 * P->relerr); }
+            if (PE_STATS) { mosaic_msg_tag(sx, MOSAIC_LEVEL_INFO, 0); mosaic_msg(sx, "plan %d (pick %s, %d items, segments %d): ESTIMATE %.0Lf weighted leaves, error %.4f%%\n", p, PE_PICKS[P->ext].name, P->m, P->nseg, leaves, 100.0 * P->relerr); }
         }
         P->est = leaves * P->combos;
     }

@@ -3,7 +3,7 @@
 # The estimate of the number of candidates of a pick (used when the exact count would take too long): every problem below is estimated (--pick-budget 1 skips the exact count) and compared with its
 # exact count. The estimate must be within three times its own declared error (at least 12 %), and the error declared must be a small one: these rules prune well. The estimator is deterministic
 # (fixed seeds). Then the case that cannot be estimated well (the rules cut only at the end) must say so.
-import os, sys, subprocess, tempfile, re
+import os, sys, subprocess, tempfile, re, math
 TOOL = os.path.abspath(sys.argv[1]); WORK = tempfile.mkdtemp(prefix='estimate_')
 ok = bad = 0
 def check(name, cond, note=''):
@@ -64,6 +64,10 @@ m = re.search(r'^candidates: (\d+)', r.stdout, re.M); e = re.search(r'error abou
 dev = abs(int(m.group(1)) - exact) / exact if m else 1e9
 check('a long pick whose rule few probes satisfy: the estimate is declared unreliable, or within three times its error (%.0f%% off)' % (100 * dev),
       r.returncode == 0 and m and ('UNRELIABLE' in r.stderr or (e and dev <= 3 * max(int(e.group(1)), 1) / 100.0)), (r.stdout[-100:], r.stderr[-300:]))
+# RV-b: there the paths that weigh most are the rarest (the largest weights of the probes have a tail index below 2): declared unreliable with every seed (with seed 1 the
+# variance of the probes said 26 %, and the estimate was 94 % below)
+for seed in ('0', '1', '2'):
+    r = run(RUNS, '--pick-seed', seed); check('RV-b: that pick with seed %s: declared unreliable' % seed, r.returncode == 0 and 'UNRELIABLE ESTIMATE' in r.stderr, r.stderr[-300:])
 # the lookahead of the joint conditions (count(*) in {...} per KIND): with an order of the pool several kinds are open at once, and the objects they still need add up;
 # the exact count of 3 cards in each of 2 suits (C(13, 3)^2 * C(4, 2) = 490776) must prune as much as today (14.0 million nodes; taking the largest need instead of
 # the sum explores 19.5 million: mut_pickset.py, lookahead_need_not_summed, which the estimates found only by chance)
@@ -92,4 +96,26 @@ def stream_count(text, budget='1k'):
 for cond, exact in (('like "%z"', 676), ('like "a%" or like "%z"', 1326)):
     c, r = stream_count('[l] {range(a, z)}\n[w] cross(l, l, l) where(%s)\n' % cond)
     check('a streamed cross(l, l, l) where(%s): estimated %s, exact %d' % (cond, c, exact), c is not None and 0.7 * exact <= c <= 1.4 * exact, (r.stdout[-200:], r.stderr[-200:]))
+# RV-b: the error declared, recomputed from the rounds that --pick-stats prints (the particles N of each round and the estimates of its 8 replicas): the rounds after the
+# first, weighted by N; the variance of a replica, the larger of that of the replicas and the one measured on their logarithms (e^v - 1, relative: an estimate of a replica
+# is a product, close to lognormal); the variance of the mean grown by Birge's ratio when the means of the rounds (the first too) differ more than their errors say.
+# tests/t_estimate_seeds.py measures on many seeds how often the exact count is beyond it
+def declared(lines):
+    rounds = [(int(m.group(1)), [float(x) for x in m.group(2).split()]) for m in (re.search(r' N=(\d+) .*replicas: (.*)', l) for l in lines) if m]
+    R = 8; use = rounds[1:] if len(rounds) > 1 else rounds; mean = lambda e: sum(e) / R
+    def var(e):
+        v = sum((x - mean(e)) ** 2 for x in e) / (R - 1)
+        if min(e) > 0: lm = sum(math.log(x) for x in e) / R; v = max(v, mean(e) ** 2 * math.expm1(sum((math.log(x) - lm) ** 2 for x in e) / (R - 1)))
+        return v / R
+    sw = sum(n for n, e in use); pm = sum(n * mean(e) for n, e in use) / sw; vp = sum(n * n * var(e) for n, e in use) / sw ** 2
+    chi = sum((mean(e) - pm) ** 2 / (var(e) + vp) for n, e in rounds if mean(e) != pm)
+    if len(rounds) > 1 and chi > len(rounds) - 1: vp *= chi / (len(rounds) - 1)
+    err = math.sqrt(vp) / pm; dead = sum(x <= 0 for n, e in use for x in e)
+    return pm, max(err, 0.5) if dead * 4 >= len(use) * R else err, len(rounds), chi > len(rounds) - 1
+for name, text in (('the 10 cards of the guide', HAND), ('5 cards, two spades and a pair of values', PROBLEMS[1][1]), ('a pattern', PROBLEMS[6][1])):
+    r, st = stats(text); m = re.search(r'ESTIMATE (\d+) weighted leaves, error ([0-9.]+)%', r.stderr)
+    if not m: check('RV-b: %s: the estimate and its rounds' % name, False, r.stderr[-300:]); continue
+    pm, err, nr, birge = declared(st)
+    check('RV-b: %s: the error declared is the one of the rounds (%d round%s%s): %.4f%%, recomputed %.4f%%' % (name, nr, 's' if nr > 1 else '', ', Birge' if birge else '', float(m.group(2)), 100 * err),
+          abs(int(m.group(1)) - pm) <= 1e-6 * pm + 1 and abs(float(m.group(2)) / 100 - err) <= 1e-3 * err + 5e-7, (m.group(0), pm, err, st[-3:]))
 print('\n=== %d OK, %d FAIL ===' % (ok, bad)); sys.exit(1 if bad else 0)
