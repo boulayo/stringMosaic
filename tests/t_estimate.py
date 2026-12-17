@@ -35,7 +35,9 @@ for name, text in PROBLEMS:
     check('%s: collected in memory, the count is the exact one and is not called an estimate' % name, m2 and int(m2.group(1)) == exact and said and 'about' not in said[0] and 'estimated' not in es.stderr, (m2 and m2.group(1), said, es.stderr[-200:]))
     dev = abs(est - exact) / exact if exact else abs(est)
     check('%s: exact %d, estimated %d (%.1f%%, declared error %.1f%%)' % (name, exact, est, 100 * dev, 100 * err), exact > 0 and dev <= max(0.12, 3 * err) and err <= 0.30, (exact, est, err))
-# the two examples of the guide, in the SQL-like language, with their exact counts (computed by dynamic programming): the estimate is accurate and not declared unreliable
+# the two examples of the guide, in the SQL-like language, with their exact counts (computed by dynamic programming): the estimate is within three times its declared error
+# (at least 15 %), and an error beyond 30 % is declared unreliable. With any seed: the error describes the estimate (tests/t_estimate_seeds.py: with 50 seeds the 10 cards are
+# never beyond three times their error, and their error is beyond 30 % with 6 of them; 0.17.0 had chosen a seed with which the error it declared held)
 CARDS = [v + s for v in 'A K Q J 10 9 8 7 6 5 4 3 2'.split() for s in '\u2665\u2666\u2663\u2660']
 HAND = '[deck] {%s}\n[hand] pick 10 from deck\n  where count(in {Q\u2666}) = 1\n  where count(like "K%%") >= 3\n  where count(like "J%%") >= 1\n  where count(like "%%\u2660") >= 2\n  sep {" "}\n  sep {" / "} at pos in {3, 7}\n  where ascending(idx, segment)\n' % ', '.join(CARDS)
 PAIRS7 = '[value] {A, K, Q, J, 10, 9, 8, 7, 6, 5, 4, 3, 2}\n[suit] {\u2665, \u2666, \u2663, \u2660}\n[hand] pick 14 from cross(value, suit)\n  where count(*) in {0, 2, 4} per value\n  sep {" "}\n  sep {" / "} at pos % 2 = 0\n  where ascending(idx)\n'
@@ -44,7 +46,8 @@ for name, text, exact in (('10 cards of 52 with 4 conditions and 3-4-3 groups', 
     m = re.search(r'ESTIMATE (\d+) weighted leaves, error ([0-9.]+)%', es.stderr)
     if not m: check(name, False, es.stderr[-300:]); continue
     est, err = int(m.group(1)), float(m.group(2)) / 100; dev = abs(est - exact) / exact
-    check('%s: exact %d, estimated %d (%.1f%%, declared error %.1f%%), not declared unreliable' % (name, exact, est, 100 * dev, 100 * err), dev <= max(0.15, 3 * err) and err <= 0.30 and 'UNRELIABLE' not in es.stderr, (exact, est, err, es.stderr[-200:]))
+    check('%s: exact %d, estimated %d (%.1f%%, declared error %.1f%%)%s' % (name, exact, est, 100 * dev, 100 * err, ', declared unreliable' if err > 0.30 else ''),
+          dev <= max(0.15, 3 * err) and (err <= 0.30) == ('UNRELIABLE' not in es.stderr), (exact, est, err, es.stderr[-200:]))
 # the rules cut only at the end: the program says the estimate is unreliable (the pairs of the same value in two groups, with 13 conditions that look at the whole pick, are such a case)
 vals = ['A', 'K', 'Q', 'J', '10', '9', '8', '7', '6', '5', '4', '3', '2']
 hard = '[suit] {h, d, c, s}\n[value] {%s}\n[h] pick 14 from cross(value, suit)\n  sep {" "}\n  sep {" / "} at n = 14 and pos %% 2 = 0\n  where ascending(idx)\n%s' % (', '.join(vals), ''.join('  where count(value = "%s") in {0, 2, 4}\n' % v for v in vals))
@@ -64,7 +67,7 @@ m = re.search(r'^candidates: (\d+)', r.stdout, re.M); e = re.search(r'error abou
 dev = abs(int(m.group(1)) - exact) / exact if m else 1e9
 check('a long pick whose rule few probes satisfy: the estimate is declared unreliable, or within three times its error (%.0f%% off)' % (100 * dev),
       r.returncode == 0 and m and ('UNRELIABLE' in r.stderr or (e and dev <= 3 * max(int(e.group(1)), 1) / 100.0)), (r.stdout[-100:], r.stderr[-300:]))
-# RV-b: there the paths that weigh most are the rarest (the largest weights of the probes have a tail index below 2): declared unreliable with every seed (with seed 1 the
+# RV-b: there the paths that weigh most are the rarest (the largest weights of the probes have a tail index below 2): declared unreliable with every seed (with seed 2 the
 # variance of the probes said 26 %, and the estimate was 94 % below)
 for seed in ('0', '1', '2'):
     r = run(RUNS, '--pick-seed', seed); check('RV-b: that pick with seed %s: declared unreliable' % seed, r.returncode == 0 and 'UNRELIABLE ESTIMATE' in r.stderr, r.stderr[-300:])
