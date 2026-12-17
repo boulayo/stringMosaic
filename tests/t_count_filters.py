@@ -39,7 +39,8 @@ for nm, text, want, before in CASES:
 # the functions of the candidate: each candidate gives its variants, and the words say that the number before is before the functions too
 fn = '[l] {a, b}\n[m] {1}\n[c] cross(l, m) uppercase\n'
 n, r = count(fn); check('LT-a: --count with functions of the candidate: 4 after the functions and the conditions, 2 before', n == 4 == nlist(fn) and '(after the functions and the conditions; 2 before)' in r.stderr, r.stderr[-300:])
-r = run(fn, '--list', '1'); check('LT-a: --list with functions of the candidate: the number before the functions and the conditions, and a note says so', re.search(r'2 candidates\n\(before the functions and the conditions: --count tells how many pass\)', r.stderr) is not None, r.stderr[-300:])
+r = run(fn, '--list', '1'); check('LT-a: --list with functions of the candidate: the number before the functions and the conditions, and a note says so',
+                              re.search(r'(?m)^2 candidates.*\n\(before the functions and the conditions: --count tells how many pass\)', r.stderr) is not None, r.stderr[-300:])
 n, r = count('[a] {range(1, 30000)}\n[b] {x, y}\n[c] cross(a, b) uppercase\n  where len >= 3\n', '--count-limit', '10', '--count-sample', '100')
 check('LT-a: an estimate with functions of the candidate says so too', '(after the functions and the conditions, estimated on a sample of ' in r.stderr, r.stderr[-300:])
 
