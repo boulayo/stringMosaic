@@ -183,7 +183,7 @@ static const Opt OPTS[] = {
     { "--threads", "N", "the threads that write every candidate and do the module's own parallel work (default 0: all the CPUs)" },
     { "--version", "", NULL }, { "--help", "", "the version; this list" },
     { "--help-tests", "", "the options for the tests of the module" },
-    { NULL, NULL, "stringmosaic %s - the options for the tests of the module (stringmosaic_testing.h):" },
+    { NULL, NULL, "the options for the tests of the module (stringmosaic_testing.h):" },
     { "--text-mode", "1|2", "the sorted index (1) or the positional mode (2) of text(...)" },
     { "--pick-budget", "N", NULL }, { "--pick-unit-size", "X", NULL }, { "--pick-stats", "", NULL }, { "--pick-strict", "", NULL }, { "--pick-no-prune", "", NULL },
     { "--pick-no-absorb", "", "the knobs of the picks" },
@@ -198,7 +198,7 @@ static void print_help(int tests) {                                          /* 
     char names[160] = ""; int part = 0;                                       /* the options of one line; part 1: after the heading of the tests */
     for (size_t k = 0; k < sizeof OPTS / sizeof *OPTS; k++) {
         const Opt *o = &OPTS[k]; size_t n = strlen(names);
-        if (!o->name) { part = 1; if (tests) { printf(o->help, mosaic_version()); putchar('\n'); } continue; }
+        if (!o->name) { part = 1; if (tests) printf("stringmosaic %s - %s\n", mosaic_version(), o->help); continue; }
         if (part != tests) continue;
         snprintf(names + n, sizeof names - n, "%s%s%s%s", n ? ", " : "", o->name, *o->arg ? " " : "", o->arg);
         if (o->help) { if (strlen(names) > 20) printf("  %s\n%23s", names, ""); else printf("  %-21s", names); puts(o->help); names[0] = 0; }
