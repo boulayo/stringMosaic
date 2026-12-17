@@ -64,6 +64,20 @@ m = re.search(r'^candidates: (\d+)', r.stdout, re.M); e = re.search(r'error abou
 dev = abs(int(m.group(1)) - exact) / exact if m else 1e9
 check('a long pick whose rule few probes satisfy: the estimate is declared unreliable, or within three times its error (%.0f%% off)' % (100 * dev),
       r.returncode == 0 and m and ('UNRELIABLE' in r.stderr or (e and dev <= 3 * max(int(e.group(1)), 1) / 100.0)), (r.stdout[-100:], r.stderr[-300:]))
+# V5-b: the replicas of a round of the estimate (and the probes of a long pick) run in parallel, each with its own generator: the estimate is the same with any number of threads;
+# a set that is generated on the fly keeps the precision of the estimate (2 %), and one that is clearly collected in memory is counted exactly
+def stats(text, *knobs):
+    r = run(text, '--pick-budget', '1', '--pick-stats', *knobs)
+    return r, [re.sub(r', [0-9.]+s,', ',', l) for l in r.stderr.split('\n') if l.startswith(('[est]', 'plan '))] + [l for l in r.stdout.split('\n') if l.startswith('candidates:')]   # (without the seconds)
+for name, text in (('the sequential Monte Carlo of 5 cards', PROBLEMS[1][1]), ('the probes of a long pick', RUNS)):
+    r1, s1 = stats(text, '--threads', '1'); r4, s4 = stats(text, '--threads', '4'); f1, g1 = stats(text, '--threads', '1', '--ram-budget', '1k'); f3, g3 = stats(text, '--threads', '3', '--ram-budget', '1k')
+    check('V5-b: %s: the same estimate with 1 and 4 threads in memory, with 1 and 3 on the fly' % name, r1.returncode == r4.returncode == f1.returncode == f3.returncode == 0 and s1 == s4 and g1 == g3
+          and 'ESTIMATE' in ''.join(s1) and 'ESTIMATE' in ''.join(g1), (s1[-2:], s4[-2:], g1[-2:], g3[-2:]))
+FLY = pick(['count(value = "K") >= 1', 'count(suit = "s") >= 2'], size=5)
+r = run(FLY, '--pick-budget', '1', '--pick-stats', '--ram-budget', '1k'); m = re.search(r'ESTIMATE \d+ weighted leaves, error ([0-9.]+)%', r.stderr); e = re.search(r'^candidates: (\d+)', r.stdout, re.M)
+ex = run(FLY, '--pick-budget', '2000000000'); x = re.search(r'^candidates: (\d+)', ex.stdout, re.M)
+check('V5-b: a pick generated on the fly: the estimate keeps an error of at most 2%% (%s), and is near the exact count' % (m and m.group(1)), m and float(m.group(1)) <= 2.0 and e and x
+      and abs(int(e.group(1)) - int(x.group(1))) <= 0.06 * int(x.group(1)), (r.stderr[-300:], r.stdout[-100:], ex.stdout[-100:]))
 # the sample of the on-the-fly generation must not fall in step with the structure of a cross: 17576 concatenations of cross(l, l, l), those ending in z are 676 and the sample once saw none
 def stream_count(text, budget='1k'):
     p = os.path.join(WORK, 'st.txt'); open(p, 'w', encoding='utf-8').write(text)

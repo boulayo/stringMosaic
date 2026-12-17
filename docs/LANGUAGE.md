@@ -2558,9 +2558,10 @@ also on the fly.
 ### 6.10 How it works: counts, pruning, memory, limits
 
 **Counting.** The program counts the candidates exactly when the search is small; otherwise it **estimates** them and says so (`about N candidates, … error about 3%`):
-partial picks are sampled level by level (the paths that weigh most more often), the last levels are counted exactly, and 8 independent repetitions give the mean and the error;
-the seeds are fixed and the sampling stops after a fixed amount of work, not of time, so the same file always gives the same number and the same error, alone or on a
-loaded PC (a slower PC takes longer). For conditions like `count(P) in {…}` on disjoint kinds of objects (one per value) with an order of the pool, the search drops
+partial picks are sampled level by level (the paths that weigh most more often), the last levels are counted exactly, and 8 independent repetitions, side by side on the
+cores, give the mean and the error; the seeds are fixed and the sampling stops after a fixed amount of work or at an error of 2%, not after a time, so the same file always
+gives the same number and the same error, alone or on a loaded PC, with any number of threads (a slower PC takes longer). A set of picks that clearly fits in memory is
+estimated only roughly (it only decides memory or on the fly): there the picks are then collected and counted exactly. For conditions like `count(P) in {…}` on disjoint kinds of objects (one per value) with an order of the pool, the search drops
 a partial pick as soon as the objects still needed are more than the places or the objects that can still come (7 pairs out of 52 cards: within a few percent of the exact
 563 228 952). When the rules cut only at the very end few random paths reach a valid pick, and the program says so
 (`WARNING: the candidate count is an UNRELIABLE ESTIMATE`): the percentage and the ETA suffer from it, **the candidates tried do not**, the run is always complete and correct.

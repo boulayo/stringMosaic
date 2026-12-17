@@ -81,7 +81,6 @@ static int pick_sample_pieces(MosaicCtx *sx, char **v, int max) {
     return p.n;
 }
 
-static uint64_t mix64(uint64_t h) { h += 0x9E3779B97F4A7C15ULL; h = (h ^ (h >> 30)) * 0xBF58476D1CE4E5B9ULL; h = (h ^ (h >> 27)) * 0x94D049BB133111EBULL; return h ^ (h >> 31); }
 /* a place in the k-th of m equal strata of [0, n) (0 < m <= n), fixed by a hash of k and seed: m places spread over all of [0, n), the same at every run, that no regular stride
  * falls in step with (a fixed stride over a cross sees only some of the letters of its last component) */
 static long long strat_at(long long k, long long n, long long m, uint64_t seed) {

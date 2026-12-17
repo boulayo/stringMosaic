@@ -64,27 +64,19 @@ static int pe_children(const PePlan *P, PeSt *S, int d, int *cand) {            
 /* estimate of the (weighted) number of leaves of the LONG picks (more than PE_SMC_MAXM items), by STRATIFIED Knuth: the prefixes of objects of the first levels are all listed (exact), under each one a few random probes are launched (each probe descends choosing at random
  * among the unpruned children and weighs the product of the children); the mean is correct, and the variance is much lower than that of the probes from the root, which were wrong by as much as 50% with the rules that prune late.
  * *succ = how many probes reached the bottom (if few, the estimate is unreliable); *relerr = the relative standard error of the estimate, from the variance of the probes inside each prefix
- * (the prefixes are exhaustive, so their means add up and so do their variances). */
+ * (the prefixes are exhaustive, so their means add up and so do their variances). The prefixes are probed in parallel (MosaicOptions.threads), each with its generator, fixed by
+ * (seed, prefix), and added up in their order: the estimate is the same with any number of threads. */
 #ifndef PE_EST_TARGET
 #define PE_EST_TARGET 20000
 #endif
-static long double pe_estimate_probes(MosaicCtx *sx, const PePlan *P, int probes, uint64_t seed, long *succ, double *relerr) {
-    PeSt S; long double sum = 0, var = 0; uint64_t rs = seed * 6364136223846793005ULL + 1442695040888963407ULL; long nsucc = 0;
-    int dp = 0; PePre T; memset(&T, 0, sizeof T); T.plan = 0;
-    long target = probes < PE_EST_TARGET ? probes : PE_EST_TARGET;              /* ~one prefix per probe: the cost remains that of the probes */
-    for (int d = 1; d <= (P->m < 6 ? P->m : 6); d++) {                          /* depth of the prefixes: the first one with at least 'target' prefixes (but no more than 3 times as many) */
-        PePre U; memset(&U, 0, sizeof U); U.plan = 0; U.dp = d; U.cap_total = 3 * target; pe_st_init(sx, &S, P);
-        pe_dfs(sx, &S, pe_leaf_prefix, &U, NULL, d);
-        if (U.over) { free(U.v); break; }
-        free(T.v); T = U; dp = d; if (U.n >= target) break;
-    }
-    *relerr = 1e9; if (succ) *succ = 0;
-    if (dp && T.n == 0) { free(T.v); *relerr = 0; return 0; }                    /* no prefix survives the first levels: the plan has no leaves (an exact zero) */
-    long nu = dp ? T.n : 1; int per = (int)((probes + nu - 1) / nu); if (per < 2) per = 2;
+typedef struct { MosaicCtx *sx; const PePlan *P; const PePre *T; int dp, per; uint64_t seed; long nu, next; long double *mean, *var; long *succ; } PeProbes;
+static void *pe_probe_worker(void *a) {                                          /* the probes of the prefixes, taken one at a time by every thread */
+    PeProbes *X = (PeProbes *)a; MosaicCtx *sx = X->sx; MOSAIC_CUR(sx); const PePlan *P = X->P; int dp = X->dp, per = X->per; PeSt S;
     int *cand = (int *)xmalloc(sizeof(int) * (size_t)PE_MAXT);          /* the unpruned children of a level (256 KB: not on the stack) */
-    for (long u = 0; u < nu; u++) {
+    for (long u; (u = __atomic_fetch_add(&X->next, 1, __ATOMIC_RELAXED)) < X->nu; ) {
+        uint64_t rs = mix64(X->seed + (uint64_t)u); long nsucc = 0;
         pe_st_init(sx, &S, P);
-        if (dp) { for (int i = 0; i < dp; i++) { S.seq[i] = T.v[u].pre[i]; S.used[T.v[u].pre[i]]++; pe_place(&S, i, T.v[u].pre[i]); } S.d = dp; }
+        if (dp) { for (int i = 0; i < dp; i++) { S.seq[i] = X->T->v[u].pre[i]; S.used[X->T->v[u].pre[i]]++; pe_place(&S, i, X->T->v[u].pre[i]); } S.d = dp; }
         long double usum = 0, usq = 0;
         for (int pr = 0; pr < per; pr++) {
             long double wgt = 1; int dead = 0, d;
@@ -99,9 +91,30 @@ static long double pe_estimate_probes(MosaicCtx *sx, const PePlan *P, int probes
             S.d = dp;
         }
         long double mean = usum / per, sv = (usq / per - mean * mean) * per / (per - 1);      /* the sample variance of the probes of this prefix */
-        sum += mean; if (sv > 0) var += sv / per;
+        X->mean[u] = mean; X->var[u] = sv > 0 ? sv / per : 0; X->succ[u] = nsucc;
     }
-    free(cand); free(T.v);
+    free(cand); return NULL;
+}
+static long double pe_estimate_probes(MosaicCtx *sx, const PePlan *P, int probes, uint64_t seed, long *succ, double *relerr) {
+    PeSt S; long double sum = 0, var = 0; long nsucc = 0;
+    int dp = 0; PePre T; memset(&T, 0, sizeof T); T.plan = 0;
+    long target = probes < PE_EST_TARGET ? probes : PE_EST_TARGET;              /* ~one prefix per probe: the cost remains that of the probes */
+    for (int d = 1; d <= (P->m < 6 ? P->m : 6); d++) {                          /* depth of the prefixes: the first one with at least 'target' prefixes (but no more than 3 times as many) */
+        PePre U; memset(&U, 0, sizeof U); U.plan = 0; U.dp = d; U.cap_total = 3 * target; pe_st_init(sx, &S, P);
+        pe_dfs(sx, &S, pe_leaf_prefix, &U, NULL, d);
+        if (U.over) { free(U.v); break; }
+        free(T.v); T = U; dp = d; if (U.n >= target) break;
+    }
+    *relerr = 1e9; if (succ) *succ = 0;
+    if (dp && T.n == 0) { free(T.v); *relerr = 0; return 0; }                    /* no prefix survives the first levels: the plan has no leaves (an exact zero) */
+    long nu = dp ? T.n : 1; int per = (int)((probes + nu - 1) / nu); if (per < 2) per = 2;
+    PeProbes X = { sx, P, &T, dp, per, mix64(seed), nu, 0, (long double *)xmalloc(sizeof(long double) * (size_t)nu), (long double *)xmalloc(sizeof(long double) * (size_t)nu), (long *)xmalloc(sizeof(long) * (size_t)nu) };
+    int nth = THREADS > 0 ? THREADS : sys_ncpu(); if (nth > 64) nth = 64; if (nth > nu) nth = (int)nu;
+    SysThread th[64]; int nt = 0;
+    for (int t = 0; t < nth - 1; t++) if (!sys_thread_create(&th[nt], pe_probe_worker, &X)) nt++;
+    pe_probe_worker(&X); for (int t = 0; t < nt; t++) sys_thread_join(&th[t]);
+    for (long u = 0; u < nu; u++) { sum += X.mean[u]; var += X.var[u]; nsucc += X.succ[u]; }      /* in the order of the prefixes */
+    free(X.mean); free(X.var); free(X.succ); free(T.v);
     if (succ) *succ = nsucc;
     if (sum > 0) *relerr = (double)(sqrtl(var) / sum);
     return sum;
@@ -113,47 +126,49 @@ static long double pe_estimate_probes(MosaicCtx *sx, const PePlan *P, int probes
  * the last levels, and that made every random probe from the root die, are then evaluated, not guessed. The estimate is unbiased; R independent replicas give the mean and its error. */
 #define PE_SMC_MAXM 32                                                           /* the state of a particle is rebuilt at each level (O(m^2) per particle): only for the picks up to this length */
 #define PE_TAIL_NODES 2500                                                       /* nodes of the exact tail of a particle, on average */
-typedef struct { MosaicCtx *sx; const PePlan *P; uint64_t rs; int *cand; int *A, *B; long double *wt; int N, L; long long tail_nodes; double *Q, *Acc; int nt; } PeSmc;       /* Q: the proposal, per level and type (NULL = uniform); Acc: what the live particles of the round say about it */
+typedef struct { MosaicCtx *sx; const PePlan *P; int N, L, nt; const double *Q; } PeSmc;      /* what the replicas of a round share, only read; Q: the proposal, per level and type (NULL = uniform) */
+typedef struct { const PeSmc *Z; uint64_t rs; int *cand, *A, *B, *fin; long double *wt, e; } PeRep;   /* ONE replica: its generator and its buffers; after it, e = its estimate, fin = its particles
+                                                                                     and wt[i] = what particle i weighs in the sum (the paths that teach the proposal) */
 static uint64_t pe_rnd(uint64_t *rs) { *rs = *rs * 6364136223846793005ULL + 1442695040888963407ULL; return *rs >> 11; }       /* 53 random bits */
-static void pe_smc_load(PeSmc *Z, PeSt *S, const int *q, int d) {                  /* the state after the first d items of q */
+static void pe_smc_load(const PeSmc *Z, PeSt *S, const int *q, int d) {            /* the state after the first d items of q */
     pe_st_init(Z->sx, S, Z->P);
     for (int j = 0; j < d; j++) { S->seq[j] = q[j]; S->used[q[j]]++; pe_place(S, j, q[j]); }
     S->d = d;
 }
 /* from the state at depth d to the leaves: the number of (weighted) leaves below it, exactly if the search stays within 'nodes', otherwise by one random probe (unbiased). *used = nodes spent */
-static long double pe_smc_tail(PeSmc *Z, PeSt *S, int d, long long nodes, long long *used) {
-    MosaicCtx *sx = Z->sx; const PePlan *P = Z->P; long double T = 0; long long bud = nodes;
+static long double pe_smc_tail(PeRep *R, PeSt *S, int d, long long nodes, long long *used) {
+    MosaicCtx *sx = R->Z->sx; const PePlan *P = R->Z->P; long double T = 0; long long bud = nodes;
     if (!pe_dfs(sx, S, pe_leaf_count, &T, &bud, P->m)) { *used = nodes - bud; return T; }
     if (STOP | STOP_INT) return 0;
     *used = nodes; long double w = 1; int dd;
     for (dd = d; dd < P->m; dd++) {                                               /* the search ran out of nodes: one probe from here */
-        int nc = pe_children(Z->P, S, dd, Z->cand); if (nc == 0) { w = 0; break; }
-        int t = Z->cand[(int)(pe_rnd(&Z->rs) % (uint64_t)nc)]; S->seq[dd] = t; S->used[t]++; pe_place(S, dd, t); S->d = dd + 1; w *= nc;
+        int nc = pe_children(P, S, dd, R->cand); if (nc == 0) { w = 0; break; }
+        int t = R->cand[(int)(pe_rnd(&R->rs) % (uint64_t)nc)]; S->seq[dd] = t; S->used[t]++; pe_place(S, dd, t); S->d = dd + 1; w *= nc;
     }
     for (int j = d; j < dd && j < P->m; j++) S->used[S->seq[j]]--;
     S->d = d; return w;
 }
-static long double pe_smc_replica(PeSmc *Z) {
-    const PePlan *P = Z->P; int m = P->m, N = Z->N, L = Z->L; PeSt S; long double wbar = 1; int *A = Z->A, *B = Z->B; long double *wt = Z->wt;
-    memset(A, 0, sizeof(int) * (size_t)N * (size_t)m);
+static void pe_smc_replica(PeRep *R) {
+    const PeSmc *Z = R->Z; const PePlan *P = Z->P; int m = P->m, N = Z->N, L = Z->L; PeSt S; long double wbar = 1; int *A = R->A, *B = R->B; long double *wt = R->wt;
+    memset(A, 0, sizeof(int) * (size_t)N * (size_t)m); R->fin = A; R->e = 0;
     for (int d = 0; d < L; d++) {
         long double total = 0;
         for (int i = 0; i < N; i++) {
             int *q = A + (size_t)i * m; pe_smc_load(Z, &S, q, d);
-            int nc = pe_children(Z->P, &S, d, Z->cand);
+            int nc = pe_children(P, &S, d, R->cand);
             if (nc == 0) { wt[i] = 0; continue; }
             if (Z->Q) {                                                          /* the proposal: the children in proportion to Q[d][type]; the weight is 1/probability */
-                const double *Qd = Z->Q + (size_t)d * Z->nt; double sc = 0; for (int k = 0; k < nc; k++) sc += Qd[Z->cand[k]];
-                double r = sc * ((double)pe_rnd(&Z->rs) / 9007199254740992.0), acc = 0; int k = 0;
-                for (; k < nc - 1; k++) { acc += Qd[Z->cand[k]]; if (r < acc) break; }
-                q[d] = Z->cand[k]; wt[i] = sc / Qd[q[d]];
-            } else { q[d] = Z->cand[(int)(pe_rnd(&Z->rs) % (uint64_t)nc)]; wt[i] = nc; }
+                const double *Qd = Z->Q + (size_t)d * Z->nt; double sc = 0; for (int k = 0; k < nc; k++) sc += Qd[R->cand[k]];
+                double r = sc * ((double)pe_rnd(&R->rs) / 9007199254740992.0), acc = 0; int k = 0;
+                for (; k < nc - 1; k++) { acc += Qd[R->cand[k]]; if (r < acc) break; }
+                q[d] = R->cand[k]; wt[i] = sc / Qd[q[d]];
+            } else { q[d] = R->cand[(int)(pe_rnd(&R->rs) % (uint64_t)nc)]; wt[i] = nc; }
             total += wt[i];
         }
-        if (total <= 0) return 0;                                                /* the whole population died */
+        if (total <= 0) { R->fin = A; return; }                                  /* the whole population died */
         if (d + 1 == L) break;
         wbar *= total / N;
-        long double u = ((long double)pe_rnd(&Z->rs) + 1.0L) / 9007199254740993.0L, step = total / N, pos = u * step, acc = wt[0]; int src = 0;      /* systematic resampling */
+        long double u = ((long double)pe_rnd(&R->rs) + 1.0L) / 9007199254740993.0L, step = total / N, pos = u * step, acc = wt[0]; int src = 0;      /* systematic resampling */
         for (int i = 0; i < N; i++, pos += step) {
             while (acc < pos && src < N - 1) { src++; acc += wt[src]; }
             memcpy(B + (size_t)i * m, A + (size_t)src * m, sizeof(int) * (size_t)(d + 1));
@@ -165,25 +180,30 @@ static long double pe_smc_replica(PeSmc *Z) {
     for (int i = 0; i < N; i++) {                                                /* the exact tails */
         if (wt[i] <= 0) continue;
         pe_smc_load(Z, &S, A + (size_t)i * m, L); long long used = 0;
-        long double ci = wt[i] * pe_smc_tail(Z, &S, L, 8LL * PE_TAIL_NODES, &used); Z->tail_nodes += used; sum += ci;
-        if (Z->Acc && ci > 0) { const int *q = A + (size_t)i * m; for (int j = 0; j < L; j++) Z->Acc[(size_t)j * Z->nt + q[j]] += (double)ci; }       /* the paths that weigh in the sum teach the proposal */
+        wt[i] *= pe_smc_tail(R, &S, L, 8LL * PE_TAIL_NODES, &used); sum += wt[i];
     }
-    return wbar * sum / N;
+    R->fin = A; R->e = wbar * sum / N;
+}
+typedef struct { PeRep *rep; int n, next; } PeRound;
+static void *pe_round_worker(void *a) {                                          /* the replicas of a round, taken one at a time by every thread */
+    PeRound *X = (PeRound *)a; MOSAIC_CUR(X->rep[0].Z->sx);
+    for (int r; (r = __atomic_fetch_add(&X->next, 1, __ATOMIC_RELAXED)) < X->n; ) pe_smc_replica(&X->rep[r]);
+    return NULL;
 }
 static double pe_now(void) { return sys_now(); }
 /* the length K of the exact tail: the longest whose search costs about PE_TAIL_NODES nodes from random live prefixes. *cost = nodes of that tail (on average) */
-static int pe_smc_pick_tail(PeSmc *Z, double *cost) {
-    const PePlan *P = Z->P; int m = P->m, best = 1; PeSt S; *cost = 1;
+static int pe_smc_pick_tail(PeRep *R, double *cost) {
+    const PeSmc *Z = R->Z; const PePlan *P = Z->P; int m = P->m, best = 1; PeSt S; *cost = 1;
     for (int K = 1; K < m && K <= 16; K++) {
         int depth = m - K, got = 0; long double nodes = 0;
         for (int att = 0; att < 60 && got < 6; att++) {
             pe_st_init(Z->sx, &S, P); int alive = 1;
             for (int d = 0; d < depth; d++) {
-                int nc = pe_children(Z->P, &S, d, Z->cand); if (!nc) { alive = 0; break; }
-                int t = Z->cand[(int)(pe_rnd(&Z->rs) % (uint64_t)nc)]; S.seq[d] = t; S.used[t]++; pe_place(&S, d, t); S.d = d + 1;
+                int nc = pe_children(P, &S, d, R->cand); if (!nc) { alive = 0; break; }
+                int t = R->cand[(int)(pe_rnd(&R->rs) % (uint64_t)nc)]; S.seq[d] = t; S.used[t]++; pe_place(&S, d, t); S.d = d + 1;
             }
             if (!alive) continue;
-            long long used = 0; pe_smc_tail(Z, &S, depth, 20LL * PE_TAIL_NODES, &used); nodes += used; got++;
+            long long used = 0; pe_smc_tail(R, &S, depth, 20LL * PE_TAIL_NODES, &used); nodes += used; got++;
         }
         if (got < 3) break;                                                      /* too few live prefixes at this depth: a longer tail would not be calibrated */
         if (nodes / got > PE_TAIL_NODES) break;
@@ -192,41 +212,60 @@ static int pe_smc_pick_tail(PeSmc *Z, double *cost) {
     return best;
 }
 /* the proposal of the next round: the types in proportion to what the paths that weigh in the sum chose at that level (cross-entropy method), mixed with the uniform choice so that no child is ever excluded */
-static void pe_smc_adapt(PeSmc *Z) {
+static void pe_smc_adapt(const PeSmc *Z, double *Q, double *Acc) {
     const PePlan *P = Z->P;
     for (int d = 0; d < Z->L; d++) {
-        double tot = 0; double *Qd = Z->Q + (size_t)d * Z->nt, *Ad = Z->Acc + (size_t)d * Z->nt; int na = P->nallow[d];
+        double tot = 0; double *Qd = Q + (size_t)d * Z->nt, *Ad = Acc + (size_t)d * Z->nt; int na = P->nallow[d];
         for (int k = 0; k < na; k++) tot += Ad[P->allow[d][k]];
         for (int k = 0; k < na; k++) { int t = P->allow[d][k]; Qd[t] = tot > 0 ? 0.75 * Ad[t] / tot + 0.25 / na : 1.0 / na; }
         for (int k = 0; k < na; k++) Ad[P->allow[d][k]] = 0;
     }
 }
 /* *relerr = the relative standard error of the returned estimate (1e9 if it could not be estimated). work = about this many evaluations of the rules in the first round; wmax = the
- * evaluations of all the rounds, *used those of the rounds made (the rounds stop on a count of work, not on the clock, so the same file always gives the same number) */
-static long double pe_estimate(MosaicCtx *sx, const PePlan *P, long work, uint64_t seed, double *relerr, double wmax, double *used) {
+ * evaluations of all the rounds, *used those of the rounds made (the rounds stop on a count of work and on the values, never on the clock, so the same file always gives the
+ * same number). The rounds stop at an error of 2 %, or, when fit > 0, as soon as the plan is clearly below fit leaves (the set will be collected in memory, where it is counted
+ * exactly: the estimate only chooses memory or on the fly, and the size of the units): from the second round (the first with an adapted proposal: the first round can miss the
+ * rare big paths), with an error of at most PE_EST_COARSE and the estimate plus three times its error below fit. The 8 replicas of a round run in parallel (MosaicOptions.threads),
+ * each with its generator, fixed by (seed, round, replica): the estimate is the same with any number of threads */
+#define PE_EST_COARSE 0.10
+static long double pe_estimate(MosaicCtx *sx, const PePlan *P, long work, uint64_t seed, double *relerr, double wmax, double *used, long double fit) {
     int m = P->m; *relerr = 1e9; long double best_mean = 0; *used = (double)work;
     if (m > PE_SMC_MAXM) {
         long na = 0; for (int i = 0; i < m; i++) na += P->nallow[i]; long probes = work / (na > 0 ? na : 1); if (probes > 30000) probes = 30000; if (probes < 2000) probes = 2000;
         long succ = 0; double re; long double e = pe_estimate_probes(sx, P, (int)probes, seed, &succ, &re); *relerr = e <= 0 ? re : (succ < 300 ? 1e9 : re); return e;
     }
     enum { R = 8 };
-    PeSmc Z; memset(&Z, 0, sizeof Z); Z.sx = sx; Z.P = P; Z.rs = seed * 6364136223846793005ULL + 1442695040888963407ULL; Z.nt = P->D->nt;
-    Z.cand = (int *)xmalloc(sizeof(int) * (size_t)PE_MAXT);
-    double tcost; int K = pe_smc_pick_tail(&Z, &tcost); Z.L = m - K; if (Z.L < 1) Z.L = 1;
+    PeSmc Z; memset(&Z, 0, sizeof Z); Z.sx = sx; Z.P = P; Z.nt = P->D->nt;
+    PeRep rep[R]; memset(rep, 0, sizeof rep); double *Q = NULL, *Acc = NULL;
+    for (int r = 0; r < R; r++) { rep[r].Z = &Z; rep[r].cand = (int *)xmalloc(sizeof(int) * (size_t)PE_MAXT); }
+    rep[0].rs = seed * 6364136223846793005ULL + 1442695040888963407ULL;
+    double tcost; int K = pe_smc_pick_tail(&rep[0], &tcost); Z.L = m - K; if (Z.L < 1) Z.L = 1;
     if ((double)Z.L * Z.nt <= 8e6) {                                             /* the adaptive proposal (16 MB at most) */
-        Z.Q = (double *)xmalloc(sizeof(double) * (size_t)Z.L * (size_t)Z.nt); Z.Acc = (double *)xcalloc((size_t)Z.L * (size_t)Z.nt, sizeof(double));
-
-        for (int d = 0; d < Z.L; d++) for (int t = 0; t < Z.nt; t++) Z.Q[(size_t)d * Z.nt + t] = 1.0;
+        Q = (double *)xmalloc(sizeof(double) * (size_t)Z.L * (size_t)Z.nt); Acc = (double *)xcalloc((size_t)Z.L * (size_t)Z.nt, sizeof(double));
+        for (int d = 0; d < Z.L; d++) for (int t = 0; t < Z.nt; t++) Q[(size_t)d * Z.nt + t] = 1.0;
+        Z.Q = Q;
     }
     long na = 0; for (int i = 0; i < Z.L; i++) na += P->nallow[i];
+    int nth = THREADS > 0 ? THREADS : sys_ncpu(); if (nth > R) nth = R;
     long double rmean[6]; double rvar[6], rw[6]; int rdead[6]; int nr = 0; int mult[6] = { 1, 1, 2, 4, 8, 16 }; *used = 0;
     for (int round = 0; round < 6; round++) {
-        long N = (long)((double)work * mult[round] / (R * ((double)na + tcost))); if (N < 32) N = 32; if ((long long)N * m > 20000000LL) N = 20000000L / m;
-        Z.N = (int)N; Z.A = (int *)xmalloc(sizeof(int) * (size_t)N * (size_t)m); Z.B = (int *)xmalloc(sizeof(int) * (size_t)N * (size_t)m); Z.wt = (long double *)xmalloc(sizeof(long double) * (size_t)N);
-
-        long double e[R], sum = 0; double t1 = pe_now(); int dead = 0;
-        for (int r = 0; r < R; r++) { e[r] = pe_smc_replica(&Z); sum += e[r]; dead += e[r] <= 0; }
-        free(Z.A); free(Z.B); free(Z.wt);
+        long N = (long)((double)work * mult[round] / (R * ((double)na + tcost))); if (N < 32) N = 32; if ((long long)N * m > 20000000LL / R) N = 20000000L / R / m;   /* (the R replicas side by side: 160 MB at most) */
+        Z.N = (int)N;
+        for (int r = 0; r < R; r++) {
+            rep[r].rs = mix64(seed ^ ((uint64_t)(round * R + r) << 32));   /* the generator of the replica: fixed by (seed, round, replica) */
+            rep[r].A = (int *)xmalloc(sizeof(int) * (size_t)N * (size_t)m); rep[r].B = (int *)xmalloc(sizeof(int) * (size_t)N * (size_t)m); rep[r].wt = (long double *)xmalloc(sizeof(long double) * (size_t)N);
+        }
+        double t1 = pe_now(); PeRound X = { rep, R, 0 }; SysThread th[R]; int nt = 0;
+        for (int t = 0; t < nth - 1; t++) if (!sys_thread_create(&th[nt], pe_round_worker, &X)) nt++;
+        pe_round_worker(&X); for (int t = 0; t < nt; t++) sys_thread_join(&th[t]);
+        long double e[R], sum = 0; int dead = 0;
+        for (int r = 0; r < R; r++) {                                            /* in the order of the replicas: the sums are the same with any number of threads */
+            e[r] = rep[r].e; sum += e[r]; dead += e[r] <= 0;
+            for (int i = 0; Acc && e[r] > 0 && i < N; i++) if (rep[r].wt[i] > 0) {   /* the paths that weigh in the sum teach the proposal */
+                const int *q = rep[r].fin + (size_t)i * m; for (int j = 0; j < Z.L; j++) Acc[(size_t)j * Z.nt + q[j]] += (double)rep[r].wt[i];
+            }
+            free(rep[r].A); free(rep[r].B); free(rep[r].wt);
+        }
         long double mean = sum / R; long double v = 0; for (int r = 0; r < R; r++) v += (e[r] - mean) * (e[r] - mean);
         rmean[nr] = mean; rvar[nr] = (double)(v / (R - 1) / R); rw[nr] = (double)N; rdead[nr] = dead; nr++;
         if (PE_STATS) { mosaic_msg_tag(sx, MOSAIC_LEVEL_INFO, 0); mosaic_msg(sx, "[est] round %d: L=%d K=%d N=%ld tail~%.0f nodes, %.2fs, replicas:", round, Z.L, m - Z.L, N, tcost, pe_now() - t1); for (int r = 0; r < R; r++) mosaic_msg(sx, " %.3Lg", e[r]); mosaic_msg(sx, "\n"); }
@@ -238,10 +277,12 @@ static long double pe_estimate(MosaicCtx *sx, const PePlan *P, long work, uint64
         if (pm > 0 && ndead * 4 >= (nr - first) * R) pre = pre > 0.5 ? pre : 0.5;       /* a quarter of the replicas found nothing: the mean rests on a few rare paths */
         *relerr = pre; best_mean = (long double)pm;
         *used += (double)work * mult[round];
-        if (pre <= 0.02 || (STOP | STOP_INT) || round == 5 || *used + (double)work * mult[round + 1] > wmax) break;
-        if (Z.Q) pe_smc_adapt(&Z);
+        int small = fit > 0 && nr > 1 && pre <= PE_EST_COARSE && pm * (1 + 3 * pre) < fit;      /* clearly collected in memory: no need of more precision */
+        if (pre <= 0.02 || small || (STOP | STOP_INT) || round == 5 || *used + (double)work * mult[round + 1] > wmax) break;
+        if (Q) pe_smc_adapt(&Z, Q, Acc);
     }
-    free(Z.cand); free(Z.Q); free(Z.Acc); return best_mean;
+    for (int r = 0; r < R; r++) free(rep[r].cand);
+    free(Q); free(Acc); return best_mean;
 }
 /* the total of the candidates of the plans PE_PLANS[0..PE_NP) from what pe_count found for each, and how reliable it is (PE_NCAND_EST, PE_NCAND_RELERR): asked for the picks
  * generated on the fly only, because the picks collected in memory are counted */
@@ -262,10 +303,12 @@ static long double pe_count_summary(MosaicCtx *sx) {
 #define PE_EST_TIME 30.0                                                          /* seconds for the estimates of all the plans */
 #define PE_EST_MIN 0.25
 #define PE_EST_MAX 12.0
+static long double pe_ram_limit(MosaicCtx *sx) { return RAM_BUDGET ? (long double)(RAM_BUDGET > RAM_USED ? RAM_BUDGET - RAM_USED : 0) / 160.0L : 3e7L; }   /* the strings a set of picks may keep in memory (~160 bytes each: two copies during the collection) */
 static void pe_count(MosaicCtx *sx) {
     long long budget_total = 4000000LL;                                          /* nodes explored for an exact count (about 1-2 s); beyond that, estimate */
     if (sx->pe_budget_opt > 0) budget_total = sx->pe_budget_opt;
     double spent = 0;                                                            /* seconds (of work) spent on the estimates so far */
+    long double fit = PLAN_FORCE == PLAN_LAZY_SET ? 0 : pe_ram_limit(sx) / PE_NP;  /* below it a plan is clearly collected, whatever set takes it (the plans of a set add up to less than the limit) */
     for (int p = 0; p < PE_NP; p++) {
         PePlan *P = (PePlan *)PE_PLANS[p]; PeSt S; pe_st_init(sx, &S, P); long double leaves = 0;
         long long budget = budget_total > 0 ? budget_total : 0, b0 = budget;
@@ -278,7 +321,7 @@ static void pe_count(MosaicCtx *sx) {
         else {
             double cap = (PE_EST_TIME - spent) / (PE_NP - p); if (cap < PE_EST_MIN) cap = PE_EST_MIN; if (cap > PE_EST_MAX) cap = PE_EST_MAX;
             long work = cap < 2.0 ? (long)(PE_EST_WORK * cap / 2.0) : PE_EST_WORK; double used = 0;
-            double re = 0; leaves = pe_estimate(sx, P, work, (uint64_t)p + 1, &re, cap * PE_EST_SEC, &used); budget_total = 0; spent += used / PE_EST_SEC;
+            double re = 0; leaves = pe_estimate(sx, P, work, (uint64_t)p + 1, &re, cap * PE_EST_SEC, &used, P->combos > 0 ? fit / P->combos : 0); budget_total = 0; spent += used / PE_EST_SEC;
             P->est_kind = 1; P->relerr = re > 1e8 ? 1.0 : re;
             if (leaves <= 0 && re == 0) { P->est_kind = 0; P->relerr = 0; }        /* the plan has no leaves: an exact zero */
             else if (leaves <= 0 || re > 0.30) { P->est_kind = 2; P->est_bad = 1; }      /* nothing found, or an error beyond 30 %: unreliable estimate */
@@ -486,7 +529,7 @@ static int pe_fill_sets(MosaicCtx *sx) {                                      /*
     int stream_i = -1;
     for (int i = 0; i < NSETS; i++) if (PICK_NAME[i] && (!OFF[i] || cite_by(sx, i, NULL, 0))) {
         long double cnt; int guess; pe_set_plans(sx, i, sub, &cnt, &guess);
-        long double limit = RAM_BUDGET ? (long double)(RAM_BUDGET > RAM_USED ? RAM_BUDGET - RAM_USED : 0) / 160.0L : 3e7L;      /* ~160 bytes per string in memory (two copies during the collection) */
+        long double limit = pe_ram_limit(sx);
         int want = PLAN_FORCE == PLAN_LAZY_SET ? PLAN_FORCE_SET == i : (PLAN_FORCE == PLAN_ALL_RAM ? 0 : (cnt > limit || guess));      /* a count that is only a guess is no reason to collect: the walk could be endless */
         int elig = !STREAM_ACTIVE && stream_i < 0 && !OFF[i] && !ISFLOATING[i] && UNION_GROUP[i] < 0 && !COMPOSITE[i] && NEL[i] == 0;
         if (want && elig) { stream_i = i; continue; }
