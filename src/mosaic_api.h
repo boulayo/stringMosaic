@@ -90,7 +90,7 @@ MosaicCtx *mosaic_new(const MosaicOptions *o) {
 void mosaic_set_test_options(MosaicCtx *sx, const MosaicTestOptions *t) {
     if (!sx || !t) return;
     sx->tx_force = t->text_index_mode;
-    sx->pe_budget_opt = t->pick_budget; sx->pe_unitsize_opt = (long double)t->pick_unit_size; PE_STATS = t->pick_stats; PE_STRICT = t->pick_strict; PE_NOPRUNE = t->pick_no_prune; PE_NOABSORB = t->pick_no_absorb;
+    sx->pe_budget_opt = t->pick_budget; sx->pe_unitsize_opt = (long double)t->pick_unit_size; sx->pe_seed_opt = t->pick_seed; PE_STATS = t->pick_stats; PE_STRICT = t->pick_strict; PE_NOPRUNE = t->pick_no_prune; PE_NOABSORB = t->pick_no_absorb;
     free(sx->pd_dir); sx->pd_dir = opt_dup(t->dump_corpus);
 }
 void mosaic_free(MosaicCtx *sx) { if (!sx) return; mosaic_release(sx); if (mosaic_tls_cur == sx) mosaic_tls_cur = NULL; free(sx); }

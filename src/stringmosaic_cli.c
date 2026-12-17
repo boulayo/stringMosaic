@@ -186,7 +186,7 @@ static const Opt OPTS[] = {
     { NULL, NULL, "the options for the tests of the module (stringmosaic_testing.h):" },
     { "--text-mode", "1|2", "the sorted index (1) or the positional mode (2) of text(...)" },
     { "--pick-budget", "N", NULL }, { "--pick-unit-size", "X", NULL }, { "--pick-stats", "", NULL }, { "--pick-strict", "", NULL }, { "--pick-no-prune", "", NULL },
-    { "--pick-no-absorb", "", "the knobs of the picks" },
+    { "--pick-no-absorb", "", NULL }, { "--pick-seed", "N", "the knobs of the picks" },
     { "--twice", "", NULL }, { "--contexts", "N", "the whole run of --list, --count or --dump in two contexts one after the other, or in N contexts in N threads at once: the results must be the same (else exit code 3)" },
     { "--parse-dump", "", "what the readers built from the file and the messages, deterministically (one thread and 256 MB unless given)" },
     { "--parse-ast", "FILE", "every line START TEXT of FILE read by the parser of the syntax tree: the tree, its canonical text and the round trip, or the error" },
@@ -239,6 +239,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(s, "--pick-strict")) a.t.pick_strict = 1;
         else if (!strcmp(s, "--pick-no-prune")) a.t.pick_no_prune = 1;
         else if (!strcmp(s, "--pick-no-absorb")) a.t.pick_no_absorb = 1;
+        else if (!strcmp(s, "--pick-seed")) a.t.pick_seed = (uint64_t)num(s, v, MOSAIC_NUM_WHOLE, 0, 1e18L);
         else if (!strcmp(s, "--sets")) a.file = v;
         else if (!strcmp(s, "--set")) a.only = v;
         else if (!strcmp(s, "--out")) a.outp = v;

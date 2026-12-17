@@ -321,7 +321,7 @@ static void pe_count(MosaicCtx *sx) {
         else {
             double cap = (PE_EST_TIME - spent) / (PE_NP - p); if (cap < PE_EST_MIN) cap = PE_EST_MIN; if (cap > PE_EST_MAX) cap = PE_EST_MAX;
             long work = cap < 2.0 ? (long)(PE_EST_WORK * cap / 2.0) : PE_EST_WORK; double used = 0;
-            double re = 0; leaves = pe_estimate(sx, P, work, (uint64_t)p + 1, &re, cap * PE_EST_SEC, &used, P->combos > 0 ? fit / P->combos : 0); budget_total = 0; spent += used / PE_EST_SEC;
+            double re = 0; leaves = pe_estimate(sx, P, work, (uint64_t)p + 1 + sx->pe_seed_opt * 0x9E3779B97F4A7C15ULL, &re, cap * PE_EST_SEC, &used, P->combos > 0 ? fit / P->combos : 0); budget_total = 0; spent += used / PE_EST_SEC;
             P->est_kind = 1; P->relerr = re > 1e8 ? 1.0 : re;
             if (leaves <= 0 && re == 0) { P->est_kind = 0; P->relerr = 0; }        /* the plan has no leaves: an exact zero */
             else if (leaves <= 0 || re > 0.30) { P->est_kind = 2; P->est_bad = 1; }      /* nothing found, or an error beyond 30 %: unreliable estimate */

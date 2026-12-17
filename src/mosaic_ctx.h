@@ -37,7 +37,7 @@ typedef struct MosaicCtx {
     char *base_dir;                                          /* MosaicOptions.base_dir (a copy): where the relative paths of file(...) and text(...) start */
     char *opt_renders, *opt_default_renders;                 /* MosaicOptions.renders / default_renders (copies) */
     uint64_t ram_opt;                                        /* MosaicOptions.ram_budget: bytes; 0 = automatic */
-    int threads; long long pe_budget_opt; long double pe_unitsize_opt; int pe_stats;   /* MosaicOptions.threads and the test knobs of the picks */
+    int threads; long long pe_budget_opt; long double pe_unitsize_opt; int pe_stats; uint64_t pe_seed_opt;   /* MosaicOptions.threads and the test knobs of the picks */
     int trace;                                               /* MosaicOptions.trace: the hash functions keep the string they were computed from (mosaic_explain) */
     MhCpu hash;                                              /* the compressions of the hash functions, chosen once by mosaic_new (MosaicOptions.cpu_portable) */
     char used_sets_file[4096];                               /* the sets file that was read (the view shows it) */

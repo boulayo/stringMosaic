@@ -15,6 +15,7 @@ typedef struct MosaicTestOptions {
     int         pick_strict;      /* 1 = an uncertain value at a leaf of a pick is an error (a bug of the pruning) */
     int         pick_no_prune;    /* 1 = no pruning in the inner nodes of a pick */
     int         pick_no_absorb;   /* 1 = no absorption of the admitted sets */
+    uint64_t    pick_seed;        /* another seed for the estimates of the picks (0 = the fixed one): to measure how often their error holds */
     const char *dump_corpus;      /* a folder (NULL: none): every sets text the context reads is copied into it, with the data files it names (mosaic_pdump.h, tests/collect_corpus.py) */
 } MosaicTestOptions;
 void mosaic_set_test_options(MosaicCtx *c, const MosaicTestOptions *t);   /* before mosaic_build */
