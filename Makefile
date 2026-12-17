@@ -10,7 +10,9 @@ CC    ?= cc
 PYTHON ?= python3
 OPT   ?= -O2
 BUILD ?= build$(SAN:%=-%)
-W      = -std=gnu11 -Wall -Wextra -I$(D)include
+# -falign-functions=64: every function starts on 64 bytes, so the speed of the hot loops does not change with where the other functions fall (one thread
+# of the composition moved by up to 19% with a change elsewhere, measured)
+W      = -std=gnu11 -Wall -Wextra -falign-functions=64 -I$(D)include
 ifeq ($(SAN),asan)
 OPT    = -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer
 else ifeq ($(SAN),tsan)

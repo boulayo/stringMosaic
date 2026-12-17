@@ -15,6 +15,8 @@ The module is one C file, `src/stringmosaic.c`, which includes all the others, a
   program writes `#include "stringmosaic.h"`.
 - **make**: `make` in the folder of the module builds `build/libstringmosaic.a` (and the tool); the program links it with `-lm -lpthread`. No
   `-march` is needed: the parallel work takes every core, and the SHA instructions of the CPU are chosen at run time (`-march=native` was measured: no gain).
+  The `Makefile` and CMake compile with `-falign-functions=64`: every function starts on 64 bytes, so the speed of the composition does not change with where
+  the rest of the code falls (without it a change elsewhere moved one thread by up to 19%). Add it also when you compile the module the shortest way.
 - **CMake**: the `CMakeLists.txt` of the module defines the library `stringmosaic`, which carries its include folder with it. A program adds the folder of the
   module, or downloads it:
 
