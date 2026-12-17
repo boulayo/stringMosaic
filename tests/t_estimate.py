@@ -64,6 +64,12 @@ m = re.search(r'^candidates: (\d+)', r.stdout, re.M); e = re.search(r'error abou
 dev = abs(int(m.group(1)) - exact) / exact if m else 1e9
 check('a long pick whose rule few probes satisfy: the estimate is declared unreliable, or within three times its error (%.0f%% off)' % (100 * dev),
       r.returncode == 0 and m and ('UNRELIABLE' in r.stderr or (e and dev <= 3 * max(int(e.group(1)), 1) / 100.0)), (r.stdout[-100:], r.stderr[-300:]))
+# the lookahead of the joint conditions (count(*) in {...} per KIND): with an order of the pool several kinds are open at once, and the objects they still need add up;
+# the exact count of 3 cards in each of 2 suits (C(13, 3)^2 * C(4, 2) = 490776) must prune as much as today (14.0 million nodes; taking the largest need instead of
+# the sum explores 19.5 million: mut_pickset.py, lookahead_need_not_summed, which the estimates found only by chance)
+PS6 = '[value] {A, K, Q, J, 10, 9, 8, 7, 6, 5, 4, 3, 2}\n[suit] {h, d, c, s}\n[hand] pick 6 from cross(value, suit)\n  where count(*) in {0, 3} per suit\n  sep {" "}\n  where ascending(idx)\n'
+r = run(PS6, '--pick-budget', '100000000', '--pick-stats'); m = re.search(r'(\d+) weighted leaves, (\d+) nodes explored', r.stderr)
+check('the lookahead adds up what every open suit still needs: 490776 picks, at most 16 million nodes explored (%s)' % (m and m.group(2)), m and int(m.group(1)) == 490776 and int(m.group(2)) <= 16000000, r.stderr[-300:])
 # V5-b: the replicas of a round of the estimate (and the probes of a long pick) run in parallel, each with its own generator: the estimate is the same with any number of threads;
 # a set that is generated on the fly keeps the precision of the estimate (2 %), and one that is clearly collected in memory is counted exactly
 def stats(text, *knobs):
