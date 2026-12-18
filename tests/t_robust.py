@@ -63,5 +63,32 @@ for enc in ('utf-16', 'utf-16-be'):
     for src in ('file(w16.txt)', 'text("w16.txt", max = 3)'):
         r = run(['--sets', w('s.txt', '[w] %s\n' % src), '--count'])
         check('%s in %s: a clear error' % (src, enc.upper()), r.returncode == 2 and '(%s): the file is UTF-16\n' % os.path.join(WORK, 'w16.txt') in r.stderr, 'rc=%d %s' % (r.returncode, r.stderr[-300:]))
+# ---- the bugs of the review of the language (DA_FARE.md of the branch, BG1 ... BG8): the candidates, or a clear error, never a crash or a silent cut
+def cands(text, *extra):
+    r = run(['--sets', w('s.txt', text), '--threads', '1'] + list(extra)); return r.stdout.split('\n')[:-1], r
+for name, text, want in (
+        ('BG1: a piece of the candidate named by its sep line stays a piece', '[a] {x, y}\n[s] {-}\n[b] cross(a, s)\n  sep s\n', ['x--', 'y--']),
+        ('BG1: ... by its tail line', '[a] {x, y}\n[s] {-}\n[b] cross(a, s)\n  tail s\n', ['x--', 'y--']),
+        ('BG1: ... by count(in a) in its where line', '[a] {x, y}\n[b] {1}\n[c] cross(a, b)\n  where count(in a) = 1\n', ['x1', 'y1']),
+        ('BG4: a cross of optional components used by another set has the empty concatenation, as the candidate', '[a] {x}\n[b] {1}\n[c] cross(a?, b?)\n[z] {q}\n', ['q', '1q', 'xq', 'x1q']),
+        ('BG4: ... with its tail alone', '[a] {x}\n[c] cross(a?)\n  tail {!}\n[z] {q}\n', ['!q', 'x!q']),
+        ('BG5: a set switched off uses no set: the one it names stays a piece', '[a] {x}\n[c]! {z}\n  where in a\n', ['x']),
+        ('BG5: a pick switched off is not made: its pool stays a piece', '[p] {x, y}\n[h]! pick 2 from p\n', ['x', 'y']),
+        ('BG8: \\u{X} without quotes in a list', '[a] {\\u{1F600}, \\u{e9}x}\n', ['\U0001F600', '\u00e9x']),
+        ('lowercase of U+0130 is i, the simple mapping of Unicode', '[a] {\u0130x} lowercase only\n', ['ix'])):
+    got, r = cands(text); check(name, r.returncode == 0 and got == want, repr((got, r.stderr[-200:])))
+for name, text, want in (
+        ('BG2: distinct() without its set', '[c] distinct()\n', "'distinct': wrong number of arguments"),
+        ('BG2: distinct with two sets', '[a] {x}\n[c] distinct(a, nosuch)\n', "'distinct': wrong number of arguments"),
+        ('BG5: every set switched off', '[a]! {x}\n[b]! {y}\n', 'every set of the file is switched off'),
+        ('BG5: a sign written twice', '[a]?? {x}\n', 'syntax error')):
+    r = run(['--sets', w('s.txt', text)]); check(name + ': a clear error', r.returncode == 2 and want in r.stderr and sane(r), r.stderr[-200:])
+r = run(['--sets', w('s.txt', '[d] {range(0, 9)}\n[c] cross(' + ', '.join(['d'] * 25) + ')\n'), '--count'])
+check('BG6: a count beyond 2^64 is written without false digits', r.returncode == 0 and 'candidates: 1e25\n' in r.stdout, r.stdout[-200:])
+r = run(['--sets', w('s.txt', '[r] {range(1, 100000)}\n[c] cross(r, r, r)\n  where len = 3\n'), '--count'])
+check('BG3: a rough estimate where the conditions leave out whole parts: the exact count (729), not about 9', r.returncode == 0 and 'candidates: 729\n' in r.stdout, r.stdout[-200:] + r.stderr[-300:])
+r = run(['--sets', w('s.txt', '[r] {range(1, 3000)}\n[c] cross(r, r)\n  where matches "^29992999$"\n'), '--count', '--count-limit', '10'])
+check('an upper bound is written fewer than N on stdout', r.returncode == 0 and 'candidates: fewer than ' in r.stdout, r.stdout[-200:])
+
 import shutil; shutil.rmtree(WORK, ignore_errors=True)
 print('\n=== %d OK, %d FAIL ===' % (ok, bad)); sys.exit(1 if bad else 0)
