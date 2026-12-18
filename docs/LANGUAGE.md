@@ -2935,8 +2935,11 @@ pad(count(in v) + 4, 0)
   the number of its concatenations, before the variants). When that number is at most `--count-limit` (default 1e8) the candidates are composed, in parallel, and counted: N is
   **exact**, and it takes a few seconds at most. Beyond it N is an **estimate** from a sample of the candidates (a fixed seed: the same file gives the same number), printed as
   `about 1.2e9` with the sample and the error (`error about 3%`, with the error of the number before them when that is an estimate too); the sample of a set generated on
-  the fly is spread over all of it, and when no candidate of the sample passes N is an upper bound (`fewer than 1.8e6`). `--count-exact` asks for the exact number however
-  long it takes, `--count-sample N` changes the size of the sample (default 1e6).
+  the fly is spread over all of it, and when no candidate of the sample passes N is an upper bound (`fewer than 1.8e6`). When the estimate is rough (an error above 5%, or
+  an upper bound) the candidates are composed and counted once more, with the work of 16 samples: the conditions often leave out whole parts of the candidates, and then the
+  exact number is cheap however many come before them. When the sample decides most of the candidates through the parts left out whole, but what passes is in units composed
+  only at their start, the note says that the error cannot be measured. `--count-exact` asks for the exact number however long it takes, `--count-sample N` changes the size
+  of the sample (default 1e6).
   Without a window, without `where` lines and without functions of the candidate nothing is composed: the count is a closed form, as fast as ever; when that is an estimate too (the functions or the `where` lines
   of a streamed set, measured on a sample of its elements spread over all of it: a file of more than 4000 lines, or a set generated on the fly; the sample is an estimate also
   when every element of it gives exactly one variant, as with `capitalize only`), the note says it with the error of the sample (`the count is an estimate, error about 2%`), and
