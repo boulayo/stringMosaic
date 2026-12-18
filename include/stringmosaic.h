@@ -128,7 +128,7 @@ typedef struct MosaicCountResult {
     int      filtered;        /* 1: there is a window or a condition, so after can be less than before (or counted is 1); 0: after == before */
     int      functions;       /* 1: the candidate has functions: after counts their variants, and can be more than before */
     int      estimated;       /* 1: after is an estimate with relative standard error relerr */
-    double   relerr;          /* relative standard error of after (0 when exact) */
+    double   relerr;          /* relative standard error of after (0 when exact; 1e9 when it cannot be measured) */
     uint64_t sample;          /* an estimate: the candidates the sample decided (passed or left out; before the functions of the candidate) ... */
     long     sample_units;    /* ... in this many units of work */
     int      before_estimated;/* 1: before is itself an estimate (picks, a streamed set measured on a sample); relerr already includes its error */

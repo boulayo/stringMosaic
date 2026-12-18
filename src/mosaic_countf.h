@@ -10,24 +10,29 @@
  * passed per candidate, which counts once however many variants it gave); its error comes from how much that fraction changes from unit to unit; when none passed, the answer is an
  * upper bound. When the sample covers every unit entirely the answer is exact. Included by stringmosaic.c, after mosaic_compose.h. */
 
-typedef struct { CmRun run; uint64_t pass, skip, work, cap; long *next, n; } CfRun;    /* one thread (the composer's callbacks get it: run comes first) */
+typedef struct { CmRun run; uint64_t pass, skip, work, cap, *gwork; long *next, n; int *over; } CfRun;    /* one thread (the composer's callbacks get it: run comes first); gwork, over: a count with a budget */
 static void cf_cap(CfRun *r) { if (r->cap && r->work >= r->cap) mosaic_composer_stop(r->run.k); }   /* the sample of a unit is full (the stream ends it too) */
 static void cf_cand(void *u, const char *s, int len) { (void)s; (void)len; CfRun *r = (CfRun *)u; r->pass++; r->work++; cf_cap(r); }
 static void cf_skip(void *u, uint64_t n) { CfRun *r = (CfRun *)u; r->skip += n; r->work++; cf_cap(r); }
 static void *cf_worker(void *a) {
     CfRun r = *(CfRun *)a; MosaicCtx *sx = r.run.sx; MOSAIC_CUR(sx);     /* the counters on the stack of the thread, not side by side with the other workers' */
     if (!cm_run_open(sx, &r.run, cf_cand, cf_skip)) return NULL;
-    for (long u; !STOP && (u = __atomic_fetch_add(r.next, 1, __ATOMIC_RELAXED)) < r.n; ) cm_run_unit(&r.run, u);
+    for (long u; !STOP && !__atomic_load_n(r.over, __ATOMIC_RELAXED) && (u = __atomic_fetch_add(r.next, 1, __ATOMIC_RELAXED)) < r.n; ) {
+        uint64_t w0 = r.work; cm_run_unit(&r.run, u);
+        if (r.cap && (r.work >= r.cap || __atomic_add_fetch(r.gwork, r.work - w0, __ATOMIC_RELAXED) >= r.cap)) __atomic_store_n(r.over, 1, __ATOMIC_RELAXED);   /* the budget is spent */
+    }
     cm_run_close(&r.run); ((CfRun *)a)->pass = r.pass; ((CfRun *)a)->skip = r.skip;
     return NULL;
 }
-/* every unit, in parallel: the candidates that pass */
-static long double cf_exact(MosaicCtx *sx, uint64_t *skipped) {
-    long n = sx->cplan.nunits, next = 0; int nth = cm_threads(THREADS, n); CfRun W[64]; memset(W, 0, sizeof W);
-    for (int t = 0; t < nth; t++) { W[t].run.sx = sx; W[t].next = &next; W[t].n = n; }
+/* every unit, in parallel: the candidates that pass. With a budget (the decisions of the composer: a candidate, or a part left out whole) the count stops when it is spent, and
+ * *over says so */
+static long double cf_exact(MosaicCtx *sx, uint64_t *skipped, uint64_t budget, int *over) {
+    long n = sx->cplan.nunits, next = 0; int nth = cm_threads(THREADS, n), ov = 0; uint64_t gw = 0; CfRun W[64]; memset(W, 0, sizeof W);
+    for (int t = 0; t < nth; t++) { W[t].run.sx = sx; W[t].next = &next; W[t].n = n; W[t].cap = budget; W[t].gwork = &gw; W[t].over = &ov; }
     cm_par_run(sx, nth, cf_worker, W, sizeof *W);
     uint64_t pass = 0, skip = 0; for (int t = 0; t < nth; t++) { pass += W[t].pass; skip += W[t].skip; }
     if (skipped) *skipped = skip;
+    if (over) *over = ov;
     return (long double)pass;
 }
 void mosaic_count_options_init(MosaicCountOptions *o) {
@@ -43,17 +48,17 @@ static int cf_sample(MosaicCtx *sx, const MosaicCountOptions *o, MosaicCountResu
     if (!cm_run_open(sx, &run.run, cf_cand, cf_skip)) { free(ord); free(y); free(m); return 0; }
     uint64_t target = o->sample ? o->sample : 1000000; long cuts = S < 32 || run.run.st ? S : 32; uint64_t cap = target / (uint64_t)cuts; if (cap < 1000) cap = 1000;   /* a streamed set: a little of every unit */
     if (run.run.st) { long double per = STREAM_LINES > 0 ? r->before / (long double)STREAM_LINES : 1; run.run.st->samp = per > 1 ? (long long)(cap / per) + 1 : (long long)cap; }   /* the seeds of a unit on the fly that fill cap, over all of it */
-    uint64_t work = 0, cut = 0; long used = 0; double sv = 0;                    /* sv: what was decided with each variant of the functions of the candidate counted */
+    uint64_t work = 0, cut = 0, cutpass = 0; long used = 0; double sv = 0;      /* sv: what was decided with each variant of the functions of the candidate counted */
     for (long i = 0; i < S && work < target && !STOP; i++) {
         long u = (long)strat_at(ord[i], n, S, o->seed);
         run.pass = run.skip = run.work = 0; run.cap = cap; run.run.k->vgain = 0; cm_run_unit(&run.run, u);
-        if (run.work >= cap || (run.run.st && run.run.st->part)) cut++;                  /* this unit was cut (only its beginning counts) or sampled */
+        if (run.work >= cap || (run.run.st && run.run.st->part)) { cut++; cutpass += run.pass; }   /* this unit was cut (only its beginning counts) or sampled */
         y[used] = (double)run.pass; m[used] = (double)(run.pass + run.skip) - (double)run.run.k->vgain;   /* m: the candidates decided, each once however many variants it gave */
         work += run.work; sv += (double)(run.pass + run.skip); used++;
     }
     cm_run_close(&run.run);
     double sy = 0, sm = 0; for (long i = 0; i < used; i++) { sy += y[i]; sm += m[i]; }
-    r->sample = (uint64_t)sm; r->sample_units = used;
+    r->sample = sm < 1.8e19 ? (uint64_t)sm : UINT64_MAX; r->sample_units = used;       /* (beyond 2^64: the largest) */
     if (used == n && cut == 0) { r->after = (long double)sy; exact = 1; }        /* every unit was composed entirely: this is the count, not an estimate */
     else if (sy > 0) {                                                           /* what passed per candidate, and its relative error from how much it changes from unit to unit */
         double p = sy / sm, var = 0, mbar = sm / (double)used;
@@ -61,6 +66,8 @@ static int cf_sample(MosaicCtx *sx, const MosaicCountOptions *o, MosaicCountResu
         double bin = p < 1 ? (1 - p) / (p * sm) : 0;                            /* at least the binomial error of the candidates seen (p is above 1 when they give several variants) */
         if (var < bin) var = bin;
         r->after = roundl(r->before * (long double)p); r->relerr = sqrt(var);
+        if (cutpass * 2 > sy && sm > 0.5 * (double)r->before) r->relerr = 1e9;     /* the parts left out whole decided most of the candidates, and what passes is mostly in units
+                                                                                    composed only at their start, which is no sample of the rest: an error that cannot be measured */
     } else if (used > 0) {                                                       /* none passed: in at most 3 units out of 'used' some pass (95 %), with as many variants per candidate as the sample */
         r->after = roundl(r->before * 3.0L / (long double)used * (sm > 0 ? sv / sm : 1)); r->relerr = 1.0; r->bound = 1;
     }
@@ -75,11 +82,16 @@ int mosaic_count_after_filters(MosaicCtx *sx, const MosaicCountOptions *o, Mosai
     r->functions = sx->cfn != 0;
     r->counted = !r->filtered && o->force_exact && r->before_estimated;         /* --count-exact counts also a number before them that is an estimate */
     if ((!r->filtered && !r->counted) || sx->cplan.nunits <= 0) return 0;       /* no window and no conditions: nothing is left out */
-    if (r->counted) { r->filtered = 1; r->after = cf_exact(sx, NULL); r->stopped = STOP ? 1 : 0; return 0; }
+    if (r->counted) { r->filtered = 1; r->after = cf_exact(sx, NULL, 0, NULL); r->stopped = STOP ? 1 : 0; return 0; }
     if (o->force_exact || r->before <= o->exact_limit) {
-        uint64_t skip = 0; r->after = cf_exact(sx, &skip); r->stopped = STOP ? 1 : 0; return 0;
+        uint64_t skip = 0; r->after = cf_exact(sx, &skip, 0, NULL); r->stopped = STOP ? 1 : 0; return 0;
     }
-    int exact = cf_sample(sx, o, r); r->stopped = STOP ? 1 : 0;
+    int exact = cf_sample(sx, o, r), over = 0;
+    if (!exact && !STOP && (r->bound || r->relerr > 0.05)) {                          /* a rough estimate: the exact count, with the work of 16 samples, is often cheap (the conditions */
+        long double x = cf_exact(sx, NULL, 16 * (o->sample ? o->sample : 1000000), &over);   /* leave out whole parts, however many candidates come before them) */
+        if (!over && !STOP) { r->after = x; r->relerr = 0; r->bound = 0; r->sample = 0; r->sample_units = 0; return 0; }
+    }
+    r->stopped = STOP ? 1 : 0;
     if (!exact) { r->estimated = 1; if (r->before_estimated) r->relerr = sqrt(r->relerr * r->relerr + r->before_relerr * r->before_relerr); }
     return 0;
 }
@@ -112,5 +124,6 @@ void mosaic_count_describe(const MosaicCountResult *r, char *num, size_t ncap, c
     mosaic_format_count((long double)r->sample, 2, 0, c, sizeof c);
     double pc = 100.0 * r->relerr; if (pc < 1.0) pc = 1.0;
     if (r->bound) snprintf(rest, rcap, "%s: none passed in a sample of %s candidates in %ld units of work (%s%s before)", after, c, r->sample_units, r->before_estimated ? "about " : "", b);
+    else if (r->relerr >= 1e8) snprintf(rest, rcap, "%s, estimated on a sample of %s candidates (%s%s before); the error cannot be measured: what passes is in parts composed only at their start", after, c, r->before_estimated ? "about " : "", b);
     else snprintf(rest, rcap, "%s, estimated on a sample of %s candidates (%s%s before), error about %.0f%%", after, c, r->before_estimated ? "about " : "", b, pc);
 }
