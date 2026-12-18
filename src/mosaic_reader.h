@@ -191,6 +191,13 @@ static void lw_cites(LwNames *W, const AstNode *n, int set) {
         lw_cites(W, n->kid, set);
     }
 }
+/* the set called name is cited AS A SET in the node n of a line: in the set after an 'in' (where a in s, count(in s)), or anywhere when the whole line is a set (in_set: sep,
+ * tail); not as a column (where a = "x") */
+static int lw_set_cite(const AstNode *n, const char *name, int in_set) {
+    if (in_set && (n->kind == AK_NAME || n->kind == AK_QNAME)) { const char *x = n->s; int k = n->kind == AK_QNAME ? ast_qtrim(n, &x) : n->n; char *f = nm_fold(x, (size_t)k); int eq = name_eq(name, f); free(f); if (eq) return 1; }
+    for (const AstNode *q = n->kid; q; q = q->next) if (lw_set_cite(q, name, in_set || (n->kind == AK_IN && !q->next))) return 1;
+    return 0;
+}
 static void lw_names_free(LwNames *W) { for (size_t i = 0; i < W->h.cap; i++) free((char *)W->h.k[i]); pkh_free(&W->h); free(W->by); }
 /* set j is named in a line of the file that is not of j nor of x (nor of a set switched off): a component, a pool, a condition, sep NAME, change(K, NAME), a render;
  * or it is the pool of a pick (also of one switched off: pk_finish) */
@@ -226,6 +233,10 @@ static void lw_lower(MosaicCtx *sx) {
     }
     if (!ok) { free(set); lw_names_free(&W); sx->lw_ord = (int *)xmalloc(sizeof(int) * (size_t)(NSETS + 1)); for (int i = 0; i < NSETS; i++) if (!USER_OFF[i] && SETNAME[i][0] != '<' && HEADER_LINE[i]) sx->lw_ord[sx->nlw++] = i; return; }
     for (int k = 0; k < cs->nit; k++) { int j = set[k]; cp[k] = j < 0 || cs->it[k].hi > 1 || (SETNAME[j][0] != '<' && (lw_named(sx, &W, j, c) || set_user(sx, j, &c, 1))); for (int q = 0; q < cs->nit; q++) cp[k] |= q != k && set[q] == j; }   /* (set_user: also a set in parentheses in the cross) */
+    for (int k = 0; k < cs->nit; k++) for (int q = 0; !cp[k] && SETNAME[set[k]][0] != '<' && q < sx->nlines; q++) {   /* a piece that a line of the candidate cites as a set (sep s, tail s, in s): a copy, so that s is their ingredient and the copy the piece */
+        const RdLine *l = &sx->lines[q];
+        if (l->set == c) for (const AstNode *r = l->t->root; r && !cp[k]; r = r->next) cp[k] = lw_set_cite(r, SETNAME[set[k]], l->kind == LXK_SEP || l->kind == LXK_TAIL);
+    }
     lw_names_free(&W);
     if (STEPS[c] && !STEPS[c]->next) comb_front(sx, c, cs);                                  /* (a where(...) before its functions is one of them: filt_chain) */
     for (int k = 0; k < cs->nwu; k++) ut_add(&sx->fu, &sx->nfu, cs->wu[k]);
