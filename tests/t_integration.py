@@ -41,7 +41,7 @@ r = ex('all_strings', sets, out); got = open(out, encoding='utf-8').read() if os
 check('all_strings with all the CPUs: the same lines, each once, and their number on stderr', r and r.returncode == 0 and sorted(got.split('\n')) == sorted(want.split('\n')) and ('%d lines written' % want.count('\n')) in r.stderr, r and r.stderr[-300:])
 r = ex('all_strings', sets, os.path.join(W, 'no', 'such', 'folder', 'x.txt')); check('all_strings into a folder that does not exist: exit code 2', r and r.returncode == 2, r and (r.returncode, r.stderr))
 r = ex('count', sets); t = run([tool, '--count', '--quiet', sets], cwd=W)
-n = re.search(r'^candidates: (\d+)', t.stdout, re.M)
+n = re.search(r'^candidates: (?:about |fewer than )?(\d+)', t.stdout, re.M)
 check('count: the number of the tool after the conditions, and the one before them', r and r.returncode == 0 and n and ('candidates: %s (after the conditions;' % n.group(1)) in r.stdout and 'before the conditions: ' in r.stdout, (r and r.stdout, t.stdout))
 r = ex('count', os.path.join(W, 'missing.txt')); check('count on a file that does not exist: exit code 2 and the message through its callback', r and r.returncode == 2 and 'missing.txt' in r.stderr and '1 error(s)' in r.stderr, r and r.stderr)
 bad_sets = os.path.join(W, 'bad.txt'); open(bad_sets, 'w').write('[a] {x}\n[b] {}\n')

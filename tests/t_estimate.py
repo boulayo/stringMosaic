@@ -28,7 +28,7 @@ def run(text, *knobs):
     return subprocess.run([TOOL, '--sets', p, '--count'] + list(knobs), capture_output=True, text=True, errors='replace', cwd=WORK, timeout=600)
 for name, text in PROBLEMS:
     ex = run(text, '--pick-budget', '2000000000'); es = run(text, '--pick-budget', '1', '--pick-stats')
-    m1 = re.search(r'^candidates: (\d+)', ex.stdout, re.M); m2 = re.search(r'^candidates: (\d+)', es.stdout, re.M); m3 = re.search(r'ESTIMATE (\d+) weighted leaves, error ([0-9.]+)%', es.stderr)
+    m1 = re.search(r'^candidates: (?:about |fewer than )?(\d+)', ex.stdout, re.M); m2 = re.search(r'^candidates: (?:about |fewer than )?(\d+)', es.stdout, re.M); m3 = re.search(r'ESTIMATE (\d+) weighted leaves, error ([0-9.]+)%', es.stderr)
     if not (m1 and m3): check(name, False, (ex.stdout[-100:], es.stdout[-100:], es.stderr[-300:])); continue
     exact, est, err = int(m1.group(1)), int(m3.group(1)), float(m3.group(2)) / 100
     said = [l for l in es.stderr.split('\n') if re.search(r'\d candidates', l)]                         # E15: estimated, then collected in memory: the count is exact and says so
@@ -58,12 +58,12 @@ check('the count of that case finishes in reasonable time', r.returncode == 0)
 # comes from the variance of the probes: a rule that few random paths satisfy is declared unreliable, or is within three times its error
 LONG = '[p] {a, b}\n[x] pick {33, 34} from p with replacement\n  where n = 33 or count(pos = 1 and idx = 1) + count(pos = 1 and idx = 2) = 0\n'
 r = run(LONG)
-m = re.search(r'^candidates: (\d+)', r.stdout, re.M)
+m = re.search(r'^candidates: (?:about |fewer than )?(\d+)', r.stdout, re.M)
 check('a long pick with a plan that has no leaves: 2^33 candidates, no crash', r.returncode == 0 and m and int(m.group(1)) == 2 ** 33, (r.returncode, r.stdout[-100:], r.stderr[-300:]))
 RUNS = '[p] {a, b, c}\n[x] pick 40 from p with replacement\n  where count(u, v, pos(v) = pos(u) + 1 and u = v) = 30\n'           # 10 runs: C(39, 9) * 3 * 2^9
 exact = 211915132 * 3 * 2 ** 9
 r = run(RUNS)
-m = re.search(r'^candidates: (\d+)', r.stdout, re.M); e = re.search(r'error about (\d+)%', r.stderr)
+m = re.search(r'^candidates: (?:about |fewer than )?(\d+)', r.stdout, re.M); e = re.search(r'error about (\d+)%', r.stderr)
 dev = abs(int(m.group(1)) - exact) / exact if m else 1e9
 check('a long pick whose rule few probes satisfy: the estimate is declared unreliable, or within three times its error (%.0f%% off)' % (100 * dev),
       r.returncode == 0 and m and ('UNRELIABLE' in r.stderr or (e and dev <= 3 * max(int(e.group(1)), 1) / 100.0)), (r.stdout[-100:], r.stderr[-300:]))
@@ -87,15 +87,15 @@ for name, text in (('the sequential Monte Carlo of 5 cards', PROBLEMS[1][1]), ('
     check('V5-b: %s: the same estimate with 1 and 4 threads in memory, with 1 and 3 on the fly' % name, r1.returncode == r4.returncode == f1.returncode == f3.returncode == 0 and s1 == s4 and g1 == g3
           and 'ESTIMATE' in ''.join(s1) and 'ESTIMATE' in ''.join(g1), (s1[-2:], s4[-2:], g1[-2:], g3[-2:]))
 FLY = pick(['count(value = "K") >= 1', 'count(suit = "s") >= 2'], size=5)
-r = run(FLY, '--pick-budget', '1', '--pick-stats', '--ram-budget', '1k'); m = re.search(r'ESTIMATE \d+ weighted leaves, error ([0-9.]+)%', r.stderr); e = re.search(r'^candidates: (\d+)', r.stdout, re.M)
-ex = run(FLY, '--pick-budget', '2000000000'); x = re.search(r'^candidates: (\d+)', ex.stdout, re.M)
+r = run(FLY, '--pick-budget', '1', '--pick-stats', '--ram-budget', '1k'); m = re.search(r'ESTIMATE \d+ weighted leaves, error ([0-9.]+)%', r.stderr); e = re.search(r'^candidates: (?:about |fewer than )?(\d+)', r.stdout, re.M)
+ex = run(FLY, '--pick-budget', '2000000000'); x = re.search(r'^candidates: (?:about |fewer than )?(\d+)', ex.stdout, re.M)
 check('V5-b: a pick generated on the fly: the estimate keeps an error of at most 2%% (%s), and is near the exact count' % (m and m.group(1)), m and float(m.group(1)) <= 2.0 and e and x
       and abs(int(e.group(1)) - int(x.group(1))) <= 0.06 * int(x.group(1)), (r.stderr[-300:], r.stdout[-100:], ex.stdout[-100:]))
 # the sample of the on-the-fly generation must not fall in step with the structure of a cross: 17576 concatenations of cross(l, l, l), those ending in z are 676 and the sample once saw none
 def stream_count(text, budget='1k'):
     p = os.path.join(WORK, 'st.txt'); open(p, 'w', encoding='utf-8').write(text)
     r = subprocess.run([TOOL, '--sets', p, '--count', '--ram-budget', budget], capture_output=True, text=True, errors='replace', cwd=WORK, timeout=600)
-    m = re.search(r'^candidates: (\d+)', r.stdout, re.M); return (int(m.group(1)) if m else None), r
+    m = re.search(r'^candidates: (?:about |fewer than )?(\d+)', r.stdout, re.M); return (int(m.group(1)) if m else None), r
 for cond, exact in (('like "%z"', 676), ('like "a%" or like "%z"', 1326)):
     c, r = stream_count('[l] {range(a, z)}\n[w] cross(l, l, l) where(%s)\n' % cond)
     check('a streamed cross(l, l, l) where(%s): estimated %s, exact %d' % (cond, c, exact), c is not None and 0.7 * exact <= c <= 1.4 * exact, (r.stdout[-200:], r.stderr[-200:]))

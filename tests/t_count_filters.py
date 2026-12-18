@@ -16,7 +16,7 @@ def run(text, *args, name='s.txt', timeout=300):
 def nlist(text):                                                  # the number of candidates --list prints
     r = run(text, '--list', '10000000', '--quiet'); return len([l for l in r.stdout.split('\n') if l]) if r.returncode == 0 else None
 def count(text, *args):
-    r = run(text, '--count', *args); m = re.search(r'^candidates: (\d+)$', r.stdout, re.M)
+    r = run(text, '--count', *args); m = re.search(r'^candidates: (?:about |fewer than )?(\d+)$', r.stdout, re.M)
     return (int(m.group(1)) if m else None), r
 w('lines.txt', 'l1\nl2\nl3\nl4\nm1\n')
 
@@ -104,7 +104,7 @@ except subprocess.TimeoutExpired: r5, dt = None, time.time() - t0
 check('--list 1 on 10^12 candidates generated on the fly: the first one at once', r5 is not None and r5.stdout.split('\n')[0] == 'e0e0e0e0' and dt < 10, dt)
 
 # ---- B3: the estimates look at the whole of a set generated on the fly, and say an error that contains the number
-c = re.search(r'about ([\d.e+]+) candidates.*error about (\d+)%', r4.stderr if r4 else '', re.S); n4 = int(re.search(r'^candidates: (\d+)$', r4.stdout, re.M).group(1)) if r4 else 0
+c = re.search(r'about ([\d.e+]+) candidates.*error about (\d+)%', r4.stderr if r4 else '', re.S); n4 = int(re.search(r'^candidates: (?:about |fewer than )?(\d+)$', r4.stdout, re.M).group(1)) if r4 else 0
 check('B3: the estimate of the 10^12 on the fly, with its error, contains the exact number (1561600000; before: 310000000, error about 6%)', c is not None and abs(n4 - 1561600000) <= n4 * int(c.group(2)) / 100, (r4.stderr[-300:] if r4 else None))
 Z1 = '[a] {' + ', '.join('a%d' % i for i in range(1, 61)) + '}\n[b] {' + ', '.join('b%d' % i for i in range(1, 61)) + '}\n[c] cross(a, b)\n  where len < 6 and a != "a1"\n  sep {"", "-"}\n'
 nz = nlist(Z1 + '[candidate] cross(c)\n  where len >= 0\n')

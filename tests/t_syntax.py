@@ -240,7 +240,7 @@ for name, text, want, warn in (('sep {} under the candidate', '[a] {a, b}\n[c] c
                          ('E28: sep NAME with an empty set and another sep line', '[s] {}\n[a] {a, b}\n[c] cross(a, a?)\n  sep s\n  sep {-}\n', ['a', 'b', 'a-a', 'a-b', 'b-a', 'b-b'], 0),
                          ('E28: sep NAME with an empty set, under a pick', '[s] {}\n[a] {a, b}\n[h] pick {1, 2} from a\n  sep s\n', ['a', 'b'], 1)):
     r, out = lst(text); c = run(['--sets', w('c.txt', text), '--count'])
-    n = re.search(r'candidates: (\d+)', c.stdout + c.stderr)
+    n = re.search(r'candidates: (?:about |fewer than )?(\d+)', c.stdout + c.stderr)
     check('B4c-2: ' + name, r.returncode == 0 and out == sorted(want) and ('is the empty set' in r.stderr) == bool(warn) and ('there is no candidate to try' not in r.stderr or not want) and n and int(n.group(1)) == len(want), (r.returncode, out, r.stderr[-200:], c.stdout[-100:]))
 # ---- L33: x not like and x not matches, as x not in
 same('L33: x not like', '[a] {ab, cd}\n[b] {x}\n[c] cross(a, b)\n  where a not like "a%"\n', ['cdx'])

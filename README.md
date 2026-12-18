@@ -63,7 +63,7 @@ build/stringmosaic examples/hello.txt
 stringmosaic my_sets.txt > all.txt                   every candidate, one per line, with all the cores (--threads N: N threads; --threads 1: in the order of --list)
 stringmosaic --list 100 my_sets.txt                  the first 100 candidates (a newline in a candidate is written \n, a byte that is not UTF-8 \xHH)
 stringmosaic --out all.txt my_sets.txt               every candidate into all.txt, and how many on stderr
-stringmosaic --count my_sets.txt                     how many candidates pass the conditions ("candidates: N" on stdout; --count-exact, --count-limit N, --count-sample N)
+stringmosaic --count my_sets.txt                     how many candidates pass the conditions ("candidates: N" on stdout, "about N" for an estimate; --count-exact, --count-limit N, --count-sample N)
 stringmosaic --set word --list 10 my_sets.txt        the set word alone: its elements after its functions
 stringmosaic --explain --count my_sets.txt           also the memory plan and how the candidates are assembled
 stringmosaic --dump my_sets.txt                      every set with its role and its elements

@@ -128,14 +128,13 @@ char *mosaic_plan_save(MosaicCtx *sx) { MOSAIC_CUR(sx);
     return buf;
 }
 
-/* the number of elements of the streamed set as the summary shows it (an estimate for picks, capped so that it stays printable) */
-static long long sg_stream_count(MosaicCtx *sx) {
-    long long n = 0;
+/* the number of elements of the streamed set as the summary shows it (an estimate for picks) */
+static long double sg_stream_count(MosaicCtx *sx) {
+    long double n = 0;
     for (int q = 0; q < NSRC; q++) {
         const StreamSrc *S = &SRC[q];
-        if (!S->mem && S->lines == 0) return (long long)NEL[STREAMSET];            /* a file not counted yet (before mosaic_prepare) */
-        n += S->gen == SRC_PICKS ? (PE_STREAM_EST > 4e18L ? 4000000000000000000LL : (long long)PE_STREAM_EST) : (S->mem ? S->nseeds : S->lines);
-        if (n > 4000000000000000000LL) n = 4000000000000000000LL;
+        if (!S->mem && S->lines == 0) return NEL[STREAMSET];                       /* a file not counted yet (before mosaic_prepare) */
+        n += S->gen == SRC_PICKS ? PE_STREAM_EST : (long double)(S->mem ? S->nseeds : S->lines);
     }
     return n;
 }
@@ -157,7 +156,8 @@ void mosaic_print_sets(MosaicCtx *sx, FILE *out) { MOSAIC_CUR(sx);
         if (COMPOSITE[i])         FLAG(COMPOSITE[i]->uni ? (COMPOSITE[i]->nodup ? "distinct union" : "union") : COMPOSITE[i]->perm ? "permute" : "cross");
         if (PICK_NAME[i])  { int pk[PE_MAXPICKS], np = pe_set_picks(sx, i, pk); Sb pn = { NULL, 0, 0 }; for (int k = 0; k < np; k++) sb_add(&pn, "%s%s", k ? ", " : "", PE_PICKS[pk[k]].label); FLAG("pick(%s)", pn.s ? pn.s : ""); free(pn.s); }
 #undef FLAG
-        fprintf(out, "  %-16s %7lld%s%s\n", SETNAME[i], i == STREAMSET ? sg_stream_count(sx) : (long long)NEL[i], nb.s ? "  " : "", nb.s ? nb.s : "");
+        char nm[32]; mosaic_format_count(i == STREAMSET ? sg_stream_count(sx) : NEL[i], 3, 1, nm, sizeof nm);
+        fprintf(out, "  %-16s %7s%s%s\n", SETNAME[i], nm, nb.s ? "  " : "", nb.s ? nb.s : "");
         free(nb.s);
     }
 }

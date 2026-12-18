@@ -61,7 +61,7 @@ for name, text in (
 
 # the count announced is the number of candidates listed
 r = sh([TOOL, '--sets', w('c.txt', '[g] a union b union c\n[a] file("one.txt")\n[b] file("three.txt")\n[c] file("four.txt")\n' + TAIL), '--count', '--quiet'])
-n = re.search(r'^candidates: (\d+)', r.stdout, re.M); l, _ = cands('[g] a union b union c\n[a] file("one.txt")\n[b] file("three.txt")\n[c] file("four.txt")\n' + TAIL)
+n = re.search(r'^candidates: (?:about |fewer than )?(\d+)', r.stdout, re.M); l, _ = cands('[g] a union b union c\n[a] file("one.txt")\n[b] file("three.txt")\n[c] file("four.txt")\n' + TAIL)
 check('--count = the candidates listed', n and int(n.group(1)) == len(l) and len(l) > 0, (r.stdout[-200:], len(l)))
 
 big = w('big.txt', ''.join('line%015d\n' % k for k in range(100000)))
@@ -80,7 +80,7 @@ for name, text, msg in (
 def lst(text, extra=()):
     r = sh([TOOL, '--sets', w('l.txt', text), '--list', '1000', '--quiet'] + list(extra)); return [l for l in r.stdout.split('\n') if l], r
 def summary(text, extra=()):
-    r = sh([TOOL, '--sets', w('l.txt', text), '--count'] + list(extra)); n = re.search(r'^candidates: (\d+)', r.stdout, re.M)
+    r = sh([TOOL, '--sets', w('l.txt', text), '--count'] + list(extra)); n = re.search(r'^candidates: (?:about |fewer than )?(\d+)', r.stdout, re.M)
     return r.stderr, int(n.group(1)) if n else -1
 w('x.txt', 'x\n')
 for name, text, want, streamed in (

@@ -177,7 +177,7 @@ for fn in ('pad(len + 2, x)', 'remove(len / 2)', 'swap(1, 1, len - 1)', 'left(le
     r1, g1 = lst('[a] %s\n%s' % (fn, body(WORDS)))
     r2 = cnt('[a] %s\n%s' % (fn, body(WORDS)))
     r3 = cnt('[a] %s file(%s)\n' % (fn, wl))
-    n1 = len(g1); n2, n3 = ([int(x) for x in re.findall(r'^candidates: (\d+)', r.stdout, re.M)] for r in (r2, r3))
+    n1 = len(g1); n2, n3 = ([int(x) for x in re.findall(r'^candidates: (?:about |fewer than )?(\d+)', r.stdout, re.M)] for r in (r2, r3))
     nl = sum(len(lst('[a] %s\n%s' % (fn, '{%s}\n' % x))[1]) for x in WORDS)       # a streamed set counts the variants of each line (the same variant of two lines is counted twice)
     r4 = run(['--sets', w('st.txt', '[a] %s file(%s)\n' % (fn, wl)), '--list', '1000000', '--quiet'])
     n4 = len(set(unescape(l) for l in r4.stdout.splitlines()))

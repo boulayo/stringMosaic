@@ -85,7 +85,7 @@ int mosaic_count_after_filters(MosaicCtx *sx, const MosaicCountOptions *o, Mosai
 }
 /* a number as a person reads it: whole when it is small or exact, otherwise a few significant digits (1.2e9) */
 void mosaic_format_count(long double x, int digits, int whole, char *out, size_t cap) {
-    if (whole || x < 1e6L) { snprintf(out, cap, "%.0Lf", x); return; }
+    if ((whole && x < 0x1p64L) || x < 1e6L) { snprintf(out, cap, "%.0Lf", x); return; }     /* beyond 2^64 the digits of a long double are not all true */
     char t[64]; snprintf(t, sizeof t, "%.*Lg", digits, x);
     char *e = strchr(t, 'e'); if (!e) { snprintf(out, cap, "%s", t); return; }
     int ex = atoi(e + 1); *e = 0; snprintf(out, cap, "%se%d", t, ex);

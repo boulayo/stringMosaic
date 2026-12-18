@@ -112,7 +112,7 @@ static int run(const Args *a, FILE *out, FILE *err) {
                 mosaic_print_sets(m, err);
                 if (a->explain) { mosaic_print_memory(m, err); mosaic_print_assembly(m, err); }
             }
-            long double n = mosaic_count_candidates(m); int estimated = v->ncand_estimated || v->stream_varest, cest = estimated, shown = 0;
+            long double n = mosaic_count_candidates(m); int estimated = v->ncand_estimated || v->stream_varest, cest = estimated, shown = 0, bound = 0; char nm[64];
             if (a->count) {                                                     /* --count: the candidates that come out of the window and the conditions of the candidate (exact or estimated) */
                 MosaicCountOptions co; mosaic_count_options_init(&co); co.force_exact = a->count_exact;
                 if (a->count_limit > 0) co.exact_limit = a->count_limit;
@@ -121,19 +121,20 @@ static int run(const Args *a, FILE *out, FILE *err) {
                 if (mosaic_count_after_filters(m, &co, &cr) == 0 && cr.filtered) {
                     mosaic_count_describe(&cr, num, sizeof num, rest, sizeof rest);
                     fprintf(err, "%s candidate%s\n(%s)\n", num, cr.after == 1 && !cr.estimated ? "" : "s", rest);
-                    n = cr.after; cest = cr.estimated;
+                    n = cr.after; cest = cr.estimated; bound = cr.bound;
                     if (cr.estimated) fprintf(err, "(exact: --count-exact, it composes every candidate and can take long)\n");
                     shown = 1;
                 }
             }
-            if (!shown) fprintf(err, "%s%.0Lf candidate%s\n", estimated ? "about " : "", n, n == 1 ? "" : "s");
+            mosaic_format_count(n, 3, 1, nm, sizeof nm);
+            if (!shown) fprintf(err, "%s%s candidate%s\n", estimated ? "about " : "", nm, n == 1 ? "" : "s");
             if (!shown && (v->has_filter || v->has_window)) fprintf(err, "(before the %sconditions: --count tells how many pass)\n", v->has_functions ? "functions and the " : "");
             if (cest != estimated) { /* the number printed is the one after the filters: the notes about the count before them do not apply */ }
             else if (v->stream_gen == MOSAIC_STREAM_PICKS && v->ncand_estimated == 2) fprintf(err, "WARNING: the candidate count is an UNRELIABLE ESTIMATE (the rules cut late and few random paths reach a valid pick):\n"
                                                                        "  it can be off by a large factor. The list itself is complete and correct.\n");
             else if (v->stream_gen == MOSAIC_STREAM_PICKS && v->ncand_estimated) fprintf(err, "(candidate count estimated by random sampling: error about %.0f%%)\n", 100.0 * v->ncand_relerr < 1.0 ? 1.0 : 100.0 * v->ncand_relerr);
             if (cest == estimated && v->stream_varest) fprintf(err, "(the functions or the where lines of the streamed set were measured on a sample of its elements: the count is an estimate, error about %.0f%%)\n", 100.0 * v->ncand_relerr < 1.0 ? 1.0 : 100.0 * v->ncand_relerr);
-            if (a->count) fprintf(out, "candidates: %.0Lf\n", n);
+            if (a->count) fprintf(out, "candidates: %s%s\n", bound ? "fewer than " : cest ? "about " : "", nm);     /* as the summary says it: exact, estimated or an upper bound */
             else if (!a->list) {                                                 /* every candidate (to stdout or --out), by --threads threads, in blocks */
                 long long w = mosaic_compose_to_file(m, a->threads, out);
                 if (w < 0) { fprintf(err, "cannot write %s\n", a->outp ? a->outp : "the standard output"); rc = 2; }
