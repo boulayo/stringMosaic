@@ -1557,7 +1557,7 @@ parentheses (§ 2.1). Every component is **mandatory** unless it has `?`:
 | argument | meaning |
 |---|---|
 | `name` | an element of that set |
-| `name?` | optional (present or not) |
+| `name?` | optional (present or not); when every component is missing the concatenation is the empty text (with the tail, if any), as in the candidate (§ 1.3): `where n >= 1` leaves it out |
 | `name, name` | a component repeated is written several times: `name, name, name` is three elements in a row; `name, name?, name?` is from one to three |
 | `{"a", "b"}` | a set written right there (also with `?`) |
 | `floating(name)` | a component that can stand in **any position** among the others, which stay in the written order (§ 5.3) |
