@@ -256,6 +256,7 @@ static void lw_lower(MosaicCtx *sx) {
 /* reads the sets file (or the text of MosaicOptions.sets_text). 0 = ok, -1 = file missing, -2 = format error (already reported). */
 static int load_sets(MosaicCtx *sx, const char *path) {
     LxSrc S; if (lx_src_open(sx, &S, path)) return -1;
+    if (bom16((const unsigned char *)S.mem)) { mosaic_msg(sx, "sets (%s): the file is UTF-16\n", path); lx_src_close(&S); return -2; }   /* (its zeros are no NUL of a UTF-8 file) */
     if (S.nul) { mosaic_msg(sx, "sets: line %d: the line has a NUL byte\n", S.nul); lx_src_close(&S); return -2; }
     snprintf(USED_SETS_FILE, sizeof USED_SETS_FILE, "%s", path);
     plan_init(sx);                                                                     /* the memory cap (and the plan of a saved state): the sets built while the file is read keep to it */
@@ -265,7 +266,6 @@ static int load_sets(MosaicCtx *sx, const char *path) {
 #define LS_FAIL() do { lx_src_close(&S); free(lj.s); return -2; } while (0)
     for (char *line; (line = lx_src_line(&S)); ) {
         lineno = S.lineno; int kind = lx_line_kind(line);
-        if (lineno == 1 && bom16((const unsigned char *)line)) { mosaic_msg(sx, "sets (%s): the file is UTF-16\n", path); LS_FAIL(); }
         if (kind == LL_BLANK) continue;                                                    /* empty (also only spaces) or comment */
         if (kind != LL_TEXT) {                                                             /* [name] and its header, or the section [@renders] */
             char *rb = strchr(line, ']'), *name = line + 1;
