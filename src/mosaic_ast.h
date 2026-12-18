@@ -233,6 +233,10 @@ static AstNode *ap_qname(AstP *P) {
  * after an error */
 static const char *ap_item_end(AstP *P, const char *p, int arrow) {
     for (; *p && *p != ',' && *p != '}'; p++) {
+        if (*p == '\\' && p[1] == 'u' && p[2] == '{') {                       /* \u{X...}: its braces are part of the escape */
+            const char *c = p + 3; while (isxdigit((unsigned char)*c)) c++;
+            if (*c == '}') { p = c; continue; }
+        }
         if (*p == '\\' && p[1]) { p++; continue; }
         if (arrow && p[0] == '=' && p[1] == '>') return p;
         if (*p == '{') { ap_fail(P, p); return NULL; }
