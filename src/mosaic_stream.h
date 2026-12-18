@@ -47,25 +47,29 @@ static const StreamSrc *src_of_unit(const MosaicCtx *sx, long u, long *lu) {
     return &SRC[q];
 }
 /* counts the candidate lines reading in blocks (fast also on files of GBs), with the rule of the reading (read_line, file_line_elem): after the BOM, a line is an element if before
- * its end and before a NUL byte it has a byte other than \r. Notes whether the file has non-ASCII bytes. */
+ * its end it has a byte other than \r. Notes whether the file has non-ASCII bytes. -1: the file cannot be read; -2: it has a NUL byte, which no element can hold (said here) */
 static long long stream_count_lines(MosaicCtx *sx, StreamSrc *S) {
-    (void)sx;
     FILE *f = sys_fopen(S->path, "rb"); if (!f) return -1;
     MOSAIC_FSEEK(f, 0, SEEK_END); long long sz = MOSAIC_FTELL(f); MOSAIC_FSEEK(f, 0, SEEK_SET); skip_bom(f);
     S->size = sz;
     enum { BUFSZ = 1 << 20 }; char *buf = (char *)malloc(BUFSZ); if (!buf) { fclose(f); return -1; }
-    long long lines = 0; int at_start = 1; size_t n;
+    long long lines = 0, phys = 1; int at_start = 1; size_t n;
     while ((n = fread(buf, 1, BUFSZ, f)) > 0) {
+        const char *z = (const char *)memchr(buf, 0, n);
+        if (z) {                                                                     /* the line of the NUL: the ends of line before it, in the blocks read and in this one */
+            for (const char *q = buf; (q = (const char *)memchr(q, '\n', (size_t)(z - q))); q++) phys++;
+            mosaic_msg(sx, "streaming: %s has a NUL byte at line %lld\n", path_shown(sx, S->path), phys); free(buf); fclose(f); return -2;
+        }
         if (!S->nonascii) { uint64_t a = 0, w; size_t i = 0; for (; i + 8 <= n; i += 8) { memcpy(&w, buf + i, 8); a |= w; } for (; i < n; i++) a |= (unsigned char)buf[i]; S->nonascii = (a & 0x8080808080808080ULL) != 0; }
         for (const char *q = buf, *e = buf + n; q < e; ) {
-            if (at_start) {                                                           /* the first byte of a line that is not \r decides: an element, or a NUL (the rest is dropped) */
+            if (at_start) {                                                           /* a byte other than \r before the end of the line: an element */
                 while (q < e && *q == '\r') q++;
                 if (q == e) break;
-                if (*q == '\n') { q++; continue; }
-                lines += *q != 0; at_start = 0;
+                if (*q == '\n') { q++; phys++; continue; }
+                lines++; at_start = 0;
             }
             const char *nl = (const char *)memchr(q, '\n', (size_t)(e - q)); if (!nl) break;
-            q = nl + 1; at_start = 1;                                                 /* (the end of the line found by memchr) */
+            q = nl + 1; at_start = 1; phys++;                                         /* (the end of the line found by memchr) */
         }
     }
     free(buf); fclose(f);
@@ -129,6 +133,7 @@ static int src_prepare(MosaicCtx *sx, StreamSrc *S, int quiet) {
     else if (S->mem) { S->lines = S->nseeds; S->size = S->nseeds; }          /* generated on the fly from memory: the "lines" are the elements and the "bytes" their indices */
     else {
         S->lines = stream_count_lines(sx, S);
+        if (S->lines == -2) return -2;
         if (S->lines < 0) { mosaic_msg(sx, "streaming: cannot open or read %s\n", path_shown(sx, S->path)); return -2; }
         if (S->size == 0 || S->lines == 0) { mosaic_msg(sx, "streaming: %s is empty\n", path_shown(sx, S->path)); return -2; }
     }

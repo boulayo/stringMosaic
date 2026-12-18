@@ -243,18 +243,25 @@ static int lx_qname_bad(const char *s, size_t n, const char **at) {
 
 /* ---------------------------------------------------------------------------------------------------- the lines of the sets file */
 /* the sets file, or the text given in MosaicOptions.sets_text: the readers take their lines from here */
-typedef struct { FILE *f; const char *mem; size_t len, pos; char *buf; size_t cap, n; int lineno, back; } LxSrc;      /* n: the length of the current line; back: it is read again */
+typedef struct { const char *mem; char *own; size_t len, pos; char *buf; size_t cap, n; int lineno, back, nul; } LxSrc;   /* mem: the text (own: read from the file); n: the length of the current line; back: it is read again; nul: the line of a NUL byte */
+/* the whole text: a file is read into memory (a sets file is small), and a NUL byte in it, which no text can hold, is noted in s->nul (the reader refuses the file). -1: the
+ * file cannot be read */
 static int lx_src_open(MosaicCtx *sx, LxSrc *s, const char *path) {
     memset(s, 0, sizeof *s);
     if (sx->sets_text) { s->mem = sx->sets_text; s->len = strlen(sx->sets_text); return 0; }
-    s->f = sys_fopen(path, "rb"); return s->f ? 0 : -1;
+    FILE *f = sys_fopen(path, "rb"); if (!f) return -1;
+    size_t cap = 1 << 16; s->own = (char *)xmalloc(cap + 1);
+    for (size_t k; (k = fread(s->own + s->len, 1, cap - s->len, f)) > 0; ) if ((s->len += k) == cap) s->own = (char *)xrealloc(s->own, (cap *= 2) + 1);
+    fclose(f); s->own[s->len] = 0; s->mem = s->own;
+    const char *z = (const char *)memchr(s->own, 0, s->len);
+    if (z) { s->nul = 1; for (const char *q = s->own; (q = (const char *)memchr(q, '\n', (size_t)(z - q))); q++) s->nul++; }
+    return 0;
 }
-/* the next line of the source, without its end (\n, \r) and, on the first line, without the UTF-8 BOM; the bytes after a NUL are dropped. NULL at the end. s->lineno is its number. */
+/* the next line of the source, without its end (\n, \r) and, on the first line, without the UTF-8 BOM. NULL at the end. s->lineno is its number. */
 static char *lx_src_line(LxSrc *s) {
     if (s->back) { s->back = 0; return s->buf; }
     long long n;
-    if (s->f) n = read_line(s->f, &s->buf, &s->cap);
-    else if (s->pos >= s->len) n = -1;
+    if (s->pos >= s->len) n = -1;
     else {
         const char *p = s->mem + s->pos, *e = memchr(p, '\n', s->len - s->pos); size_t k = e ? (size_t)(e - p) + 1 : s->len - s->pos;
         if (!s->buf || s->cap < k + 1) { s->cap = k + 1 > (1u << 12) ? k + 1 : (1u << 12); s->buf = (char *)xrealloc(s->buf, s->cap); }
@@ -266,7 +273,7 @@ static char *lx_src_line(LxSrc *s) {
     while (r && (l[r - 1] == '\n' || l[r - 1] == '\r')) l[--r] = 0;
     s->n = r; return l;
 }
-static void lx_src_close(LxSrc *s) { if (s->f) fclose(s->f); s->f = NULL; free(s->buf); s->buf = NULL; s->cap = 0; }
+static void lx_src_close(LxSrc *s) { free(s->own); s->own = NULL; free(s->buf); s->buf = NULL; s->cap = 0; }
 /* what a line of the sets file is: empty or a comment (also after spaces), a [header] or a [@section] (the '[' in the first column), or something else: an element, a clause or a
  * line of a section, as the header above it decides */
 enum { LL_BLANK, LL_HEADER, LL_SECTION, LL_TEXT };
