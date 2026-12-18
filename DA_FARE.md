@@ -3,7 +3,10 @@
 Aggiornato al 2026-12-18 · StringMosaic 0.17.1 · ramo `language-review`.
 
 Questo file esiste solo su questo ramo. Raccoglie quello che la revisione ha trovato: i bug (§ 1), le decisioni sul linguaggio (§ 2), le leve di
-efficienza (§ 3), le riduzioni del codice che non toccano il linguaggio (§ 4) e un ordine di lavoro (§ 5). **Nessuna riga di codice è ancora cambiata.**
+efficienza (§ 3), le riduzioni del codice che non toccano il linguaggio (§ 4) e un ordine di lavoro (§ 5). I bug BG1–BG8 sono corretti (§ 1); tutto il resto è
+da decidere.
+
+**Le decisioni.** 2026-12-18: BG1–BG8 (BG4 come raccomandato).
 
 **Come leggere le voci.**
 - Ogni voce ha un codice (`BG` bug, `SL` semplificazione del linguaggio, `EF` efficienza, `CD` codice) e una raccomandazione. Le decisioni sono tue:
@@ -32,23 +35,54 @@ Il linguaggio ha 108 parole. I messaggi d'errore sono 420 punti del codice: ognu
 
 ## 1. I bug
 
-Tutti verificati. Vanno corretti comunque; solo BG4 chiede una decisione.
+**Corretti il 2026-12-18.** Ognuno ha una prova in `tests/t_robust.py`, che fallisce con la 0.17.1.
+- **BG1:** un pezzo della candidata citato dalle sue righe (`sep s`, `tail s`, `in s`) resta un pezzo.
+- **BG2:** `distinct()` senza l'insieme, o con due, è un errore chiaro invece di un crash.
+- **BG3:** dopo una stima grossolana (errore sopra il 5%), se le condizioni tagliano parti intere, il modulo prova il conto esatto con il lavoro di 16
+  campioni: `729` invece di «about 9». Dove non ci riesce, il messaggio dice che l'errore non si può misurare invece di dichiarare il 102%. Senza taglio
+  il tentativo non si fa, perché non potrebbe essere economico: nessun `--count` diventa più lento.
+- **BG4** (come raccomandato): la concatenazione vuota c'è sempre, anche in un `cross` usato da un altro insieme.
+- **BG5:** un insieme spento è letto e controllato, poi è come se le sue righe non ci fossero. Un file con tutti gli insiemi spenti è un errore, come un
+  file senza insiemi: un avviso con zero candidate avrebbe chiesto un caso apposta nel motore. Un segno scritto due volte (`[a]??`) è un errore.
+- **BG6:** oltre 2^64 i numeri sono scritti `1e25`, senza cifre false; su stdout `candidates: about N` per una stima e `candidates: fewer than N` per un
+  limite superiore (chi legge quella riga va aggiornato).
+- **BG7:** un byte NUL è un errore con la sua riga, in un file letto come flusso, in uno letto in memoria e nel file degli insiemi (che ora è letto intero:
+  un solo modo di leggerne le righe).
+- **BG8:** `\u{…}` funziona anche senza virgolette.
+- **`lowercase` di `İ`** (era tra i sospetti): la tabella è generata da Python, che non dà la mappatura semplice di Unicode. Ora `İ` → `i`, e anche 27
+  lettere greche hanno la loro maiuscola (`ᾀ` → `ᾈ`).
 
-| codice | che cosa succede | esempio: ottenuto, atteso | correzione |
-|---|---|---|---|
-| **BG1** | Nel `cross` della candidata, un pezzo citato anche in una sua riga sparisce da tutte le candidate, senza avviso | `[a] {x, y}` `[s] {-}` `[b] cross(a, s)` con la riga `sep s`: esce `x \| y`, atteso `x-- \| y--`. Lo stesso con `tail s`, `where a in s`, `where count(in a) = 1`. Usato da un altro insieme (`[c] b`) lo stesso cross è giusto | Una riga che cita un pezzo ne legge le varianti e non ne cambia il ruolo. Piccolo |
-| **BG2** | `distinct()` senza argomenti fa cadere il programma (segmentation fault), ovunque vada un insieme. `distinct(a, nosuch)` è accettato: gli argomenti in più sono ignorati | `[c] distinct()`: codice d'uscita 139. Causa: `src/mosaic_header.h:707` usa `n->kid` senza controllarlo | Controllo del numero di argomenti. Una riga |
-| **BG3** | La stima di `--count` sbaglia di ordini di grandezza, fuori dall'errore che dichiara | `[r] {range(1, 100000)}` `[c] cross(r, r, r)` con `where len = 3`: «about 9 candidates … error about 102%»; `--count-exact` dà 729 in 0,18 s. Con quattro componenti e `where len <= 6`: «about 1020 … a sample of 0 candidates» | Provare prima il conto esatto, con un tetto di lavoro; correggere il peso dei prefissi tagliati; mai «sample of 0». Medio |
-| **BG4** | Un `cross` con tutti i componenti opzionali contiene la concatenazione vuota se è la candidata, non la contiene se un altro insieme lo usa | `[a] {x}` `[b] {1}` `[c] cross(a?, b?)`: `"" \| 1 \| x \| x1`; con `[d] c`: `1 \| x \| x1`. Con `tail {!}` la sola coda `!` esce soltanto dalla candidata | **Da decidere.** Raccomando: la concatenazione vuota c'è sempre; chi non la vuole scrive `where n >= 1` |
-| **BG5** | Un insieme spento con `!` usa ancora ciò che cita. Con tutti gli insiemi spenti esce una candidata vuota senza avviso. Un insieme spento è controllato a metà. `[a]??!!?` è accettato | `[a] {x}` `[c]! {z} where in a`: esce una riga vuota, atteso `x` | Spento vuol dire «come se le sue righe non ci fossero», dopo il controllo della sintassi; avviso se non resta nessun insieme |
-| **BG6** | Numeri grandi. Oltre 2^64 le cifre dopo la 19ª sono false. Nella nota «before» il numero è troncato a 63 cifre. Su stdout `candidates: N` non distingue esatto, stima e limite superiore | 10^65 candidate: la nota ne scrive 10^62 (`char a[64]`, `src/mosaic_countf.h:106`). «fewer than 180000» diventa `candidates: 180000` | Notazione scientifica oltre 2^63; un segno su stdout (`~N`, `<N`): chi legge quella riga va aggiornato |
-| **BG7** | Un byte NUL in una riga di `file(…)` tronca la riga in silenzio | la riga `a\0b` diventa `a` | Errore |
-| **BG8** | `\u{…}` senza virgolette in una lista è un errore di sintassi, contro la guida § 1.4 | `[a] {\u{1F600}}`: errore; `{"\u{1F600}", \u00e9}` funziona | Correggere il lettore degli elementi |
-| **BG9** | Testi accettati in silenzio con un altro significato | Un a capo dentro le virgolette diventa uno spazio (`"x⏎y"` è `x y`). `dates(…, dd/mm)` con il formato minuscolo dà un solo elemento, il testo `dd/mm`; una `D` letterale in un formato non si può scrivere. `sep {-} at pos = 5` che non vale a nessun giunto è accettato. `where(len % 0 = 0)` è sempre vero | Errore in ognuno dei casi |
-| **BG10** | Messaggi con la causa o il tipo sbagliati | «syntax error» per `where len = "2"`, che la grammatica accetta. Cinque messaggi diversi per un insieme che contiene sé stesso. `file(.)` (una cartella): «is empty». Un file vuoto è un errore anche per un insieme `?`, mentre `{}` è un avviso. `--quiet` con `--count` stampa lo stesso il riepilogo | Un messaggio per ogni causa |
+Sul corpus (7805 file) cambiano 51 file, tutti per queste correzioni. Il modello della firma passa a 9: una ripresa salvata con la 0.17.1 riparte da capo.
 
-**Sospetti non verificati:** `lowercase` lascia `İ` (U+0130) com'è; `repeat(2, 100)` scritto quattro volte non finisce in 60 secondi e non avvisa;
-in questa revisione non è stata fatta nessuna prova con ThreadSanitizer.
+### BG9 · Testi accettati in silenzio con un significato che probabilmente non è quello voluto
+
+Qui il codice fa quello che la regola dice. Il problema è la regola: trasforma un errore di battitura in un risultato plausibile, senza avvisare.
+
+| | il testo | che cosa succede oggi | perché è un problema | proposta |
+|---|---|---|---|---|
+| **BG9a** | un testo tra virgolette che va a capo: `{"Mario` e sulla riga dopo `Rossi"}` | l'a capo diventa uno spazio: `Mario Rossi` | un'intestazione su più righe tratta l'a capo come uno spazio, anche dentro le virgolette (un a capo vero si scrive `\n`). Un testo che va a capo è quasi sempre una virgoletta nel posto sbagliato | errore: un testo tra virgolette finisce sulla sua riga |
+| **BG9b** | un formato di `dates` senza segnaposto: `dates(2024-01-01, 2024-01-03, dd/mm)` | i segnaposto esistono solo in maiuscolo (`DD`, `MM`, `YYYY`): `dd/mm` è testo, ogni data diventa `dd/mm` e resta un solo elemento | una lista di date sparisce in silenzio. In più una `D` o una `M` letterale non si può scrivere: `Day D` dà `1ay 1` | errore se il formato non ha nessun segnaposto; la `D` letterale resta una limitazione |
+| **BG9c** | una riga `sep … at` che non vale a nessun giunto: `sep {/} at pos = 5` sotto `cross(a, a)` | accettata, non fa niente | la condizione è quasi certamente sbagliata | errore quando non può valere per nessun numero di pezzi del `cross` |
+| **BG9d** | un modulo o una divisione per zero: `where(len % 0 = 0)` | `x % 0` e `x / 0` valgono 0, quindi la condizione è sempre vera | in un filtro un divisore 0 scritto è sempre un errore di battitura; uno calcolato (`len % (len - 2)`) invece può capitare | divisore 0 scritto: errore; calcolato: la condizione è falsa (è una parte di SL5) |
+
+Raccomando le quattro proposte.
+
+### BG10 · Messaggi che indicano una causa sbagliata
+
+Qui il file è rifiutato, oppure il risultato è giusto: cambia solo quello che il messaggio fa capire, e quindi il tempo per correggere il file.
+
+| | il testo | il messaggio di oggi | che cosa non va | proposta |
+|---|---|---|---|---|
+| **BG10a** | `where(len = "2")`, `where("ab" = "ab")` | `syntax error`, con la colonna | la grammatica (§ A.2) accetta un confronto fra un numero e un testo: l'errore è di significato («un numero si confronta con un numero»). Chi legge «syntax error» cerca una parentesi o una virgola che manca | il messaggio di significato, alla stessa colonna |
+| **BG10b** | un insieme che contiene sé stesso: `[a] {x} where in a`; `[a] {x} change(1, a)`; `[a] cross(b)` con `[b] cross(a)`; `[b] {y} where in c` con `[c] cross(b, a)` | quattro frasi diverse: «'a' is the set of this condition», «'a' is the set that uses it», «'b' contains 'a' which contains it again», «'c' contains a set that uses it again»; in un quinto caso «unknown name» | è un solo errore, un ciclo, detto in cinque modi | un solo messaggio con il giro: «'a' contains itself: a → b → a» |
+| **BG10c** | `file(cartella)`: il percorso è una cartella | «… is empty» | una cartella non è un file vuoto | «… is a folder, not a file» |
+| **BG10d** | un `file(…)` vuoto per un insieme opzionale: `[a]? file(vuoto.txt)` | errore, «is empty»; invece `[a]? {}` è solo un avviso e il file va avanti | la stessa situazione (un insieme senza elementi) trattata in due modi | lo stesso trattamento: un avviso, e l'insieme opzionale manca |
+| **BG10e** | `--count --quiet` | il riepilogo è stampato lo stesso | `--quiet` dovrebbe lasciare solo il numero | con `--quiet` solo la riga `candidates:` |
+
+Raccomando le cinque proposte. Nessuna cambia le candidate di un file accettato.
+
+**Sospetti non verificati:** `repeat(2, 100)` scritto quattro volte non finisce in 60 secondi e non avvisa; in questa revisione non è stata fatta nessuna
+prova con ThreadSanitizer.
 
 ---
 
@@ -99,10 +133,10 @@ in questa revisione non è stata fatta nessuna prova con ThreadSanitizer.
 - *Raccomando:* sì.
 
 **SL2 · Un `cross` è lo stesso ovunque**
-- *Oggi.* La guida dice che il `cross` della candidata è «lo stesso insieme di ovunque», ma le differenze sono sette: i doppioni (SL1); la
-  concatenazione vuota (BG4); il pezzo citato in una riga (BG1); la colonna di un componente `floating` (lecita nella candidata, errore altrove); una
-  condizione che nomina una colonna e il testo intero, con funzioni nell'intestazione (lecita nella candidata, errore altrove); le parole `sep` e `tail`
-  nelle condizioni (SL13); il motore che lo monta (`cross(a, b, a?)` è composto come candidata, `cross(a, b, a?, a?)` è costruito in memoria come insieme).
+- *Oggi.* La guida dice che il `cross` della candidata è «lo stesso insieme di ovunque». Le differenze erano sette, e BG1 e BG4 ne hanno tolte due.
+  Restano: i doppioni (SL1); la colonna di un componente `floating` (lecita nella candidata, errore altrove); una condizione che nomina una colonna e
+  il testo intero, con funzioni nell'intestazione (lecita nella candidata, errore altrove); le parole `sep` e `tail` nelle condizioni (SL13); il motore
+  che lo monta (`cross(a, b, a?)` è composto come candidata, `cross(a, b, a?, a?)` è costruito in memoria come insieme).
 - *Proposta.* Una semantica sola, scritta in una tabella della guida. È la premessa di CD1 (un solo montatore).
 - *Raccomando:* sì.
 
@@ -378,7 +412,7 @@ a 4 thread, 550 milioni di candidate al secondo); il conteggio esatto con le con
 
 ## 5. Un ordine di lavoro
 
-1. **I bug** BG1–BG10: passi piccoli, nessun cambio del linguaggio (BG4 dopo la tua decisione).
+1. **I bug** BG9 e BG10, dopo la tua decisione: passi piccoli (BG1–BG8 sono fatti).
 2. **Le leve veloci**: EF1, EF3, EF7. Nessun cambio del linguaggio.
 3. **Il linguaggio**, in una sola versione: le voci 2.1 e 2.2 che approvi. Un solo `SG_MODEL` nuovo, la guida, lo strumento di conversione.
 4. **I pezzi interi** (2.3) come li decidi, e CD2–CD7.
