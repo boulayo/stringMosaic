@@ -38,8 +38,9 @@ static long double cf_exact(MosaicCtx *sx, uint64_t *skipped, uint64_t budget, i
 void mosaic_count_options_init(MosaicCountOptions *o) {
     memset(o, 0, sizeof *o); o->size = sizeof *o; o->exact_limit = 1e8L; o->sample = 1000000; o->seed = 0x5EEDC0DEULL;
 }
-/* the estimate: see the top of the file. Returns 1 if the sample turned out to cover every unit entirely (then r->after is exact) */
-static int cf_sample(MosaicCtx *sx, const MosaicCountOptions *o, MosaicCountResult *r) {
+/* the estimate: see the top of the file. Returns 1 if the sample turned out to cover every unit entirely (then r->after is exact); *pruned: the parts left out whole decided
+ * a hundred times more candidates than were composed (then the exact count can be cheap) */
+static int cf_sample(MosaicCtx *sx, const MosaicCountOptions *o, MosaicCountResult *r, int *pruned) {
     long n = sx->cplan.nunits; long S = n < 4096 ? n : 4096;                     /* strata of units: when there are few units each is its own stratum */
     long *ord = (long *)xcalloc((size_t)S, sizeof(long)); for (long i = 0; i < S; i++) ord[i] = i;
     uint64_t rs = o->seed; for (long i = S - 1; i > 0; i--) { rs = mix64(rs); long j = (long)(rs % (uint64_t)(i + 1)); long t = ord[i]; ord[i] = ord[j]; ord[j] = t; }
@@ -59,6 +60,7 @@ static int cf_sample(MosaicCtx *sx, const MosaicCountOptions *o, MosaicCountResu
     cm_run_close(&run.run);
     double sy = 0, sm = 0; for (long i = 0; i < used; i++) { sy += y[i]; sm += m[i]; }
     r->sample = sm < 1.8e19 ? (uint64_t)sm : UINT64_MAX; r->sample_units = used;       /* (beyond 2^64: the largest) */
+    *pruned = sm > 100.0 * (double)work;
     if (used == n && cut == 0) { r->after = (long double)sy; exact = 1; }        /* every unit was composed entirely: this is the count, not an estimate */
     else if (sy > 0) {                                                           /* what passed per candidate, and its relative error from how much it changes from unit to unit */
         double p = sy / sm, var = 0, mbar = sm / (double)used;
@@ -86,9 +88,9 @@ int mosaic_count_after_filters(MosaicCtx *sx, const MosaicCountOptions *o, Mosai
     if (o->force_exact || r->before <= o->exact_limit) {
         uint64_t skip = 0; r->after = cf_exact(sx, &skip, 0, NULL); r->stopped = STOP ? 1 : 0; return 0;
     }
-    int exact = cf_sample(sx, o, r), over = 0;
-    if (!exact && !STOP && (r->bound || r->relerr > 0.05)) {                          /* a rough estimate: the exact count, with the work of 16 samples, is often cheap (the conditions */
-        long double x = cf_exact(sx, NULL, 16 * (o->sample ? o->sample : 1000000), &over);   /* leave out whole parts, however many candidates come before them) */
+    int pruned = 0, exact = cf_sample(sx, o, r, &pruned), over = 0;
+    if (!exact && !STOP && pruned && (r->bound || r->relerr > 0.05)) {                /* a rough estimate, and the conditions leave out whole parts: the exact count, with the work of */
+        long double x = cf_exact(sx, NULL, 16 * (o->sample ? o->sample : 1000000), &over);   /* 16 samples, is often cheap however many candidates come before them */
         if (!over && !STOP) { r->after = x; r->relerr = 0; r->bound = 0; r->sample = 0; r->sample_units = 0; return 0; }
     }
     r->stopped = STOP ? 1 : 0;
