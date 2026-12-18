@@ -309,6 +309,7 @@ static int pk_finish(MosaicCtx *sx) {
         int *pool = (int *)xmalloc(sizeof(int) * (size_t)(NSETS > 0 ? NSETS : 1)); for (int i = 0; i < NSETS; i++) pool[i] = -1;      /* the pool made for each set */
         for (int ki = 0; ki < sx->npks && !rc; ki++) {
             PkSet *k = &sx->pks[ki]; PkAttr *at = NULL; int nat = 0;
+            if (USER_OFF[k->set]) continue;                                                   /* a pick switched off (!) is not made: its pool stays a set like the others */
             int pj = set_find(sx, k->from); char use[160];                                    /* pick N from (a union b): a set in parentheses has its internal name */
             snprintf(use, sizeof use, "pick ... from %s in '%s'", pj >= 0 ? set_lbl(sx, pj) : k->from, set_lbl(sx, k->set));
             if ((rc = set_values(sx, k->set, pj, k->from, k->line, use, pj >= 0 && COMPOSITE[pj] && !COMPOSITE[pj]->uni && !pk_cols(sx, pj)))) break;     /* (a cross or a permute with a name: its strings, built now) */
