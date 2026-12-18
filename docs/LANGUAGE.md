@@ -761,7 +761,7 @@ In those functions a single number is a *maximum of changes* (`remove(2)` = 0, 1
 ### 3.3 The functions
 
 In the examples `[a]` is the set and its element is written in braces. The functions work on whole **characters**, UTF-8 too (`è`, `♠`); the case functions use the simple case
-mapping of Unicode (one character becomes one character: `ß` stays `ß`, `ǅ` becomes `Ǆ` or `ǆ`; the tables are generated from Python's `unicodedata` by
+mapping of Unicode (one character becomes one character: `ß` stays `ß`, `İ` becomes `i`, `ᾀ` becomes `ᾈ`, `ǅ` becomes `Ǆ` or `ǆ`; the tables are generated from Python's `unicodedata` by
 `tools/gen_unicode.py`, and the Unicode version is written at the top of `src/mosaic_unicode.h`).
 
 | function | adds |

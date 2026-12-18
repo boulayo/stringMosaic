@@ -7,7 +7,8 @@
 #   the predefined sets (G6): vowelsExt = the lower case vowels, consonantsExt = the other lower case letters, lettersExt = the letters that are not capitals (of every script, also without case), digitsExt,
 #   symbolsExt, spacesExt = the characters of that class; vowels, consonants, letters = the same from a to z, digits from 0 to 9, symbols from ! to ~, spaces from tab to space;
 #   len = characters; bytes = UTF-8 bytes.
-#   uppercase / lowercase / capitalize / swapcase: the SIMPLE correspondence (one character to one character), like str.upper() and str.lower() when they give a single character.
+#   uppercase / lowercase / capitalize / swapcase: the SIMPLE correspondence (one character to one character) of UnicodeData.txt: str.upper() and str.lower() when they give a
+#   single character, otherwise the titlecase letter (uppercase of U+1F80) or i (lowercase of U+0130).
 # For each set and value a file '[s] where(count(in P) == k)' (len and bytes: 'where(len == k)') is written with all the strings and it is checked which ones pass.
 import os, random, re, subprocess, sys, tempfile, unicodedata
 def lq(e):                                                          # an element as a list in braces reads it (L57): in quotes when it has to be
@@ -64,8 +65,8 @@ def prop(p, t):
     if p == 'len': return len(t)
     if p == 'bytes': return len(t.encode('utf-8'))
     return sum(1 for ch in t if member(p, ch))
-def up(ch): r = ch.upper(); return r if len(r) == 1 else ch
-def lo(ch): r = ch.lower(); return r if len(r) == 1 else ch
+def up(ch): r = ch.upper(); r = r if len(r) == 1 else ch.title(); return r if len(r) == 1 else ch
+def lo(ch): r = ch.lower(); return r if len(r) == 1 else 'i' if ch == '\u0130' else ch
 def swap(ch): return up(ch) if up(ch) != ch else lo(ch)
 FUNC = {'uppercase': lambda t: ''.join(up(c) for c in t), 'lowercase': lambda t: ''.join(lo(c) for c in t),
         'capitalize': lambda t: up(t[0]) + ''.join(lo(c) for c in t[1:]), 'swapcase': lambda t: ''.join(swap(c) for c in t)}
@@ -73,7 +74,7 @@ FUNC = {'uppercase': lambda t: ''.join(up(c) for c in t), 'lowercase': lambda t:
 # ---- random strings: many scripts, combining marks, non-ASCII spaces, symbols, digits of other scripts
 RANGES = [(0x41, 0x7A), (0x30, 0x39), (0x21, 0x2F), (0xC0, 0xFF), (0x100, 0x24F), (0x370, 0x3FF), (0x400, 0x4FF), (0x531, 0x586), (0x5D0, 0x5EA), (0x627, 0x64A), (0x660, 0x669),
           (0x900, 0x96F), (0x1E00, 0x1EFF), (0x2190, 0x21FF), (0x2600, 0x26FF), (0x3041, 0x3096), (0x4E00, 0x4E40), (0xAC00, 0xAC40), (0x1F600, 0x1F640), (0x1D400, 0x1D433), (0xFF21, 0xFF3A)]
-EXTRA = ['́', '̈', ' ', ' ', '　', 'ß', 'İ', 'ı', 'ǅ', 'ς', 'µ', ' ', '​', '­', '♠', '♥', '♦', '♣']
+EXTRA = ['́', '̈', ' ', ' ', '　', 'ß', 'İ', 'ı', 'ǅ', 'ς', 'µ', 'ᾀ', 'ᾳ', ' ', '​', '­', '♠', '♥', '♦', '♣']
 def rand_char():
     if rnd.random() < 0.12: return rnd.choice(EXTRA)
     lo_, hi_ = rnd.choice(RANGES); c = rnd.randint(lo_, hi_); ch = chr(c)

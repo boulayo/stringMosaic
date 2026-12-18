@@ -39,7 +39,10 @@ def ascii_class(c):
     return SYMBOL                                        # every other ASCII byte, controls included (the usual behaviour)
 
 def simple_map(c, fn):
+    # the SIMPLE case mapping of UnicodeData.txt, which Python does not give: str.upper / str.lower give the full one, and where that has several characters the
+    # simple one is the titlecase letter (the Greek letters with ypogegrammeni: U+1F80 -> U+1F88) or, for U+0130 (a capital I with a dot above), i
     r = fn(chr(c))
+    if len(r) != 1: r = chr(c).title() if fn is str.upper else 'i' if c == 0x130 else r
     return ord(r) if len(r) == 1 and r != chr(c) else None
 
 def runs(pairs):
