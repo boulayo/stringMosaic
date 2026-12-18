@@ -704,6 +704,7 @@ static int bh_set(HB *H, AstNode *n) {
     int par = !(n->fl & AF_BAREFORM);                                                          /* a set in parentheses, or written without them where a set goes */
     if (n->kind == AK_GROUP) return bh_hidden(H, n->kid->kid, NULL, n->pos, end, n->pos + par, end - par, NULL, NULL);
     if (kw == LXK_DISTINCT) {
+        if (!n->kid || n->kid->next) { hc_err(H->sx, H->line, HC_NARGS, "distinct"); return -1; }   /* distinct(X): one set */
         HdrCanon d; memset(&d, 0, sizeof d); if (hc_part(H, &d, n->kid)) { hc_free(&d); return -1; }
         char *x = bh_text(H, n->kid->pos, (int)(ast_end(src, n->kid) - src)); Sb t = { NULL, 0, 0 }; sb_add(&t, "distinct %s", x); free(x);
         d.cmb->nodup = 1; return bh_hidden(H, NULL, NULL, n->pos, end, 0, 0, &d, t.s);
