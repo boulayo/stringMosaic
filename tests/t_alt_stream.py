@@ -136,11 +136,18 @@ rc = sh([TOOL, '--sets', w('s.txt', '[t] file(%s)\n' % fp), '--count'])
 check('--count of the word list counts the same four lines, also the one that starts with #', rc.returncode == 0 and 'candidates: 4' in rc.stdout + rc.stderr, (rc.stdout + rc.stderr)[-300:])
 b, rb = cands('[tried] file(%s)\n[w] {"love\\\\you", "#hashtag", "o/"} where not in tried\n' % fp)
 check("'not in' a word list compares the lines as written", rb.returncode == 0 and b == ['o/'], (b, rb.stderr[-300:]))
-# E7: --count counts the lines of a streamed file with the rule of the reading: a line that starts with \r is an element, one with only \r is not, a NUL ends what is read of a line,
-# the BOM goes (before: the count looked at the first byte of the line only: \rtwo was not counted, \0x and the BOM line were)
-for name, data, want in (('lines that start with \\r', b'one\n\rtwo\n\rthree\n', 3), ('a NUL, a line of \\r only, a BOM line, no final end', b'\xef\xbb\xbf\r\nab\x00c\n\x00x\n\r\r\n\rz', 2)):
+# E7: --count counts the lines of a streamed file with the rule of the reading: a line that starts with \r is an element, one with only \r is not, the BOM goes (before: the
+# count looked at the first byte of the line only: \rtwo was not counted, the BOM line was)
+for name, data, want in (('lines that start with \\r', b'one\n\rtwo\n\rthree\n', 3), ('a line of \\r only, a BOM line, no final end', b'\xef\xbb\xbf\r\nab\n\r\r\n\rz', 2)):
     open(os.path.join(WORK, 'e7.txt'), 'wb').write(data); a, ra = cands('[t] file(e7.txt)\n')
     rc = sh([TOOL, '--sets', w('s.txt', '[t] file(e7.txt)\n'), '--count'])
     check('--count of a file with %s: the lines of --list (%d)' % (name, want), len(a) == want and ('candidates: %d\n' % want) in rc.stdout, (a, rc.stdout[-200:]))
+# a NUL byte, which no element can hold, is an error with its line: in the streamed file, in one read into memory, and in the sets file (it cut the line in silence)
+open(os.path.join(WORK, 'e7.txt'), 'wb').write(b'one\ntw\x00o\n')
+for name, text, want in (('streamed', '[t] file(e7.txt)\n', 'e7.txt has a NUL byte at line 2'), ('read into memory', '[t] file(e7.txt)\n[w] {x} where not in t\n', 'e7.txt has a NUL byte at line 2')):
+    r = sh([TOOL, '--sets', w('s.txt', text)])
+    check('a NUL byte in a file %s: an error with its line' % name, r.returncode == 2 and want in r.stderr, r.stderr[-300:])
+open(os.path.join(WORK, 's.txt'), 'wb').write(b'[a] {x,\n  y\x00z}\n'); r = sh([TOOL, '--sets', os.path.join(WORK, 's.txt')])
+check('a NUL byte in the sets file, also in a header over two lines: an error with its line, before any other', r.returncode == 2 and 'line 2: the line has a NUL byte' in r.stderr and 'syntax' not in r.stderr, r.stderr[-300:])
 
 print('\n=== %d OK, %d FAIL ===' % (ok, bad)); shutil.rmtree(WORK, ignore_errors=True); sys.exit(1 if bad else 0)
