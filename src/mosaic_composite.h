@@ -36,14 +36,15 @@ static void comb_gen_init(CombGen *g, const CombIx *ix) {                       
 }
 static void comb_gen_free(CombGen *g) { free(g->cp); free(g->bs); free(g->ps); free(g->bfl); free((void *)g->bl); free((void *)g->pl); free(g->buf); }
 /* the shape sh: the copies of each component (cp), its pieces in the written order (bs, bl, bfl: npc pieces, nf of them floating), the concatenations of each of its templates (pe:
- * the product of the sizes of the sets) and the number of its templates (none without pieces, nor when its where on n fails) */
+ * the product of the sizes of the sets) and the number of its templates (none when its where on n fails; a shape without pieces is the empty concatenation, with its tails, as in the
+ * candidate) */
 static long double comb_shape(MosaicCtx *sx, CombGen *g, long sh) {
     const CombSpec *cs = g->cs; g->npc = g->nf = 0; g->pe = 1;
     for (int k = cs->nit - 1; k >= 0; k--) { long r = cs->it[k].hi - cs->it[k].lo + 1; g->cp[k] = cs->it[k].lo + (int)(sh % r); sh /= r; }
     for (int k = 0; k < cs->nit; k++) for (int c = 0; c < g->cp[k]; c++) {
         const CItem *it = &cs->it[k]; g->bs[g->npc] = it->set; g->bl[g->npc] = it->lit; g->bfl[g->npc++] = it->fl != 0; g->nf += it->fl != 0; g->pe *= it->set >= 0 ? NEL[it->set] : 1;
     }
-    long double t = g->npc && comb_nok(sx, (const XN *)cs->wn, g->npc) ? (long double)(cs->dir == 2 && g->npc - g->nf > 1 ? 2 : 1) * g->ix->narr[g->npc] * (cs->ntail ? cs->ntail : !cs->tailexact) : 0;    /* the directions, the separators, the tails */
+    long double t = comb_nok(sx, (const XN *)cs->wn, g->npc) ? (long double)(cs->dir == 2 && g->npc - g->nf > 1 ? 2 : 1) * g->ix->narr[g->npc] * (cs->ntail ? cs->ntail : !cs->tailexact) : 0;    /* the directions, the separators, the tails */
     for (int k = 1; k <= g->nf; k++) t *= g->npc - g->nf + k;                                     /* the orders: (n+f)!/n! with n fixed pieces and f floating */
     return t;
 }
