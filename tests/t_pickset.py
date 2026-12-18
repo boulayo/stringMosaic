@@ -79,7 +79,7 @@ hand('RL20: a column whose name has a space, cited in brackets', '[v a] {a, b}\n
 hand('RL20: a column whose name has a comma', '[v,a] {a, b}\n[s] {x}\n[h] pick 2 from cross([v,a], s)\n  where count([v,a] = "b") = 1\n', ['axbx', 'bxax'])
 hand('a pick from a cross written in the pick', '[value] {A, K}\n[suit] {h, d}\n[h] pick 2 from cross(value, suit)\n  where count(suit = "h") = 2\n  where ascending(idx)\n', ['AhKh'])
 hand('a pick with a separator', '[p] {a, b}\n[s] pick 2 from p\n  sep {-}\n', ['a-b', 'b-a'])
-hand('the pool does not enter the candidates, a copy made with as() does', '[deck] deck_src\n[deck_src] {x, y}\n[c] deck_src\n[h]! pick 1 from deck\n', ['x', 'y'])
+hand('a pick switched off is not made: its pool stays a piece, as the copy of the same set', '[deck] deck_src\n[deck_src] {x, y}\n[c] deck_src\n[h]! pick 1 from deck\n', ['xx', 'xy', 'yx', 'yy'])
 
 hand('element lines: a repeated line is a copy too', '[deck] {x, x, y}\n[h] pick 2 from deck\n  sep {+}\n', ['x+x', 'x+y', 'y+x'])
 hand('copies written in the pool', '[p] {a, a, a, a, b, b}\n[h] pick 5 from p\n  where count(in {a}) = 4\n  where ascending(idx)\n', ['aaaab'])

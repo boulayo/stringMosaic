@@ -97,7 +97,7 @@ E1 = '[a] {' + ', '.join('e%d' % i for i in range(1000)) + '}\n[t] cross(a, a, a
 t0 = time.time()
 try: r4 = run(E1 + '[candidate] cross(t)\n  where len < 13\n', '--count', timeout=60); dt = time.time() - t0
 except subprocess.TimeoutExpired: r4, dt = None, time.time() - t0
-check('--count with the conditions of the candidate on 10^12 candidates generated on the fly: an estimate in a few seconds', r4 is not None and re.search(r'^candidates: \d+$', r4.stdout, re.M) and 'estimated on a sample' in r4.stderr and dt < 30, dt)
+check('--count with the conditions of the candidate on 10^12 candidates generated on the fly: an estimate in a few seconds', r4 is not None and re.search(r'^candidates: about \d+$', r4.stdout, re.M) and 'estimated on a sample' in r4.stderr and dt < 30, dt)
 t0 = time.time()
 try: r5 = run(E1, '--list', '1', '--quiet', timeout=120); dt = time.time() - t0
 except subprocess.TimeoutExpired: r5, dt = None, time.time() - t0
