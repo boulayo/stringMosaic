@@ -71,7 +71,7 @@ static void hdr_install(MosaicCtx *sx, HdrCanon *H, int cur, int lineno, char *t
     if (H->off) { OFF[cur] = 1; USER_OFF[cur] = 1; } if (H->optional || hidden) REQUIRED[cur] = 0;                 /* the roles */
     if (H->file) { SPATH[cur] = H->file; H->file = NULL; }                                                 /* the source of the elements (one per set) */
     if (H->tx) { TEXT_SPEC[cur] = H->tx; H->tx = NULL; }
-    if (H->pk_from) { char pn[40]; pk_name(sx, cur, "pick", pn, sizeof pn); PICK_NAME[cur] = xstrdup(pn); }   /* 'pick SIZE from POOL': the pick is named like the set */
+    if (H->pk_from && !H->off) { char pn[40]; pk_name(sx, cur, "pick", pn, sizeof pn); PICK_NAME[cur] = xstrdup(pn); }   /* 'pick SIZE from POOL': the pick is named like the set (one switched off is not made) */
     hc_gen_apply(sx, cur, H->gen, H->ngen);                                                            /* range / dates: the elements are born here */
     HEADER_TEXT[cur] = text;
     SetIdx ix; si_init(sx, &ix, cur);                                                                 /* [pool] {A, B, B}: the elements written in the header (a repeated one is a copy) */
@@ -102,7 +102,7 @@ static int hdr_build(MosaicCtx *sx, const char *pre, AstTree *t, AstNode *x, int
     if (rc) hb_diag(sx, pre, t, a, H.epos, msg);
     t->src[e] = keep;
     for (int k = 0; k < H.nhid; k++) {                                                                /* the hidden sets, in the order of their numbers */
-        if (rc) { hc_free(&H.hid[k].h); free(H.hid[k].text); continue; }
+        if (rc || (cur >= 0 && o.off)) { hc_free(&H.hid[k].h); free(H.hid[k].text); continue; }   /* (a set switched off makes no sets of its own: it uses none) */
         int c = new_set_slot(sx, H.hid[k].name); HEADER_LINE[c] = t->line; sx->nanon++;
         hdr_install(sx, &H.hid[k].h, c, t->line, H.hid[k].text, 1);
     }
@@ -222,7 +222,7 @@ static int lw_copy(MosaicCtx *sx, const CItem *it, int line) {
 static void lw_lower(MosaicCtx *sx) {
     int c = -1, nc = 0; LwNames W; memset(&W, 0, sizeof W);
     for (int k = 0; k < sx->nlines; k++) { const RdLine *l = &sx->lines[k]; if (l->set < 0 || !USER_OFF[l->set]) lw_cites(&W, l->t->root, l->set); }
-    for (int k = 0; k < sx->npks; k++) if (sx->pks[k].from) lw_cite(&W, sx->pks[k].from, strlen(sx->pks[k].from), -3);
+    for (int k = 0; k < sx->npks; k++) if (sx->pks[k].from && !USER_OFF[sx->pks[k].set]) lw_cite(&W, sx->pks[k].from, strlen(sx->pks[k].from), -3);
     for (int i = 0; i < NSETS; i++) if (!USER_OFF[i] && SETNAME[i][0] != '<' && HEADER_LINE[i] && !lw_named(sx, &W, i, i)) { c = i; nc++; }
     CombSpec *cs = nc == 1 && REQUIRED[c] && !NPART_LISTS[c] ? COMPOSITE[c] : NULL; int ok = cs && !cs->uni && cs->nit;
     int *set = (int *)xmalloc(sizeof(int) * (size_t)(2 * (cs ? cs->nit : 0) + 1)), *cp = cs ? set + cs->nit : set, np = 0;     /* the set of each component; cp: it becomes a copy of its own */
@@ -280,7 +280,11 @@ static int load_sets(MosaicCtx *sx, const char *path) {
                   mosaic_msg(sx, "sets: line %d: the set '%s' is already defined at line %d\n", lineno, nb, HEADER_LINE[k]); free(pre.s); LS_FAIL(); }
               b.cur = new_set_slot(sx, nb); }
             int cur = b.cur; HEADER_LINE[cur] = lineno;
-            int sign = 0; const char *h = rb + 1; for (const char *q; *(q = hc_ws(h)) == '?' || *q == '!'; h = q + 1) sign |= *q == '?' ? 1 : 2;     /* [a]? optional, [a]! switched off, [a]?! both */
+            int sign = 0; const char *h = rb + 1;
+            for (const char *q; *(q = hc_ws(h)) == '?' || *q == '!'; h = q + 1) {                        /* [a]? optional, [a]! switched off, [a]?! both: each sign once */
+                int bit = *q == '?' ? 1 : 2; if (sign & bit) { *rb = ']'; lx_syntax(sx, lineno, lx_col(line, q), line); free(pre.s); LS_FAIL(); }
+                sign |= bit;
+            }
             sb_add(&pre, "%.*s", (int)(h - rb - 1), rb + 1);
             int hl0 = lineno; lx_join(&S, h, 0, &lj); lx_more(&S, &lj); lineno = S.lineno;                   /* the header without its comment, up to the next declaration or clause */
             sx->rd_off = (int)pre.n; sb_add(&pre, "%s", lj.s ? lj.s : ""); sx->rd_full = pre.s;                           /* (the line as written, for the messages) */
@@ -293,8 +297,11 @@ static int load_sets(MosaicCtx *sx, const char *path) {
         if (body_line(sx, &S, &b, line, &lj)) { LS_FAIL(); }
     }
     lx_src_close(&S); free(lj.s);
+    int on = 0; for (int i = 0; i < NSETS; i++) on |= !USER_OFF[i];
+    if (NSETS && !on) { mosaic_msg(sx, "sets: every set of the file is switched off (!)\n"); return -2; }   /* as a file without sets */
     lw_lower(sx);                                                                     /* the candidate written as a cross (with only_set too: its components are not ingredients) */
-    for (int i = 0; i < NSETS; i++) if (set_ready(sx, i)) return -2;                  /* the names are known now: classes, where(...), the lines under cross(...) */
+    for (int i = 0; i < NSETS; i++) if (!(USER_OFF[i] && SETNAME[i][0] != '<') && set_ready(sx, i)) return -2;   /* the names are known now: classes, where(...), the lines under cross(...);
+                                                                                       a set switched off (!) is read, but as if its lines were not there: it uses no set */
     int only = sx->only_set ? hc_find_set(sx, sx->only_set) : -1;                     /* MosaicOptions.only_set: one set alone, the only piece, without the lines of the candidate */
     if (sx->only_set && only < 0) { mosaic_msg(sx, "sets: there is no set named \"%s\"\n", sx->only_set); return -2; }
     if (only >= 0) { for (int i = 0; i < NSETS; i++) OFF[i] = i != only; USER_OFF[only] = ISFLOATING[only] = 0; REQUIRED[only] = 1; sx->lw_ord = (int *)xrealloc(sx->lw_ord, sizeof(int)); sx->lw_ord[0] = only; sx->nlw = 1; sx->only1 = only + 1; }
