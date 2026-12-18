@@ -167,6 +167,7 @@ static int file_utf16(const char *path) { unsigned char b[2] = { 0, 0 }; FILE *f
 #define LC_FWRITE(p, n, f) fwrite_unlocked((p), 1, (n), (f))
 #define LC_PUTC(c, f) putc_unlocked((c), (f))
 #endif
+/* the next line of f with its \n: its length; -1 at the end; -2 when it has a NUL byte, which no element can hold (the line is kept up to it) */
 static long long read_line(FILE *f, char **buf, size_t *cap) {
     size_t len = 0; int c, nul = 0;
     if (!*buf) { *cap = 1 << 12; *buf = (char *)xmalloc(*cap); }
@@ -178,7 +179,7 @@ static long long read_line(FILE *f, char **buf, size_t *cap) {
     }
     if (c == EOF && len == 0 && !nul) return -1;
     (*buf)[len] = 0;
-    return (long long)len;
+    return nul ? -2 : (long long)len;
 }
 static void exp_oom(void) { mosaic_oom_report("out of memory (too many variants)"); }
 /* growing work buffer: guarantees 'need' bytes (no limit to the length of an element) */

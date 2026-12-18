@@ -513,7 +513,8 @@ static int ast_roundtrip(const AstTree *t, char **canon) {
  * 0 = every text read again as the same tree, 1 = a round trip failed. */
 int mosaic_parse_ast(MosaicCtx *sx, FILE *in, FILE *out) {
     MOSAIC_CUR(sx); char *buf = NULL; size_t cap = 0; int lineno = 0, bad = 0;
-    for (long long n; (n = read_line(in, &buf, &cap)) >= 0; ) {
+    for (long long n; (n = read_line(in, &buf, &cap)) != -1; ) {
+        if (n < 0) n = (long long)strlen(buf);                                        /* a NUL byte: the line up to it */
         lineno++; while (n && (buf[n - 1] == '\n' || buf[n - 1] == '\r')) buf[--n] = 0;
         if (!n || buf[0] == '#') continue;
         char *sp = strchr(buf, ' '); if (sp) *sp = 0;

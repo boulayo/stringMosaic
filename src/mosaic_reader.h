@@ -245,6 +245,7 @@ static void lw_lower(MosaicCtx *sx) {
 /* reads the sets file (or the text of MosaicOptions.sets_text). 0 = ok, -1 = file missing, -2 = format error (already reported). */
 static int load_sets(MosaicCtx *sx, const char *path) {
     LxSrc S; if (lx_src_open(sx, &S, path)) return -1;
+    if (S.nul) { mosaic_msg(sx, "sets: line %d: the line has a NUL byte\n", S.nul); lx_src_close(&S); return -2; }
     snprintf(USED_SETS_FILE, sizeof USED_SETS_FILE, "%s", path);
     plan_init(sx);                                                                     /* the memory cap (and the plan of a saved state): the sets built while the file is read keep to it */
     pd_corpus_save(sx, path);                                                          /* MosaicTestOptions.dump_corpus: a copy of the text for the tests of the readers (mosaic_pdump.h) */
@@ -303,12 +304,13 @@ static int load_sets_default(MosaicCtx *sx) {
  * in it. 0, or -2 after the message */
 static int file_to_list(MosaicCtx *sx, int j) {
     FILE *f = sys_fopen(SPATH[j], "rb"); if (!f) { mosaic_msg(sx, "sets: '%s': cannot read the file %s\n", set_lbl(sx, j), path_shown(sx, SPATH[j])); ERR = 1; return -2; }
-    char *line = NULL; size_t cap = 0; SetIdx ix; si_init(sx, &ix, j); skip_bom(f); uint64_t room = ram_room(sx), by = 0;
-    while ((!room || by <= room) && read_line(f, &line, &cap) >= 0) {
-        const char *e = file_line_elem(line);
+    char *line = NULL; size_t cap = 0; SetIdx ix; si_init(sx, &ix, j); skip_bom(f); uint64_t room = ram_room(sx), by = 0; long long n = 0, k = 0;
+    while ((!room || by <= room) && (n = read_line(f, &line, &cap)) >= 0) {
+        const char *e = file_line_elem(line); k++;
         if (e && si_add(sx, &ix, j, e, 0)) by += strlen(e) + 49; else if (e) set_dup(sx, j);
     }
     si_free(&ix); free(line); fclose(f);
+    if (n == -2) { mosaic_msg(sx, "sets: '%s': the file %s has a NUL byte at line %lld\n", set_lbl(sx, j), path_shown(sx, SPATH[j]), k + 1); ERR = 1; return -2; }
     if (room && by > room) { char b[32]; mosaic_msg(sx, "sets: '%s': the file %s does not fit in the memory limit (%s)\n", set_lbl(sx, j), path_shown(sx, SPATH[j]), mb_str(RAM_BUDGET, b)); ERR = 1; return -2; }
     RAM_USED += by; free(SPATH[j]); SPATH[j] = NULL; return 0;
 }
