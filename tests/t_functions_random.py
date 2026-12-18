@@ -545,7 +545,7 @@ for name, kw in (('tail', 'tail'), ('separator', 'sep')):
     r = run(['--sets', w('s.txt', '[a] {x}\n\n[t] swapcase(all) {abcdefghijklmnopqrst}\n[candidate] cross(a)\n  %s [t]\n' % kw), '--count', '--ram-budget', '1'])
     check('a %s set beyond the memory budget: a clear error, it is not generated on the fly' % name, r.returncode == 2 and 'cannot be generated on the fly' in r.stderr and 'FATAL ERROR' not in r.stderr, (r.returncode, r.stderr[-300:]))
 sp2 = '[a] {x, ab}\n\n[b] {y}\n\n[@renders]\nraw\ninterleave(1, " ")\n\n[candidate] cross(a, b)\n  sep {"", "-"}\n'
-r = run(['--sets', w('s.txt', sp2), '--count', '--quiet']); mc = re.search(r'candidates: (\d+)', r.stdout); rl, ol = lst(sp2)
+r = run(['--sets', w('s.txt', sp2), '--count', '--quiet']); mc = re.search(r'candidates: (?:about |fewer than )?(\d+)', r.stdout); rl, ol = lst(sp2)
 check('--count with the spaced render and two separators: equal to the list', mc and int(mc.group(1)) == len(ol), (mc and mc.group(1), len(ol)))
 
 

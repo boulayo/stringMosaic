@@ -119,7 +119,7 @@ def sh(cmd, **kw):
     r = subprocess.run(cmd, capture_output=True, text=True, errors='replace', **kw)
     return time.perf_counter() - t0, r
 def count_fp(r):
-    m = re.search(r'^candidates: (\d+)', r.stdout, re.M)
+    m = re.search(r'^candidates: (?:about |fewer than )?(\d+)', r.stdout, re.M)
     return m.group(1) if m else 'rc%d:%s' % (r.returncode, r.stderr.strip()[-80:])
 def list_fp(r):
     return '%d:%s' % (r.stdout.count('\n'), hashlib.sha1(r.stdout.encode('utf-8', 'surrogateescape')).hexdigest()[:12])

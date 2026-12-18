@@ -143,7 +143,7 @@ int  mosaic_count_after_filters(MosaicCtx *c, const MosaicCountOptions *o, Mosai
  * filters, "after the conditions; 6 before" when exact, "after the conditions, estimated on a sample of 1.0e6 candidates (3.6e12 before), error about 3%" when estimated (num "fewer than 1.8e6"
  * and "after the conditions: none passed in a sample of ..." when none of the sample passed; "composed one by one; about 1007 before" when counted); with functions of the candidate
  * "after the functions and the conditions" instead of "after the conditions". Both are NUL-terminated. */
-void mosaic_format_count(long double x, int digits, int whole, char *out, size_t cap);   /* x as a person reads it: whole (whole = 1, or below a million) or with `digits` significant digits (1.2e9) */
+void mosaic_format_count(long double x, int digits, int whole, char *out, size_t cap);   /* x as a person reads it: whole (whole = 1 below 2^64, or below a million) or with `digits` significant digits (1.2e9) */
 /* A number written for an option, read strictly and with the same message in every program (the tool reads its options with it): all of the text, a number with decimals and
  * an exponent (MOSAIC_NUM_REAL: 0.5, 1e8; not 0x10, inf or nan), a whole number (MOSAIC_NUM_WHOLE: digits only) or a number of MB above 0 (MOSAIC_NUM_MB, with k, m or g after
  * it: 512k, 2g), from lo to hi, with a minus only when lo is below 0. 0 and *value, or -1 and the message in msg, which says the lowest and the highest value: "--list expects a whole number from 1 to 1e18 (found "abc")" */

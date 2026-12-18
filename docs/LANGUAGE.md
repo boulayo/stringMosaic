@@ -2925,7 +2925,8 @@ pad(count(in v) + 4, 0)
 
 ### 9.1 `--count` and `--list`
 
-* **`--count`** prints the summary (on stderr) and, on the standard output, `candidates: N`. The summary
+* **`--count`** prints the summary (on stderr) and, on the standard output, `candidates: N` (`candidates: about N` when N is an estimate, `candidates: fewer than N` when it
+  is an upper bound; beyond 2^64 N is written as `1.2e25`, because its other digits would not be true). The summary
   lists every set with its number of elements and its roles in the candidate (`optional`, `floating`); the ingredients are marked `ingredient of X`. `--explain` adds the memory plan (and, for a set with functions, the
   number of variants after the functions). N is the number of candidates that come out of the length window and the `where` lines of the candidate, the ones that a program will really try; the note
   under the first line gives the number before them (`after the conditions; 12 before`; with functions of the candidate `after the functions and the conditions; 2 before`:
