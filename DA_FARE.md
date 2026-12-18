@@ -70,17 +70,20 @@ in questa revisione non è stata fatta nessuna prova con ThreadSanitizer.
 | SL12 | nell'intestazione prima la sorgente, poi le funzioni | sì |
 | SL13 | via `tail` | sì |
 | SL14 | via `directions both` | no: tenerla |
-| SL15 | via `mod`, `power`, `first`, `last` | sì |
+| SL15 | via otto funzioni che sono un'altra scrittura (`mod`, `power`, `first`, `last`…) | sì |
 | SL16 | una `"` apre sempre un testo | sì |
-| SL17 | le partizioni: generalizzare o togliere | dimmi se le usi |
-| SL18 | le funzioni dei pick: quali tenere | dimmi quali usi |
+| SL17 | via le partizioni `classes`, `units`, `extract`, `drop` | sì |
+| SL18 | via `groups`, `values`, `run`, `disjoint` dai pick | sì |
 | SL19 | `text(…)`: via il modo senza indice | sì |
-| SL20 | la union letta parte dopo parte | dimmi se la usi |
+| SL20 | via la union letta parte dopo parte | sì |
 | SL21 | `matches` | tenere |
 | SL22 | i numeri come calcolo sull'elemento | tenere |
 | SL23 | la stima dei conteggi dei pick | tenere per ora |
 | SL24 | il segno `!` | tenere e correggere |
 | SL25 | `[@renders]` | tenere |
+| SL26 | via `pattern(…)` dai pick | solo se non la usi |
+| SL27 | via `idx` dagli insiemi (resta nei pick) | sì |
+| SL28 | via i sei insiemi predefiniti `…Ext` | solo se non li usi |
 
 ### 2.1 Dove lo stesso testo ha due significati
 
@@ -209,9 +212,10 @@ in questa revisione non è stata fatta nessuna prova con ThreadSanitizer.
 - *Raccomando:* tenerla.
 
 **SL15 · Funzioni che sono un'altra scrittura**
-- `mod(x, y)` è `x % y`; `power(x, y)` è `x ^ y`; `first(P)` è `count(pos = 1 and P) >= 1`; `last(P)` è `count(pos = n and P) >= 1` (verificati).
-  `adjacent(P, Q)` è `count(a, b, pos(b) = pos(a) + 1 and …) >= 1`, che però è lungo da scrivere.
-- *Proposta.* Via `mod`, `power`, `first`, `last`; `adjacent` resta. Codice quasi nullo, quattro parole in meno.
+- `mod(x, y)` è `x % y`; `power(x, y)` è `x ^ y`; `greatest(x, y)` è `case when x > y then x else y end`; `first(P)` è `count(pos = 1 and P) >= 1`;
+  `last(P)` è `count(pos = n and P) >= 1` (verificati). `sign` e `sqrt` non hanno un uso in un generatore di stringhe.
+- `adjacent(P, Q)` è `count(x, y, pos(y) = pos(x) + 1 and …) >= 1` (verificato), che però è lungo da scrivere.
+- *Proposta.* Via `mod`, `power`, `sign`, `sqrt`, `greatest`, `least`, `first`, `last`; restano `abs` e `adjacent`. Circa 40 istr. e otto parole in meno.
 - *Raccomando:* sì.
 
 **SL16 · Una `"` attaccata a una lettera**
@@ -224,40 +228,51 @@ in questa revisione non è stata fatta nessuna prova con ThreadSanitizer.
 
 ### 2.3 Pezzi interi: tenere, ridurre o togliere
 
-**SL17 · Le partizioni: `classes`, `units`, `extract`, `drop`** (499 istr. + 110 che le citano)
-- *Oggi.* Due eccezioni: `classes` e `units` sono definizioni che valgono per tutto l'insieme ovunque siano scritte, mentre le altre funzioni valgono
-  in ordine; `extract` e `drop` funzionano solo dopo `classes(…)` (verificato: `drop(count(in vowels) = 1)` da solo è un errore), anche se
-  `count(in vowels)` funziona ovunque.
-- *(a) Generalizzare.* `extract(…)` e `drop(…)` accettano qualunque condizione sui pezzi; `classes` resta solo per dare un nome a una condizione.
-- *(b) Togliere tutte e quattro* (da 400 a 450 istr.). Restano `count(P)`, le finestre (`substring … where count(…)`) e `remove`. Si perdono le
-  sottosequenze scelte per classe («la parola senza le vocali») e i pezzi separati da un testo (`units("-")`).
-- *Raccomando:* (a) se le usi, (b) se non le usi.
+**SL17 · Le partizioni: `classes`, `units`, `extract`, `drop`** (499 istr. + 110 che le citano; 230 righe della guida)
+- *Oggi.* Scelgono i pezzi di una parola per classe. Due eccezioni: `classes` e `units` sono definizioni che valgono per tutto l'insieme ovunque
+  siano scritte, mentre le altre funzioni valgono in ordine; `extract` e `drop` funzionano solo dopo `classes(…)` (verificato:
+  `drop(count(in vowels) = 1)` da solo è un errore), anche se `count(in vowels)` funziona ovunque.
+- *Si scrivono già in un altro modo* (verificato). Togliere una vocale: `replace(1, 1, {a => "", e => "", …}) only` dà `palac | palce | place`, come
+  `drop(count(in V) = 1) only`. Toglierle tutte: `replace({a => "", …}) only`. Una finestra con certi conteggi:
+  `substring(1, all) only where(count(in range(a, d)) = 2 and count(in range(e, i)) = 3)`, senza classi. Un filtro: `where(count(in SET) …)`.
+- *Proposta.* Via tutte e quattro: da 400 a 450 istr., quattro parole, due eccezioni.
+- *Si perde.* Le modifiche che dipendono dal posto («senza le vocali, tranne la prima lettera»), i pezzi separati da un testo (`units("-")`), le
+  classi «accanto a un'altra» (`pos - 1 in B`). L'idea G1 le ridarebbe in forma generale.
+- *Raccomando:* sì.
 
-**SL18 · Le funzioni dei pick**
+**SL18 · Le funzioni dei pick fatte per le mani di carte**
 - *Costo.* Gli aggregati 607 istr. in tutto (`count`, `sum`, `min`, `max`, `groups`, `values`, `run`, `disjoint`, `first`, `last`); `pattern` 202;
   `ascending` e `descending` 86; le coppie `count(a, b, C)` 52; `per` 24. Il motore (1 022) resta comunque.
-- *Proposta.* Tenere quelle generali: `count`, `sum`, `min`, `max`, `ascending`, `descending`, `per`, le coppie, `pattern`. Decidere su `groups`,
-  `values`, `run`, `disjoint`, che sono fatte per le mani di carte (da 150 a 250 istr. se vanno via tutte); `values(A, 1)` è già `count(distinct A)`.
+- *Si scrivono già in un altro modo* (verificato su mazzi piccoli). «Almeno una coppia», `groups(value, 2) >= 1`, è
+  `count(x, y, value(x) = value(y)) >= 1` (495 mani in tutti e due i modi). «Due coppie» in una mano di quattro carte, `groups(value, 2) = 2`, è
+  `count(*) in {0, 2, 4} per value` (111). `values(value, 2) = 2` è `count(*) in {0, 2} per value` (108). `run(value, 3)` è
+  `count(distinct value) = 3 and max(E) - min(E) = 2`, dove `E` è un `case` che dà un numero a ogni valore. `disjoint(P, Q)` è
+  `count(P) >= 1 and count(Q) >= 1 and count(P or Q) >= 2`.
+- *Proposta.* Via `groups`, `values`, `run`, `disjoint`: da 150 a 250 istr. e quattro parole. Restano le generali: `count`, `sum`, `min`, `max`,
+  `ascending`, `descending`, `per`, le coppie, `pattern` (SL26).
+- *Si perde.* La scrittura corta delle mani di carte; `disjoint` con tre o più condizioni, che a mano diventa lungo.
 - *Due eccezioni da togliere comunque.* Le colonne esistono solo se il `cross` è scritto dentro il pick (`pick 2 from deck`, con `[deck]
   cross(value, suit)`, vede solo la stringa); le condizioni sul pick e quelle sul testo intero stanno nella stessa riga solo unite da `and` in cima.
-- *Raccomando:* tenere tutto ciò che usi.
+- *Raccomando:* sì.
 
 **SL19 · `text(…)`** (491 istr. + 45)
 - *Oggi.* Quando l'indice delle sottostringhe non entra in memoria, il modulo passa a un modo senza indice: le sottostringhe escono con i doppioni e
   il conteggio è un massimo. Verificato con il testo `abab abab` e `max = 3, min = 2`: 4 candidate con l'indice, 13 senza.
 - *Proposta.* Un errore chiaro se l'indice non entra in memoria. Da 60 a 100 istr., con l'ordinamento parallelo che le prove rapide non eseguono mai.
-- *Raccomando:* sì. Togliere tutta la sorgente (536 istr.) no.
+- *Tutta la sorgente* (536 istr., 11 parole sue; con le partizioni è l'unico uso degli argomenti con nome) si può sostituire con un piccolo programma
+  a parte, che scrive le sottostringhe in un file letto con `file(…)` (non provato). È il pezzo più «speciale» del linguaggio.
+- *Raccomando:* sì per il modo senza indice; tutta la sorgente solo se non la usi.
 
 **SL20 · La union letta parte dopo parte** (282 istr. + 84)
 - *Oggi.* Un solo pezzo è letto come flusso: il `text`, altrimenti il `file` con più byte. Una union di file e testi è letta parte dopo parte, con
   regole sue: al più 8 livelli e 64 parti, niente `idx`, niente `distinct`. Con SL1 la scelta di chi è il flusso non cambia più le candidate.
 - *Proposta.* Una union è sempre in memoria; i file grandi stanno fuori dalle union. Da 250 a 350 istr.
 - *Si perde.* Più file grandi come alternative in un solo posto della candidata.
-- *Raccomando:* toglierla, se non la usi.
+- *Raccomando:* sì. I file grandi si uniscono prima in un file solo, o si provano in file di insiemi separati.
 
 **SL21 · `matches`** (344 istr., un motore di espressioni regolari scritto a mano, in tempo lineare). *Raccomando:* tenere.
 
-**SL22 · I numeri come calcolo sull'elemento** (`left(len / 2)`, `pad(len + 2, 0)`: circa 200 istr.). *Raccomando:* tenere, con la regola unica di SL5.
+**SL22 · I numeri come calcolo sull'elemento** (`left(len / 2)`, `pad(len + 2, 0)`: circa 200 istr.). *Raccomando:* tenere, con la regola unica di SL5; toglierli solo se non li usi (con loro spariscono le regole di SL5).
 
 **SL23 · La stima dei conteggi dei pick** (451 istr.)
 - *Oggi.* I conteggi hanno cinque stimatori. Il più grande è quello dei pick: non cambia le candidate, serve alla percentuale, al tempo rimasto e a
@@ -270,7 +285,48 @@ in questa revisione non è stata fatta nessuna prova con ThreadSanitizer.
 
 **SL25 · `[@renders]`** (208 istr.). È l'aggancio per un programma che prova ogni candidata in più forme. *Raccomando:* tenere.
 
-### 2.4 Verso funzioni più generali
+**SL26 · `pattern(…)`** (202 istr., al più 8 elementi)
+- La forma della sequenza degli oggetti. Le forme semplici si scrivono con le coppie: `pattern(B+ R*)` è
+  `count(pos = 1 and in {B}) >= 1 and count(x, y, pos(y) = pos(x) + 1 and x = "R" and y = "B") = 0` (verificato). Le forme con ripetizioni contate
+  (`{2}`, `{1,2}`) no.
+- *Raccomando:* toglierla solo se non la usi.
+
+**SL27 · `idx` sugli insiemi**
+- `where(idx = 1)` guarda il posto dell'elemento nella sua lista. Vale solo in un `where` scritto prima delle funzioni, e non su file, testi e union
+  lette a parti. Lo stesso si ottiene scrivendo due insiemi.
+- *Proposta.* Via `idx` dagli insiemi; resta nei pick, dove è il posto dell'oggetto nel pool.
+- *Raccomando:* sì.
+
+**SL28 · Gli insiemi predefiniti `…Ext`** (`vowelsExt`, `consonantsExt`, `lettersExt`, `digitsExt`, `symbolsExt`, `spacesExt`)
+- Sei parole. Usano le tabelle delle classi Unicode (48 KB di dati nel binario), che servono anche alle viste di `text` e al controllo «un nome
+  comincia con una lettera». Chi vuole le lettere accentate le scrive in una lista.
+- *Raccomando:* toglierli solo se non li usi; le tabelle escono dal binario solo se va via anche `text`.
+
+### 2.4 In breve: che cosa si può togliere del tutto
+
+| | che cosa | istr. in meno | che cosa si perde |
+|---|---|---:|---|
+| **toglierei** | le partizioni (SL17) | 400…450 | le modifiche che dipendono dal posto, `units` |
+| | la union letta parte dopo parte (SL20) | 250…350 | più file grandi come alternative in un posto |
+| | `groups`, `values`, `run`, `disjoint` (SL18) | 150…250 | la scrittura corta delle mani di carte |
+| | `tail`, con `sep` e `tail` nelle condizioni (SL13) | 120 | una riga comoda |
+| | il modo senza indice di `text` (SL19) | 60…100 | niente (un errore chiaro) |
+| | otto funzioni che sono un'altra scrittura (SL15) e `idx` sugli insiemi (SL27) | 60 | niente |
+| **solo se non le usi** | tutto `text(…)` (SL19) | 536 | le sottostringhe di un testo dentro il linguaggio |
+| | `pattern(…)` (SL26) | 200 | le forme con ripetizioni contate |
+| | i numeri come calcolo (SL22) | 200 | `left(len / 2)`, `pad(len + 2, 0)`; con loro spariscono le regole di SL5 |
+| | gli insiemi `…Ext` (SL28), `directions both` (SL14), il segno `!` (SL24) | 100 | poco |
+| **non toglierei** | `leet`, `mirror`, `double`, `trim`, `pad`, `interleave`, `rotate`, `repeat`, `permute` | 4…13 l'una | — |
+| | `dates` (99), `case` (136), `matches` (344), `floating` (199), `sep … at`, gli hash, `[@renders]` | — | sono generali, o le usi |
+
+La prima fascia vale circa 1 200 istruzioni (il 7,5% del codice) e 20 parole su 108; la seconda fino a 1 000 in più.
+
+**La sintassi che toglierei:** la candidata non scritta e il `?` sulla dichiarazione (SL11); la sorgente ovunque nell'intestazione (SL12); `where`
+senza parentesi nell'intestazione, i passi attaccati a un insieme dopo `in`, il trattino nei nomi nudi (SL9); la `"` attaccata a una lettera (SL16);
+le maiuscole indifferenti nei nomi (SL8); la riga `tail` (SL13). Se vanno via sia le partizioni sia `text`, anche gli argomenti con nome
+(`nome = valore`) escono dalla grammatica.
+
+### 2.5 Verso funzioni più generali
 
 Idee da valutare dopo le decisioni sopra; nessuna è stimata nel codice.
 - **G1.** Le funzioni che modificano accettano una condizione sui pezzi: `remove(1, in vowels)`, `change(1, {0}, pos > 1)`, `swapcase(1, pos = 1)`.
