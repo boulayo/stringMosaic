@@ -1,419 +1,747 @@
-# Revisione del linguaggio: che cosa decidere e che cosa cambiare
+# Revisione del linguaggio di StringMosaic: che cosa decidere e che cosa cambiare
 
-Aggiornato al 2026-12-18 · StringMosaic 0.17.1 · ramo `language-review`.
+Aggiornato al 2026-12-19 · StringMosaic 0.17.1 con le correzioni di questo ramo · ramo `language-review`.
 
-Questo file esiste solo su questo ramo. Raccoglie quello che la revisione ha trovato: i bug (§ 1), le decisioni sul linguaggio (§ 2), le leve di
-efficienza (§ 3), le riduzioni del codice che non toccano il linguaggio (§ 4) e un ordine di lavoro (§ 5). I bug BG1–BG8 sono corretti (§ 1); tutto il resto è
-da decidere.
+Questo file esiste solo su questo ramo. Raccoglie quello che la revisione ha trovato e le proposte per semplificare il linguaggio e il codice:
+- § 1: i bug;
+- § 2: il linguaggio, cioè che cosa togliere, unificare o rendere più generale;
+- § 3: la velocità;
+- § 4: il codice che si può ridurre senza toccare il linguaggio;
+- § 5: un ordine di lavoro.
 
-**Le decisioni.** 2026-12-18: BG1–BG8 (BG4 come raccomandato).
+**Come è scritta ogni voce.**
+- **Che cos'è:** il pezzo del linguaggio o del codice.
+- **Oggi:** come funziona, con un esempio. Gli esempi sono eseguiti con lo strumento del ramo: le dichiarazioni sono scritte una dopo l'altra, e
+  `a | b` sono le righe che lo strumento scrive.
+- **Il problema** e **la proposta**.
+- **Che cosa si perde** e **il codice:** quanto se ne toglie, in istruzioni. Le righe del modulo sono lunghe e dense (12 846 righe, 16 204
+  istruzioni), quindi conto le istruzioni: le basi sono contate, i risparmi sono stime.
+- **Raccomando.**
 
-**Come leggere le voci.**
-- Ogni voce ha un codice (`BG` bug, `SL` semplificazione del linguaggio, `EF` efficienza, `CD` codice) e una raccomandazione. Le decisioni sono tue:
-  basta rispondere con i codici.
-- **Verificato** vuol dire riprodotto con lo strumento 0.17.1. Negli esempi le dichiarazioni di un file sono scritte una dopo l'altra, e `a | b` sono le
-  righe che lo strumento scrive.
-- **istr.** = istruzioni del codice (un `;`). Le righe ingannano, perché sono lunghe e dense: il modulo ha 12 846 righe ma 16 204 istruzioni. Le basi
-  sono contate, i risparmi sono stime.
-- Ogni cambio del linguaggio chiede la guida, il tour e le prove aggiornati, un nuovo modello della firma (`SG_MODEL`: una ripresa salvata riparte da
-  capo) e un modo di riscrivere i file già scritti.
+Per decidere basta rispondere con i codici. Ogni cambio del linguaggio porta con sé tre cose:
+- la guida, il tour e le prove aggiornati;
+- un nuovo modello della firma (`SG_MODEL`), per cui una ripresa salvata riparte da capo invece di riprendere con regole diverse;
+- un modo di riscrivere da soli i file già scritti.
 
-**Dove sta il codice** (istruzioni contate):
-
-| zona | istr. | | zona | istr. |
-|---|---:|---|---|---:|
-| lettura del file (lessico, albero, intestazione, righe) | 3 194 | | condizioni (valutazione, taglio in anticipo, regex) | 1 037 |
-| pick | 2 777 | | funzioni degli insiemi | 980 |
-| composizione (cross come insieme, candidata, conteggi, dispositivo) | 1 840 | | strumenti delle prove dentro la libreria | 793 |
-| API e contesto | 1 600 | | supporto (sistema, UTF-8, hash) | 635 |
-| legatura dei nomi | 1 548 | | strumento a riga di comando | 305 |
-| sorgenti, flusso, piano di memoria | 1 398 | | file generati (tabelle Unicode, OpenCL) | 97 |
-
-Il linguaggio ha 108 parole. I messaggi d'errore sono 420 punti del codice: ognuno è una regola o un'eccezione.
+**Le decisioni.**
+- 2026-12-18: BG1–BG8, con BG4 come raccomandato.
+- 2026-12-19:
+  - BG9a, BG9c, BG9d lasciati come sono;
+  - BG10c: una cartella, o un file che non è di testo, dà l'errore del file di testo non trovato;
+  - BG10d: un insieme opzionale vuoto dà un avviso, che sia `{}` o un file vuoto;
+  - SL8: i nomi restano senza distinzione fra maiuscole e minuscole, come in SQL;
+  - SL9: dopo `in` l'insieme va sempre tra parentesi;
+  - SL19: `text(…)` resta;
+  - SL21 e SL25: `matches` e `[@renders]` restano;
+  - SL4: sì, purché non porti incoerenze (l'analisi è nella voce).
 
 ---
 
 ## 1. I bug
 
-**Corretti il 2026-12-18.** Ognuno ha una prova in `tests/t_robust.py`, che fallisce con la 0.17.1.
-- **BG1:** un pezzo della candidata citato dalle sue righe (`sep s`, `tail s`, `in s`) resta un pezzo.
-- **BG2:** `distinct()` senza l'insieme, o con due, è un errore chiaro invece di un crash.
-- **BG3:** dopo una stima grossolana (errore sopra il 5%), se le condizioni tagliano parti intere, il modulo prova il conto esatto con il lavoro di 16
-  campioni: `729` invece di «about 9». Dove non ci riesce, il messaggio dice che l'errore non si può misurare invece di dichiarare il 102%. Senza taglio
-  il tentativo non si fa, perché non potrebbe essere economico: nessun `--count` diventa più lento.
-- **BG4** (come raccomandato): la concatenazione vuota c'è sempre, anche in un `cross` usato da un altro insieme.
-- **BG5:** un insieme spento è letto e controllato, poi è come se le sue righe non ci fossero. Un file con tutti gli insiemi spenti è un errore, come un
-  file senza insiemi: un avviso con zero candidate avrebbe chiesto un caso apposta nel motore. Un segno scritto due volte (`[a]??`) è un errore.
-- **BG6:** oltre 2^64 i numeri sono scritti `1e25`, senza cifre false; su stdout `candidates: about N` per una stima e `candidates: fewer than N` per un
-  limite superiore (chi legge quella riga va aggiornato).
-- **BG7:** un byte NUL è un errore con la sua riga, in un file letto come flusso, in uno letto in memoria e nel file degli insiemi (che ora è letto intero:
-  un solo modo di leggerne le righe).
+### Corretti
+
+Corretti il 2026-12-18. Ognuno ha una prova in `tests/t_robust.py`, che fallisce con la 0.17.1.
+- **BG1:** un pezzo della candidata citato dalle sue righe (`sep s`, `tail s`, `in s`) spariva; ora resta un pezzo.
+- **BG2:** `distinct()` senza l'insieme faceva cadere il programma; ora è un errore chiaro.
+- **BG3:** la stima di `--count` poteva dire «about 9» dove l'esatto era 729. Ora, dopo una stima grossolana, se le condizioni tagliano parti intere,
+  il modulo prova il conto esatto. Dove non riesce, dice che l'errore non si può misurare.
+- **BG4:** la concatenazione vuota c'è sempre, anche in un `cross` usato da un altro insieme.
+- **BG5:** un insieme spento con `!` è come se le sue righe non ci fossero.
+- **BG6:** i numeri oltre 2^64 sono scritti `1e25`, senza cifre false; su stdout `candidates: about N` indica una stima.
+- **BG7:** un byte NUL in un file non tronca più la riga in silenzio.
 - **BG8:** `\u{…}` funziona anche senza virgolette.
-- **`lowercase` di `İ`** (era tra i sospetti): la tabella è generata da Python, che non dà la mappatura semplice di Unicode. Ora `İ` → `i`, e anche 27
-  lettere greche hanno la loro maiuscola (`ᾀ` → `ᾈ`).
+- **`lowercase` di `İ`:** ora dà `i`.
 
-Sul corpus (7805 file) cambiano 51 file, tutti per queste correzioni. Il modello della firma passa a 9: una ripresa salvata con la 0.17.1 riparte da capo.
+Sul corpus di 7805 file cambiano 51 file, tutti per queste correzioni.
 
-### BG9 · Testi accettati in silenzio con un significato che probabilmente non è quello voluto
+### BG9 · Testi accettati con un significato che probabilmente non è quello voluto
 
-Qui il codice fa quello che la regola dice. Il problema è la regola: trasforma un errore di battitura in un risultato plausibile, senza avvisare.
+BG9a (un testo tra virgolette che va a capo), BG9c (una riga `sep … at` che non vale mai) e BG9d (la divisione per zero) restano come sono, per tua
+decisione: sono le conseguenze naturali di regole semplici. Resta BG9b.
 
-| | il testo | che cosa succede oggi | perché è un problema | proposta |
-|---|---|---|---|---|
-| **BG9a** | un testo tra virgolette che va a capo: `{"Mario` e sulla riga dopo `Rossi"}` | l'a capo diventa uno spazio: `Mario Rossi` | un'intestazione su più righe tratta l'a capo come uno spazio, anche dentro le virgolette (un a capo vero si scrive `\n`). Un testo che va a capo è quasi sempre una virgoletta nel posto sbagliato | errore: un testo tra virgolette finisce sulla sua riga |
-| **BG9b** | un formato di `dates` senza segnaposto: `dates(2024-01-01, 2024-01-03, dd/mm)` | i segnaposto esistono solo in maiuscolo (`DD`, `MM`, `YYYY`): `dd/mm` è testo, ogni data diventa `dd/mm` e resta un solo elemento | una lista di date sparisce in silenzio. In più una `D` o una `M` letterale non si può scrivere: `Day D` dà `1ay 1` | errore se il formato non ha nessun segnaposto; la `D` letterale resta una limitazione |
-| **BG9c** | una riga `sep … at` che non vale a nessun giunto: `sep {/} at pos = 5` sotto `cross(a, a)` | accettata, non fa niente | la condizione è quasi certamente sbagliata | errore quando non può valere per nessun numero di pezzi del `cross` |
-| **BG9d** | un modulo o una divisione per zero: `where(len % 0 = 0)` | `x % 0` e `x / 0` valgono 0, quindi la condizione è sempre vera | in un filtro un divisore 0 scritto è sempre un errore di battitura; uno calcolato (`len % (len - 2)`) invece può capitare | divisore 0 scritto: errore; calcolato: la condizione è falsa (è una parte di SL5) |
-
-Raccomando le quattro proposte.
+**BG9b · Il formato di `dates`**
+- **Che cos'è.** `dates(INIZIO, FINE, FORMATO)` scrive ogni giorno fra due date con un formato: `dates(2024-01-01, 2024-01-03, DD/MM)` dà
+  `01/01 | 02/01 | 03/01`.
+- **Oggi.** Nel formato sono segnaposto solo le lettere maiuscole `YYYY`, `YY`, `MM`, `M`, `DD`, `D`; tutto il resto è testo copiato com'è. Ne vengono
+  due effetti:
+  - chi scrive il formato in minuscolo, `dates(2024-01-01, 2024-01-03, dd/mm)`, non ha nessun segnaposto: ogni giorno diventa il testo `dd/mm`, e
+    l'insieme è un solo elemento, `dd/mm`;
+  - una `D` o una `M` voluta come testo è presa per un segnaposto: `Day D` dà `1ay 1`.
+- **Il problema.** È dello stesso tipo di BG9a/c/d, ma l'effetto è più grande: un'intera lista di date diventa un elemento inutile, senza avviso.
+- **La proposta.** I segnaposto non distinguono maiuscole e minuscole (`dd/mm` = `DD/MM`), come tutte le parole del linguaggio (SL8). Nessun errore
+  in più: la scrittura naturale funziona.
+- **Che cosa si perde.** Le lettere `d`, `m`, `y` non possono più stare in un formato come testo (oggi non possono `D`, `M`, `Y`). In un formato di
+  date è raro.
+- **Raccomando:** sì.
 
 ### BG10 · Messaggi che indicano una causa sbagliata
 
-Qui il file è rifiutato, oppure il risultato è giusto: cambia solo quello che il messaggio fa capire, e quindi il tempo per correggere il file.
+**BG10a · Un testo dove ci si aspetta un numero: `where(len = "2")`**
+- **Oggi.** È un errore e il messaggio dice «syntax error», anche se la grammatica accetta quel testo.
+- **La tua domanda:** convertire il testo in numero, come fa PHP? Sì, e c'è già quasi tutto. Una colonna di un `cross` è un testo, e confrontata con
+  un numero è letta come numero (`year >= 1990`); se non è un intero, il confronto è falso (con `x99` è falso). La stessa regola può valere per ogni
+  testo tra virgolette: dove serve un numero, `"2"` vale 2, e un testo che non è un intero rende il confronto falso.
+- **Attenzione a quale PHP.** La regola giusta è quella di PHP 8: `"abc"` non diventa 0. In PHP 7 `"abc" == 0` era vero, e ne sono venuti molti bug.
+- **Incoerenze.** Una sola, piccola: un numero si potrà scrivere in due modi, `2` e `"2"`. Per gli argomenti delle funzioni vale lo stesso:
+  `left("2")` è `left(2)`, e un testo che non è un numero si comporta come un valore fuori campo (SL5).
+- **Il codice.** Sparisce un errore apposta, e la conversione si fa con lo stesso codice delle colonne: una regola sola, righe pari o qualcuna in meno.
+- **Raccomando:** sì.
 
-| | il testo | il messaggio di oggi | che cosa non va | proposta |
-|---|---|---|---|---|
-| **BG10a** | `where(len = "2")`, `where("ab" = "ab")` | `syntax error`, con la colonna | la grammatica (§ A.2) accetta un confronto fra un numero e un testo: l'errore è di significato («un numero si confronta con un numero»). Chi legge «syntax error» cerca una parentesi o una virgola che manca | il messaggio di significato, alla stessa colonna |
-| **BG10b** | un insieme che contiene sé stesso: `[a] {x} where in a`; `[a] {x} change(1, a)`; `[a] cross(b)` con `[b] cross(a)`; `[b] {y} where in c` con `[c] cross(b, a)` | quattro frasi diverse: «'a' is the set of this condition», «'a' is the set that uses it», «'b' contains 'a' which contains it again», «'c' contains a set that uses it again»; in un quinto caso «unknown name» | è un solo errore, un ciclo, detto in cinque modi | un solo messaggio con il giro: «'a' contains itself: a → b → a» |
-| **BG10c** | `file(cartella)`: il percorso è una cartella | «… is empty» | una cartella non è un file vuoto | «… is a folder, not a file» |
-| **BG10d** | un `file(…)` vuoto per un insieme opzionale: `[a]? file(vuoto.txt)` | errore, «is empty»; invece `[a]? {}` è solo un avviso e il file va avanti | la stessa situazione (un insieme senza elementi) trattata in due modi | lo stesso trattamento: un avviso, e l'insieme opzionale manca |
-| **BG10e** | `--count --quiet` | il riepilogo è stampato lo stesso | `--quiet` dovrebbe lasciare solo il numero | con `--quiet` solo la riga `candidates:` |
+**BG10b · Un insieme che contiene sé stesso**
+- **Che cos'è.** Un insieme usa sé stesso, direttamente o attraverso altri insiemi. Non ha senso, perché per costruirlo servirebbe già averlo:
+  - `[a] {x} where in a`: `a` tiene i suoi elementi che stanno in `a`;
+  - `[a] {x} change(1, a)`: cambia un carattere con un elemento di `a`;
+  - `[a] cross(b)` e `[b] cross(a)`: ognuno è fatto dell'altro;
+  - `[b] {y} where in c` e `[c] cross(b, a)`: `b` filtra con `c`, che contiene `b`.
+- **Oggi.** È sempre un errore, giusto, ma con frasi diverse secondo il punto in cui il modulo se ne accorge:
+  - «'a' is the set of this condition»;
+  - «'a' is the set that uses it»;
+  - «'b' contains 'a' which contains it again»;
+  - «'c' contains a set that uses it again»;
+  - in un quinto caso (`where in c` sotto `[c] cross(…)`) «unknown name 'c'».
 
-Raccomando le cinque proposte. Nessuna cambia le candidate di un file accettato.
+  Sono cinque messaggi per lo stesso errore, e uno dice la cosa sbagliata.
+- **La proposta.** Un messaggio solo, che mostra il giro: «'a' contains itself: a → b → a». Il codice dei cinque controlli resta, i testi diventano uno.
+- **Raccomando:** sì.
 
-**Sospetti non verificati:** `repeat(2, 100)` scritto quattro volte non finisce in 60 secondi e non avvisa; in questa revisione non è stata fatta nessuna
-prova con ThreadSanitizer.
+**BG10c · Una cartella, o un file che non è di testo, in `file(…)`** (deciso)
+- **Oggi.**
+  - una cartella dà «… is empty»;
+  - un file con byte NUL dà «has a NUL byte at line N» (BG7);
+  - un file UTF-16 dà «the file is UTF-16»;
+  - un file che manca dà «cannot read».
+- **Come lo farei.** Un messaggio solo per i quattro casi: «text file not found: PERCORSO». Così c'è un solo controllo invece di tre.
+- **Raccomando:** comprendere anche l'UTF-16. Si perde il suggerimento specifico per chi salva con PowerShell, ma la guida dice già che i file sono UTF-8.
+
+**BG10d · Un insieme opzionale vuoto** (deciso): `[a]? file(vuoto.txt)` e `[a]? {}` danno tutti e due un avviso e l'insieme manca dalle candidate.
+Oggi il primo è un errore.
+
+**BG10e · `--quiet` con `--count`**
+- **Oggi.** `--quiet` toglie i messaggi, ma con `--count` il riepilogo (una riga per insieme) è stampato lo stesso.
+- **Raccomando:** con `--quiet` restano solo i risultati su stdout (`candidates: N`) e gli errori e gli avvisi; il riepilogo e le note vanno via. È un
+  controllo in un punto solo.
 
 ---
 
-## 2. Le decisioni sul linguaggio
+## 2. Il linguaggio
 
-| codice | in una riga | raccomando |
-|---|---|---|
-| SL1 | i doppioni: una regola, `distinct` li toglie | sì |
-| SL2 | un `cross` è lo stesso ovunque | sì |
-| SL3 | la riga `where` vale sempre dopo le funzioni | sì |
-| SL4 | `f(K)` è sempre «esattamente K» | sì |
-| SL5 | una regola per i numeri calcolati e per la divisione per zero | sì |
-| SL6 | una colonna in un calcolo vale il suo numero, non il suo posto | sì, forma (a) |
-| SL7 | le parole del linguaggio sono riservate ovunque | sì |
-| SL8 | i nomi distinguono maiuscole e minuscole | sì (è una scelta di gusto) |
-| SL9 | un insieme dopo `in` finisce subito; `where(…)` nell'intestazione; niente trattino nei nomi | sì |
-| SL10 | sei piccole regole da uniformare | sì |
-| SL11 | la candidata si scrive sempre | sì |
-| SL12 | nell'intestazione prima la sorgente, poi le funzioni | sì |
-| SL13 | via `tail` | sì |
-| SL14 | via `directions both` | no: tenerla |
-| SL15 | via otto funzioni che sono un'altra scrittura (`mod`, `power`, `first`, `last`…) | sì |
-| SL16 | una `"` apre sempre un testo | sì |
-| SL17 | via le partizioni `classes`, `units`, `extract`, `drop` | sì |
-| SL18 | via `groups`, `values`, `run`, `disjoint` dai pick | sì |
-| SL19 | `text(…)`: via il modo senza indice | sì |
-| SL20 | via la union letta parte dopo parte | sì |
-| SL21 | `matches` | tenere |
-| SL22 | i numeri come calcolo sull'elemento | tenere |
-| SL23 | la stima dei conteggi dei pick | tenere per ora |
-| SL24 | il segno `!` | tenere e correggere |
-| SL25 | `[@renders]` | tenere |
-| SL26 | via `pattern(…)` dai pick | solo se non la usi |
-| SL27 | via `idx` dagli insiemi (resta nei pick) | sì |
-| SL28 | via i sei insiemi predefiniti `…Ext` | solo se non li usi |
+Il linguaggio è cresciuto aggiungendo casi, e oggi ha due problemi. Il primo: lo stesso testo può avere due significati secondo il punto in cui sta
+(§ 2.2). Il secondo: ci sono parole e pezzi interi che fanno cose che si scrivono già in un altro modo (§ 2.3, § 2.4). Le proposte vanno verso:
+- meno parole;
+- una regola dove oggi ce ne sono due;
+- comportamenti che vengono da sé da un codice semplice, invece di errori o eccezioni.
 
-### 2.1 Dove lo stesso testo ha due significati
+### 2.1 Le parole del linguaggio (SL7)
 
-**SL1 · I doppioni: insiemi o liste**
-- *Oggi.* Un insieme in memoria ha ogni stringa una volta; generato al volo o letto come flusso no. Decide la memoria libera, o la dimensione dei file.
-  Verificato: 20 000 parole con `uppercase lowercase` danno 1 024 candidate con `--ram-budget 100k` e 3 008 (1 024 diverse) con `10k`. La stessa doppia
-  regola in altri posti: la candidata tiene i doppioni e lo stesso `cross` usato da un altro insieme no (`[a] {x, xx}` `[c] cross(a, a)` dà `xxx` due
-  volte; con `[d] c` una); `{a, b, a}` ha 2 elementi come insieme e 3 come pool; un `file` ha le righe uguali una volta se va in memoria, tutte se è il flusso.
-- *Proposta.* Una regola: niente è fuso da solo, tranne le varianti uguali di uno stesso elemento. `distinct` lo chiede, anche come passo
-  (`… leet distinct`), e vuole l'insieme in memoria. Il risultato non dipende più dalla macchina, il conteggio in memoria resta esatto, spariscono le
-  «copie» dei pool (circa 40 istr.) e la costruzione in memoria non paga più la tabella dei doppioni (EF2).
-- *Si perde.* La fusione automatica: chi ha liste con voci quasi uguali riceve più candidate finché non scrive `distinct`.
-- *Raccomando:* sì.
+**Oggi.** Il linguaggio ha 108 parole, più 12 nomi di insiemi predefiniti (`vowels`, `consonants`, `letters`, `digits`, `symbols`, `spaces` e le loro
+versioni `…Ext`).
 
-**SL2 · Un `cross` è lo stesso ovunque**
-- *Oggi.* La guida dice che il `cross` della candidata è «lo stesso insieme di ovunque». Le differenze erano sette, e BG1 e BG4 ne hanno tolte due.
-  Restano: i doppioni (SL1); la colonna di un componente `floating` (lecita nella candidata, errore altrove); una condizione che nomina una colonna e
-  il testo intero, con funzioni nell'intestazione (lecita nella candidata, errore altrove); le parole `sep` e `tail` nelle condizioni (SL13); il motore
-  che lo monta (`cross(a, b, a?)` è composto come candidata, `cross(a, b, a?, a?)` è costruito in memoria come insieme).
-- *Proposta.* Una semantica sola, scritta in una tabella della guida. È la premessa di CD1 (un solo montatore).
-- *Raccomando:* sì.
+| gruppo | quante | le parole |
+|---|---:|---|
+| logica e condizioni, come in SQL | 16 | `and or not in like matches case when then else end where distinct union true false` |
+| sorgenti e composizione | 18 | `range dates file text cross permute floating pick from with replacement sep at tail directions both renders raw` |
+| funzioni sulle stringhe | 28 | `uppercase lowercase capitalize swapcase deaccent trim reverse rotate leet md5 sha1 sha256 sha512 interleave pad remove swap change insert replace repeat mirror double substring left right only all` |
+| partizioni | 4 | `classes units extract drop` |
+| misure nelle condizioni | 9 | `len bytes idx n pos seg spos sn nseg` |
+| funzioni dei pick | 18 | `count sum min max groups values run disjoint first last adjacent ascending descending pattern per circular segment strict` |
+| funzioni numeriche | 7 | `abs sign mod power sqrt greatest least` |
+| argomenti di `text(…)` | 8 | `boundaries any words max_words views flow flow_accents exact` |
 
-**SL3 · Il momento della riga `where`**
-- *Oggi.* Sotto un insieme e sotto un `cross` la riga vale dopo le funzioni; sotto un pick vale prima. Verificato: `[w] pick 1 from p uppercase` con
-  `where like "A%"` non dà niente; `[w] p uppercase` con la stessa riga dà `AB | AC`.
-- *Proposta.* Sempre dopo le funzioni, come `where(…)` scritto in fondo all'intestazione. Le condizioni sugli oggetti (`count`, `sum`…) restano sul
-  pick. Il «prima» si scrive `where(…)` nell'intestazione. Da 100 a 150 istr.
-- *Si perde.* Niente; cambiano le candidate dei file con un pick, funzioni e una riga `where` sul testo.
-- *Raccomando:* sì.
+**Le proposte per ridurle**, che sono le voci di § 2.3 e § 2.4 viste dal lato delle parole:
 
-**SL4 · Un numero solo nelle funzioni**
-- *Oggi.* `remove(2)` vuol dire «da 0 a 2 modifiche» (così `remove`, `swap`, `change`, `insert`, `leet`, `swapcase`, `replace`); `substring(2)`,
-  `repeat(2)`, `rotate(2)`, `left(2)`, `pick 2` vogliono dire «esattamente 2». `remove(1, 1)` senza `only` è uguale a `remove(1)`.
-- *Proposta.* `f(K)` è sempre esattamente K, `f(min, max)` è l'intervallo. La stringa di partenza resta comunque, finché non scrivi `only`. Cadono le
-  eccezioni per funzione (`insert` al più 8 e senza `all`, i tre campi di `swap`): circa 80 istr.
-- *Si perde.* La forma corta per «fino a 2», che diventa `remove(1, 2)`. Attenzione: un file vecchio con `remove(2)` darebbe meno candidate senza
-  nessun errore, quindi va riscritto dallo strumento di conversione.
-- *Raccomando:* sì.
+| | che cosa | parole in meno | si perde |
+|---|---|---:|---|
+| **senza perdite** | otto funzioni che sono un'altra scrittura (SL15): `mod power sign sqrt greatest least first last` | 8 | niente |
+| | `tail` (SL13) | 1 | niente: si scrive con un componente in più |
+| | `boundaries any words` (SL29): i confini di parola li dà già `max_words` | 3 | niente |
+| **raccomandate** | le partizioni (SL17): `classes units extract drop` | 4 | le modifiche che dipendono dal posto |
+| | le funzioni delle mani di carte (SL18): `groups values run disjoint circular` | 5 | la scrittura corta |
+| **solo se non le usi** | i segmenti dei pick: `seg spos sn nseg segment` | 5 | le condizioni dentro i gruppi di un pick tagliato da `sep … at` |
+| | le viste di `text`: `views flow flow_accents exact` | 4 | il testo in minuscolo senza punteggiatura (si prepara prima il file) |
+| | `pattern` (SL26), `directions both` (SL14), `mirror double interleave` | 6 | poco |
 
-**SL5 · I numeri calcolati e la divisione per zero**
-- *Oggi.* Uno 0 scritto è un errore (`left(0)`); uno 0 calcolato dà il testo vuoto; un valore calcolato fuori campo lascia la stringa com'è per
-  `rotate`, `pad`, `interleave` e non dà niente per le altre. `x / 0` e `x % 0` valgono 0. Oltre ±1e15 il risultato satura, ma con soli numeri è un
-  errore, e un numero scritto oltre 1e12 è un errore. `where true` è lecito, `where 1` no.
-- *Proposta.* Un valore calcolato fuori campo non dà nessun risultato per quell'elemento, sempre. Un divisore 0 scritto è un errore; calcolato, la
-  condizione è falsa. Un solo limite numerico, con un errore.
-- *Raccomando:* sì.
+Con le prime due fasce le parole scendono da 108 a 87; con la terza fino a 72. I 12 nomi predefiniti scendono a 6 se vanno via i `…Ext` (SL28).
 
-**SL6 · Una colonna di numeri**
-- *Oggi.* Sotto un `cross` una colonna vale il suo numero (`year >= 1990`). In un pick vale il suo posto nell'insieme. Verificato con
-  `[v] {10, 9, 11, 2}`: `sum(v) = 3` sceglie `11`, che è il terzo; `v >= 10` li prende tutti. Quindi `sum(value) <= 21` su un mazzo con valori numerici
-  somma i posti, senza avviso.
-- *Proposta (a).* In un calcolo una colonna vale il suo numero, ed è un errore se un valore non è un numero; il posto si scrive `idx(value)`. I
-  confronti d'ordine nei pick restano quelli dell'insieme (`value >= "J"`), come dice la guida.
-- *Proposta (b).* Una regola sola anche per i confronti: con un numero il confronto è numerico, con un testo tra virgolette segue l'ordine
-  dell'insieme. Cambia in silenzio i file che scrivono `value >= 10` per «10 o una carta più alta».
-- *Raccomando:* (a).
+**Raccomando:** le prime due fasce; la terza voce per voce, secondo che cosa usi.
 
-**SL7 · Le parole del linguaggio e i tuoi nomi**
-- *Oggi.* Sedici parole sono riservate; le altre 92 sono parole solo in certi posti, e nelle condizioni «i tuoi nomi vincono». Verificato: con un
-  componente chiamato `n`, `where n = 2` è la colonna (`2 | x2`) e non il numero dei pezzi (`x2 | x3`); lo stesso per `len`, `pos`, `idx`, `count`.
-  Nell'intestazione vale la regola opposta: una parola è sempre la parola.
-- *Proposta.* Una regola: le parole del linguaggio sono riservate ovunque. Un insieme che si chiama come una di loro si dichiara e si cita tra
-  parentesi quadre (`[len]`). Circa 40 istr.
-- *Si perde.* Niente: i nomi restano possibili.
-- *Raccomando:* sì.
+### 2.2 Dove lo stesso testo ha due significati
 
-**SL8 · Maiuscole e minuscole nei nomi**
-- *Oggi.* I nomi e le parole non le distinguono (`[Names]` si cita `NAMES`; `LEN > 3 AND …`), gli elementi sì. Ne vengono tre eccezioni: `[a]` e `[A]`
-  nello stesso file sono un errore; i nomi di una coppia (`count(a, b, …)`) si scontrano con gli oggetti `A` e `B`, e c'è un errore apposta; dopo `in`
-  un oggetto `N` è l'oggetto e non la parola `n`.
-- *Proposta.* I nomi distinguono maiuscole e minuscole, come gli elementi; le parole del linguaggio si scrivono minuscole. Chi cita `names` per
-  `[Names]` riceve un errore chiaro.
-- *Si perde.* La scrittura in maiuscolo alla SQL.
-- *Raccomando:* sì, ma è una scelta di gusto.
+#### SL1 · I doppioni: quando due stringhe uguali contano una volta sola
 
-**SL9 · Dove finisce un insieme**
-- *Oggi.* Dopo `in` l'insieme prende quello che segue: `where in a where len > 1 or len = 1` è letto `in (a where(len > 1 or len = 1))`. `in a-b` è
-  l'insieme `a-b`, `in a - b` è una sottrazione. `[w] a where in c union b` è `where in (c union b)`: la guida la chiama «la trappola». `where` ha due
-  forme nell'intestazione, con e senza parentesi.
-- *Proposta.* (1) Dopo `in` va un solo operando, come già dopo `from`: un nome, una lista, una chiamata o un insieme tra parentesi. (2)
-  Nell'intestazione solo `where(…)`; la forma senza parentesi resta alle righe. (3) Niente trattino nei nomi nudi: `[bad-words]`.
-- *Si perde.* Qualche scrittura senza parentesi.
-- *Raccomando:* sì.
+- **Che cos'è.** «Fondere» vuol dire tenere una sola copia di due stringhe uguali. Una candidata fusa si prova una volta, una non fusa due.
+- **Oggi.** Dipende da dove sta l'insieme, cioè dalla memoria libera e dalla grandezza dei file:
+  ```
+  [a] {ab, AB} lowercase
+  ```
+  - in memoria dà `ab | AB`: `ab` e `lowercase` di `AB` sono uguali, e si fondono;
+  - generato al volo, quando la memoria non basta, dà `ab | AB | ab`.
 
-**SL10 · Sei piccole regole da uniformare**
-1. `sep {}` lascia le concatenazioni di un solo componente, `tail {}` non lascia niente: un insieme vuoto è un errore in tutti e due i posti.
-2. `range` va dentro una lista e `dates` no; `range` ha un tetto di 1e6 elementi in una lista e di 5e7 nell'intestazione: una regola e un tetto.
-3. `trim` toglie solo lo spazio, mentre l'insieme `spaces` è spazio e tab: `trim` toglie ciò che sta in `spaces`.
-4. `count(*)` esiste solo con `per` (`where count(*) = 2` è un errore): vale `n` ovunque.
-5. `where n = 2 and len > 2` è lecito, `where n = 2 or len = 1` è un errore: `n` è un numero come gli altri.
-6. `pick 2 from a union b` è `(pick 2 from a) union b`: resta così, ma con SL9 si scrive con le parentesi.
-- *Raccomando:* sì a tutte.
+  La stessa doppia regola c'è in altri tre posti:
+  - **una lista:** `{a, b, a}` come insieme ha 2 elementi (`a | b`); come pool di un pick ha 3 oggetti (`pick 2` dà `aa | ab | ba`);
+  - **un `cross`:** con `[a] {x, xx}`, `[c] cross(a, a)` come candidata dà `xxx` due volte, come insieme usato da un altro una volta sola;
+  - **un file:** se è letto in memoria le righe uguali contano una volta, se è letto come flusso tutte.
+- **Il problema.**
+  - **Il risultato dipende dalla macchina:** lo stesso file dà un numero diverso di candidate su due PC, o sullo stesso PC con più o meno memoria libera.
+  - **Le regole da conoscere sono quattro.**
+  - **La fusione costa:** in memoria serve una tabella dei doppioni, 52 byte per elemento, costruita su un core solo (EF2).
+- **La proposta.**
+  - **Una regola sola:** non si fonde mai fra elementi diversi. Si fondono solo le varianti di uno stesso elemento: `lowercase` di `ab` è `ab`, e non
+    dà un secondo `ab`.
+  - **Chi vuole ogni stringa una volta lo scrive:** `distinct` diventa un passo come le funzioni (`{ab, AB} lowercase distinct`). Il passo funziona
+    solo in memoria.
+  - **Con la regola nuova gli esempi danno:**
+    - `{ab, AB} lowercase` dà `ab | AB | ab` sempre;
+    - `{a, b, a}` dà `a | b | a` anche come insieme;
+    - il `cross` dà `xxx` due volte sempre.
+- **Che cosa si perde.** La fusione automatica fra elementi diversi. Alcune candidate si provano due volte: costa tempo, non toglie niente. La quota è
+  di solito piccola (0,04% su un `cross` di 3 × 200 parole), ed è grande solo con liste che si ripetono, come `{Anna, anna} lowercase`: lì si scrive
+  `distinct`.
+- **Il codice.** La tabella dei doppioni resta solo per `distinct`. Un insieme usato come pezzo non ha più motivo di essere costruito in memoria prima
+  di cominciare (EF2).
+- **Raccomando:** sì.
 
-### 2.2 Due scritture per la stessa cosa
+#### SL2 · Un `cross` si comporta allo stesso modo ovunque
 
-**SL11 · La candidata**
-- *Oggi.* Due modi: senza dirlo (un elemento di ogni insieme che nessuno usa, nell'ordine del file, con `?` sulla dichiarazione) oppure scritta (il
-  `cross` che nessuno usa). Dal primo vengono il segno `?` sulla dichiarazione, l'errore «un ingrediente non può essere opzionale», il consiglio «per
-  avere la lista anche come pezzo scrivi una copia» e l'ordine del file, che conta solo lì.
-- *Proposta.* La candidata è l'unico insieme che nessuno usa; se sono più d'uno è un errore che dice di scrivere il `cross`. `?` resta dove c'è già:
-  dopo un componente (`cross(a, b?)`). Circa 60 istr. e quattro regole.
-- *Si perde.* I file di due o tre insiemi senza la riga del `cross`.
-- *Alternativa.* La candidata è l'ultimo insieme del file: più semplice ancora, ma allora l'ordine delle dichiarazioni conta.
-- *Raccomando:* sì, la proposta.
+- **Che cos'è.** Un `cross` può avere due ruoli:
+  - **è la candidata**, se nessun altro insieme lo usa: i suoi componenti diventano i pezzi delle candidate, e il modulo compone ogni candidata senza
+    mai costruire l'insieme;
+  - **è un insieme**, se un altro insieme lo usa (per esempio `[d] cross(c, {.com})`): il modulo ne costruisce le stringhe.
 
-**SL12 · L'ordine dell'intestazione**
-- *Oggi.* La sorgente va ovunque fra le funzioni: `[w] lowercase uppercase {ab}` è `[w] {ab} lowercase uppercase`. Per questo una parola
-  dell'intestazione non è mai il nome nudo di un insieme.
-- *Proposta.* Prima la sorgente, poi i passi.
-- *Si perde.* Niente.
-- *Raccomando:* sì.
+  La guida dice che è «lo stesso insieme ovunque».
+- **Oggi.** Restano cinque differenze; BG1 e BG4 ne hanno già tolte due.
+  1. **I doppioni** (SL1): `cross(a, a)` con `{x, xx}` dà `xxx` due volte come candidata, una come insieme.
+  2. **La colonna di un componente `floating`:** con `[c] cross(a, floating(b))` e la riga `where b = "y"`, come candidata dà `yx | xy`; come insieme è
+     un errore, «'b' is floating: it cannot be a column».
+  3. **Una condizione sulla colonna e sul testo intero, con funzioni:** con `[c] cross(a, b) uppercase` e la riga `where a = "x" or len > 3`, come
+     candidata dà `x1 | X1`; come insieme è un errore, «with functions in the header, a condition that names the column 'a' cannot also talk about the
+     whole text».
+  4. **Le parole `sep` e `tail`:** solo nelle condizioni della candidata sono il separatore e la coda (SL13).
+  5. **Il motore che lo monta:** `cross(a, b, a?)` è composto pezzo per pezzo come candidata, `cross(a, b, a?, a?)` è costruito in memoria come
+     insieme. Lo stesso testo può avere velocità e memoria molto diverse.
+- **Il problema.** Chi sposta un `cross` da candidata a insieme (per esempio per aggiungere `.com` dopo) si aspetta lo stesso comportamento, e invece
+  trova errori o risultati diversi.
+- **La proposta.** Un comportamento solo, scritto in una tabella della guida:
+  - per le differenze 2, 3 e 4 si prende quello della candidata, che è il più permissivo;
+  - per la 1 vale SL1;
+  - per la 5 un motore solo (CD1).
+- **Il codice.** È la premessa di CD1, che toglie da 350 a 450 istruzioni.
+- **Raccomando:** sì.
 
-**SL13 · `tail`**
-- *Oggi.* `tail {!}` mette un testo dopo l'ultimo componente. Si scrive già in un altro modo: un componente in più e `sep {""} at pos = n - 1`
-  (verificato: stesse candidate nello stesso ordine). Le parole `sep` e `tail` nelle condizioni della candidata (`where tail = "" or sep = "-"`) sono
-  un'eccezione alla regola dei nomi.
-- *Proposta.* Via `tail` e via le due parole nelle condizioni: il componente in più è una colonna con il suo nome. Circa 85 + 35 istr., anche nel
-  percorso del dispositivo: un programma che compone su una GPU va aggiornato.
-- *Si perde.* Una riga comoda.
-- *Raccomando:* sì.
+#### SL3 · Quando vale la riga `where`
 
-**SL14 · `directions both`**
-- *Oggi.* Prova anche l'ordine inverso dei componenti che non sono `floating`. Ha due eccezioni: non vale se al più un componente non è `floating`, e
-  in due casi dà apposta la stessa candidata due volte (guida § 9.2). Circa 35 istr.
-- *Si potrebbe scrivere* `cross(a, b) union cross(b, a)`, ma una union è costruita in memoria: per una candidata grande non è la stessa cosa.
-- *Raccomando:* tenerla.
+- **Che cos'è.** Sotto la dichiarazione di un insieme si possono scrivere righe `where CONDIZIONE`.
+- **Oggi.** Sotto un insieme o un `cross` la riga vale **dopo** le funzioni dell'intestazione; sotto un pick vale **prima**:
+  ```
+  [p] {ab, ac}
+  [w] p uppercase          # con la riga:  where like "A%"   →  AB | AC
+  [w] pick 1 from p uppercase   # con la stessa riga  →  niente
+  ```
+  Nel secondo caso la riga guarda `ab` e `ac`, prima di `uppercase`, e nessuno dei due comincia con `A`.
+- **Perché raccomando sì.**
+  - **Una regola sola da ricordare:** «le righe sotto un'intestazione guardano quello che l'intestazione ha prodotto».
+  - **Le condizioni sugli oggetti non cambiano:** quelle con `count`, `sum` e le altre funzioni dei pick riguardano gli oggetti, e restano dove
+    sono. Si sposta solo la parte che guarda la stringa intera (`len`, `like`, `matches` senza `count`).
+  - **Il «prima» si scrive già:** con `where(…)` nell'intestazione, prima della funzione (`pick 1 from p where(like "a%") uppercase`).
+- **Che cosa si perde.** Niente. Cambiano in silenzio i file che hanno un pick con funzioni e una riga sul testo: lo strumento di conversione li riscrive.
+- **Il codice.** Da 100 a 150 istruzioni in meno, perché oggi i due momenti sono due percorsi diversi.
+- **Raccomando:** sì.
 
-**SL15 · Funzioni che sono un'altra scrittura**
-- `mod(x, y)` è `x % y`; `power(x, y)` è `x ^ y`; `greatest(x, y)` è `case when x > y then x else y end`; `first(P)` è `count(pos = 1 and P) >= 1`;
-  `last(P)` è `count(pos = n and P) >= 1` (verificati). `sign` e `sqrt` non hanno un uso in un generatore di stringhe.
-- `adjacent(P, Q)` è `count(x, y, pos(y) = pos(x) + 1 and …) >= 1` (verificato), che però è lungo da scrivere.
-- *Proposta.* Via `mod`, `power`, `sign`, `sqrt`, `greatest`, `least`, `first`, `last`; restano `abs` e `adjacent`. Circa 40 istr. e otto parole in meno.
-- *Raccomando:* sì.
+#### SL4 · Un numero solo nelle funzioni (deciso: sì, purché non porti incoerenze)
 
-**SL16 · Una `"` attaccata a una lettera**
-- *Oggi.* Una `"` subito dopo una lettera o una cifra è un carattere e non apre un testo (`5"`).
-- *Proposta.* Una `"` apre sempre un testo; il carattere si scrive `5\"`.
-- *Raccomando:* sì.
+- **Oggi.** Un numero solo vuol dire due cose diverse:
+  - **un massimo** per le sette funzioni che fanno modifiche: `remove(2)` toglie da 0 a 2 caratteri (lo stesso `swap`, `change`, `insert`, `leet`,
+    `swapcase`, `replace`);
+  - **una misura esatta** per le altre: `substring(2)` dà le sottostringhe di esattamente 2 caratteri (lo stesso `left`, `right`, `repeat`, `rotate`,
+    `pick 2`).
+- **La proposta.** Un numero solo è sempre esatto, e un intervallo si scrive `(min, max)`. La stringa di partenza resta, come sempre, finché non scrivi
+  `only`. Così `remove(2)` dà la parola e le parole con esattamente 2 caratteri tolti.
+- **Ho cercato le incoerenze.** Ne restano due, e le correggerei nello stesso passo:
+  1. **Le funzioni scritte senza numero.** Oggi:
+     - `leet` dà tutte le combinazioni: ogni lettera sostituita oppure no;
+     - `swapcase` dà una sola variante, con tutte le lettere cambiate;
+     - `replace({…})` dà una sola variante, con tutte le occorrenze sostituite.
 
-**Non conviene togliere** (costano da 4 a 13 istr. l'una): `leet` (è `replace` con una tabella fissa), `mirror`, `trim`, `double`, `interleave`,
-`pad`, `rotate`, `repeat`, le quattro funzioni delle maiuscole, `permute` (è `cross` con tutti i componenti `floating`).
+     Per essere coerenti, senza numero vuol dire «tutto in una volta» anche per `leet` (`sale` → `54l3`). Le combinazioni si scrivono
+     `leet(0, all)`, come per `replace(0, all, …)`.
+  2. **`all`.** Oggi `remove(all)` vuol dire «quanti se ne vuole». Con la regola nuova `all` è solo il massimo di un intervallo: `remove(0, all)`.
+- **Il prezzo.** Un file vecchio con `remove(2)` darebbe meno candidate **senza nessun errore**. Lo strumento di conversione deve riscrivere ogni
+  numero solo delle sette funzioni come `(0, K)`, e `leet` senza numero come `leet(0, all)`. È una riscrittura meccanica.
+- **Il codice.** Cadono le eccezioni per funzione: `insert` al più 8 e senza `all`, i tre campi di `swap`. Circa 80 istruzioni.
+- **Raccomando:** sì, con le due correzioni e la conversione.
 
-### 2.3 Pezzi interi: tenere, ridurre o togliere
+#### SL5 · I numeri fuori campo
 
-**SL17 · Le partizioni: `classes`, `units`, `extract`, `drop`** (499 istr. + 110 che le citano; 230 righe della guida)
-- *Oggi.* Scelgono i pezzi di una parola per classe. Due eccezioni: `classes` e `units` sono definizioni che valgono per tutto l'insieme ovunque
-  siano scritte, mentre le altre funzioni valgono in ordine; `extract` e `drop` funzionano solo dopo `classes(…)` (verificato:
-  `drop(count(in vowels) = 1)` da solo è un errore), anche se `count(in vowels)` funziona ovunque.
-- *Si scrivono già in un altro modo* (verificato). Togliere una vocale: `replace(1, 1, {a => "", e => "", …}) only` dà `palac | palce | place`, come
-  `drop(count(in V) = 1) only`. Toglierle tutte: `replace({a => "", …}) only`. Una finestra con certi conteggi:
-  `substring(1, all) only where(count(in range(a, d)) = 2 and count(in range(e, i)) = 3)`, senza classi. Un filtro: `where(count(in SET) …)`.
-- *Proposta.* Via tutte e quattro: da 400 a 450 istr., quattro parole, due eccezioni.
-- *Si perde.* Le modifiche che dipendono dal posto («senza le vocali, tranne la prima lettera»), i pezzi separati da un testo (`units("-")`), le
-  classi «accanto a un'altra» (`pos - 1 in B`). L'idea G1 le ridarebbe in forma generale.
-- *Raccomando:* sì.
+- **Che cos'è.** Un numero di una funzione si può scrivere (`left(2)`) o calcolare sull'elemento (`left(len - 2)`).
+- **Oggi.** Quando il numero esce da quello che la funzione accetta, i risultati possibili sono quattro, secondo come è scritto e quale funzione è:
+  - **scritto:** `left(0)` è un errore, «the length must be >= 1»;
+  - **calcolato a 0:** dà il testo vuoto (`[a] {ab, abc} left(len - 2) only` dà `"" | a`);
+  - **calcolato fuori campo per `rotate`, `pad`, `interleave`:** la stringa resta com'è, anche con `only` (`[a] {a, abcd} rotate(len / 2) only` dà
+    `a | cdab`);
+  - **calcolato sotto 1 per un numero di modifiche:** la stringa resta (`[a] {ab, abcd} remove(len - 3) only` dà `ab` e le parole di `abcd`);
+  - **calcolato sotto 1 per `substring`:** non dà niente, e con `only` l'elemento sparisce (`[a] {ab, abcd} substring(len - 3) only` dà
+    `a | b | c | d`).
 
-**SL18 · Le funzioni dei pick fatte per le mani di carte**
-- *Costo.* Gli aggregati 607 istr. in tutto (`count`, `sum`, `min`, `max`, `groups`, `values`, `run`, `disjoint`, `first`, `last`); `pattern` 202;
-  `ascending` e `descending` 86; le coppie `count(a, b, C)` 52; `per` 24. Il motore (1 022) resta comunque.
-- *Si scrivono già in un altro modo* (verificato su mazzi piccoli). «Almeno una coppia», `groups(value, 2) >= 1`, è
-  `count(x, y, value(x) = value(y)) >= 1` (495 mani in tutti e due i modi). «Due coppie» in una mano di quattro carte, `groups(value, 2) = 2`, è
-  `count(*) in {0, 2, 4} per value` (111). `values(value, 2) = 2` è `count(*) in {0, 2} per value` (108). `run(value, 3)` è
-  `count(distinct value) = 3 and max(E) - min(E) = 2`, dove `E` è un `case` che dà un numero a ogni valore. `disjoint(P, Q)` è
-  `count(P) >= 1 and count(Q) >= 1 and count(P or Q) >= 2`.
-- *Proposta.* Via `groups`, `values`, `run`, `disjoint`: da 150 a 250 istr. e quattro parole. Restano le generali: `count`, `sum`, `min`, `max`,
-  `ascending`, `descending`, `per`, le coppie, `pattern` (SL26).
-- *Si perde.* La scrittura corta delle mani di carte; `disjoint` con tre o più condizioni, che a mano diventa lungo.
-- *Due eccezioni da togliere comunque.* Le colonne esistono solo se il `cross` è scritto dentro il pick (`pick 2 from deck`, con `[deck]
-  cross(value, suit)`, vede solo la stringa); le condizioni sul pick e quelle sul testo intero stanno nella stessa riga solo unite da `and` in cima.
-- *Raccomando:* sì.
+  In più un numero scritto oltre 10^12 è un errore, un calcolo con soli numeri oltre 10^15 è un errore, e un calcolo sull'elemento oltre 10^15 si ferma
+  a 10^15.
+- **Il problema.** Ci sono quattro risultati e tre limiti da ricordare, e ognuno è un ramo del codice.
+- **La proposta**, nello spirito che preferisci: ogni funzione ha un valore naturale per ogni numero, lo stesso se il numero è scritto o calcolato.
+  - `left(0)`, `right(0)`, `substring(0)` e `repeat(0)` danno il testo vuoto;
+  - `repeat(1)` dà la parola;
+  - `rotate(0)` e `rotate(n)` con n multiplo della lunghezza danno la parola;
+  - un numero di modifiche 0 dà la parola;
+  - `pad` corto lascia la parola;
+  - un numero negativo vale come 0.
 
-**SL19 · `text(…)`** (491 istr. + 45)
-- *Oggi.* Quando l'indice delle sottostringhe non entra in memoria, il modulo passa a un modo senza indice: le sottostringhe escono con i doppioni e
-  il conteggio è un massimo. Verificato con il testo `abab abab` e `max = 3, min = 2`: 4 candidate con l'indice, 13 senza.
-- *Proposta.* Un errore chiaro se l'indice non entra in memoria. Da 60 a 100 istr., con l'ordinamento parallelo che le prove rapide non eseguono mai.
-- *Tutta la sorgente* (536 istr., 11 parole sue; con le partizioni è l'unico uso degli argomenti con nome) si può sostituire con un piccolo programma
-  a parte, che scrive le sottostringhe in un file letto con `file(…)` (non provato). È il pezzo più «speciale» del linguaggio.
-- *Raccomando:* sì per il modo senza indice; tutta la sorgente solo se non la usi.
+  Nessun errore e nessun caso speciale; `only` fa quello che fa sempre. Un solo limite numerico, 10^15, oltre il quale il calcolo si ferma. La
+  divisione per zero resta com'è, per tua decisione su BG9d.
+- **Che cosa si perde.** L'errore su `left(0)` scritto a mano, che serviva solo a segnalare un probabile sbaglio.
+- **Il codice.** Spariscono i controlli di campo e i rami dei quattro casi (`fx_resolve` e i controlli dell'intestazione): alcune decine di istruzioni.
+- **Raccomando:** sì.
 
-**SL20 · La union letta parte dopo parte** (282 istr. + 84)
-- *Oggi.* Un solo pezzo è letto come flusso: il `text`, altrimenti il `file` con più byte. Una union di file e testi è letta parte dopo parte, con
-  regole sue: al più 8 livelli e 64 parti, niente `idx`, niente `distinct`. Con SL1 la scelta di chi è il flusso non cambia più le candidate.
-- *Proposta.* Una union è sempre in memoria; i file grandi stanno fuori dalle union. Da 250 a 350 istr.
-- *Si perde.* Più file grandi come alternative in un solo posto della candidata.
-- *Raccomando:* sì. I file grandi si uniscono prima in un file solo, o si provano in file di insiemi separati.
+#### SL6 · Una colonna di numeri in un pick
 
-**SL21 · `matches`** (344 istr., un motore di espressioni regolari scritto a mano, in tempo lineare). *Raccomando:* tenere.
+- **Che cos'è.** In un pick da un `cross` (`pick 1 from cross(value, suit)`) ogni oggetto ha le sue colonne, cioè `value` e `suit`.
+- **Oggi.** Una colonna confrontata con un numero è letta in due modi, secondo il posto. Con `[v] {10, 9, 11, 2}` e `[s] {x}`:
+  - **sotto un `cross`**, `where v >= 10` dà `10x | 11x`: confronta i numeri;
+  - **dentro un pick**, `count(v >= 10) = 1` dà `10x | 9x | 11x | 2x`: segue l'**ordine dell'insieme**, e «>= 10» vuol dire «10 o un valore scritto
+    dopo», cioè tutti e quattro;
+  - **dentro un pick**, `sum(v) = 3` dà `11x`: `sum` somma i **posti** nell'insieme, e 11 è il terzo.
+- **Il problema.** Lo stesso testo ha due significati. Il caso di `sum` è insidioso: su un mazzo con valori numerici `sum(value) <= 21` somma i posti
+  delle carte, non i loro valori, e nessuno lo dice.
+- **La proposta.** Una regola sola, ovunque:
+  - **con un numero, o in un calcolo** (`sum`, `+`), una colonna è il suo numero, come sotto un `cross`; un valore che non è un numero rende il
+    confronto falso e nella somma vale 0;
+  - **con un testo tra virgolette** segue l'ordine dell'insieme: `value >= "J"` vuol dire «J o una carta scritta dopo».
+- **Che cosa si perde.** Niente. Cambia il significato di `value >= 10` nei pick: oggi è «10 o una carta più alta», domani «un numero da 10 in su»
+  (per J, Q, K, A è falso). Lo strumento di conversione riscrive i confronti dei pick con un numero come confronti con un testo (`value >= "10"`), così i
+  file vecchi danno le stesse candidate.
+- **Raccomando:** sì.
 
-**SL22 · I numeri come calcolo sull'elemento** (`left(len / 2)`, `pad(len + 2, 0)`: circa 200 istr.). *Raccomando:* tenere, con la regola unica di SL5; toglierli solo se non li usi (con loro spariscono le regole di SL5).
+#### SL7 · Le parole
 
-**SL23 · La stima dei conteggi dei pick** (451 istr.)
-- *Oggi.* I conteggi hanno cinque stimatori. Il più grande è quello dei pick: non cambia le candidate, serve alla percentuale, al tempo rimasto e a
-  scegliere fra memoria e generazione al volo.
-- *Alternativa.* Conto esatto fino a un tetto di lavoro, oltre «più di N»; l'avanzamento si misura sulle unità di lavoro. Da 250 a 350 istr.
-- *Raccomando:* tenerla per ora (l'errore è appena stato tarato nella 0.17.1). È la riduzione più grande che non tocca le candidate. BG3 ed EF7
-  valgono comunque.
+È la tabella di § 2.1.
 
-**SL24 · Il segno `!`** (65 punti del codice lo guardano). *Raccomando:* tenerlo e correggerlo (BG5); con SL11 serve a tenere nel file un insieme che non usi.
+#### SL8 · Maiuscole e minuscole nei nomi (deciso: resta com'è)
 
-**SL25 · `[@renders]`** (208 istr.). È l'aggancio per un programma che prova ogni candidata in più forme. *Raccomando:* tenere.
+I nomi e le parole non distinguono maiuscole e minuscole, come in SQL; gli elementi sì.
 
-**SL26 · `pattern(…)`** (202 istr., al più 8 elementi)
-- La forma della sequenza degli oggetti. Le forme semplici si scrivono con le coppie: `pattern(B+ R*)` è
-  `count(pos = 1 and in {B}) >= 1 and count(x, y, pos(y) = pos(x) + 1 and x = "R" and y = "B") = 0` (verificato). Le forme con ripetizioni contate
-  (`{2}`, `{1,2}`) no.
-- *Raccomando:* toglierla solo se non la usi.
+#### SL9 · Dove finisce un insieme dopo `in` (deciso: sempre tra parentesi)
 
-**SL27 · `idx` sugli insiemi**
-- `where(idx = 1)` guarda il posto dell'elemento nella sua lista. Vale solo in un `where` scritto prima delle funzioni, e non su file, testi e union
-  lette a parti. Lo stesso si ottiene scrivendo due insiemi.
-- *Proposta.* Via `idx` dagli insiemi; resta nei pick, dove è il posto dell'oggetto nel pool.
-- *Raccomando:* sì.
+- **Oggi.** Dopo `in` l'insieme si prende anche quello che segue: `where in a where len > 1 or len = 1` è letto `in (a where(len > 1 or len = 1))`. La
+  guida stessa lo chiama «la trappola».
+- **Decisione.** Dopo `in` l'insieme va tra parentesi: `in (a union b)`, `in (a uppercase)`.
+- **Una domanda.** L'ambiguità c'è solo quando l'insieme è fatto di più parole. Un nome solo o una lista tra graffe sono già chiusi: `in vowels`,
+  `in {a, e}`.
+  - Se le parentesi servono **sempre**, quelle forme diventano `in (vowels)` e `in ({a, e})`, e si riscrivono centinaia di esempi.
+  - **Raccomando:** parentesi obbligatorie quando l'insieme non è un nome solo o una lista.
+- **Collegate, stessa idea:**
+  - nell'intestazione solo `where(…)` con le parentesi; la forma senza parentesi resta alle righe sotto;
+  - niente trattino nei nomi senza parentesi quadre: `[bad-words]`. Oggi `in a-b` è l'insieme `a-b`, mentre `in a - b` è una sottrazione.
 
-**SL28 · Gli insiemi predefiniti `…Ext`** (`vowelsExt`, `consonantsExt`, `lettersExt`, `digitsExt`, `symbolsExt`, `spacesExt`)
-- Sei parole. Usano le tabelle delle classi Unicode (48 KB di dati nel binario), che servono anche alle viste di `text` e al controllo «un nome
-  comincia con una lettera». Chi vuole le lettere accentate le scrive in una lista.
-- *Raccomando:* toglierli solo se non li usi; le tabelle escono dal binario solo se va via anche `text`.
+  **Raccomando:** sì a tutte e due.
 
-### 2.4 In breve: che cosa si può togliere del tutto
+#### SL10 · Quattro piccole regole da uniformare
 
-| | che cosa | istr. in meno | che cosa si perde |
+1. **`range` e `dates`.** `range` si può scrivere in una lista (`{range(1, 3), x}`), `dates` no (è un errore di sintassi). `range` ha un tetto di 10^6
+   elementi in una lista e di 5·10^7 nell'intestazione. Proposta: `dates` anche in una lista, e un tetto solo.
+2. **`trim`.** Toglie solo lo spazio, mentre l'insieme `spaces` è spazio e tab. Proposta: `trim` toglie quello che sta in `spaces`.
+3. **`count(*)`.** Esiste solo con `per`: `where count(*) = 2` è un errore. Proposta: `count(*)` è il numero degli oggetti, ovunque, come `n`.
+4. **`n` in un'alternativa.** `where n = 2 and len > 2` è lecito, `where n = 2 or len = 1` è un errore, «a condition on n can name nothing else».
+   Proposta: `n` è un numero come gli altri, in ogni condizione.
+
+Ho tolto due voci dell'elenco di prima:
+- `sep {}` contro `tail {}`: tutti e due sono la conseguenza naturale di un prodotto con un insieme vuoto, e `tail` va via con SL13;
+- `pick 2 from a union b`: si risolve con le parentesi.
+
+**Raccomando:** sì a tutte e quattro.
+
+### 2.3 Due scritture per la stessa cosa
+
+#### SL11 · La candidata: scritta o implicita
+
+- **Oggi.** Le candidate si possono dire in due modi:
+  - **implicito:** gli insiemi che nessuno usa si concatenano nell'ordine del file. `[name] {anna}` e `[year] ? {1990}` danno `anna | anna1990`, e il
+    `?` sulla dichiarazione rende opzionale il pezzo;
+  - **scritto:** un `cross` che nessuno usa, `[candidate] cross(name, year?)`, con le sue righe `sep`, `where` e le altre.
+- **Il problema.** Il modo implicito porta con sé quattro regole che servono solo a lui:
+  - il `?` sulla dichiarazione;
+  - «un ingrediente non può essere opzionale»;
+  - «per usare una lista come ingrediente e come pezzo scrivi una copia»;
+  - l'ordine delle dichiarazioni, che conta solo lì.
+- **La proposta**, senza errori nuovi: le candidate sono gli elementi dell'**ultimo insieme del file**. Di solito è il `cross` della candidata, come
+  nel tuo file. Gli altri insiemi sono ingredienti, oppure non usati, e allora c'è una nota. Il `?` resta solo dove c'è già nel `cross`.
+- **Che cosa si perde.** I file brevi senza la riga del `cross`: si aggiunge `[candidate] cross(name, year?)`.
+- **Il codice.** Circa 60 istruzioni e quattro regole in meno.
+- **Raccomando:** sì.
+
+#### SL12 · L'ordine dell'intestazione
+
+- **Oggi.** La sorgente può stare ovunque fra le funzioni: `[w] lowercase uppercase {ab}` è uguale a `[w] {ab} lowercase uppercase`.
+- **La proposta.** Prima la sorgente, poi le funzioni, nell'ordine in cui si applicano. Si legge da sinistra a destra come si calcola.
+- **Che cosa si perde.** Niente. Il guadagno è anche nel lettore: una parola dopo la sorgente è sempre una funzione.
+- **Raccomando:** sì.
+
+#### SL13 · `tail`
+
+- **Oggi.** `tail {!}` mette un testo dopo l'ultimo componente. Si scrive già con un componente in più e un separatore vuoto davanti a lui (verificato:
+  stesse candidate, stesso ordine):
+  ```
+  [c] cross(a, b)                 [c] cross(a, b, {!, ""})
+    sep {-}               =         sep {-}
+    tail {!, ""}                    sep {""} at pos = n - 1
+  ```
+  In più, solo nelle condizioni della candidata, le parole `sep` e `tail` sono il separatore e la coda (`where tail = "" or sep = "-"`). È un'eccezione
+  alla regola dei nomi.
+- **La proposta.** Via `tail` e via le due parole nelle condizioni: il componente in più è una colonna con il suo nome.
+- **Il codice.** Circa 120 istruzioni in meno, anche nel percorso del dispositivo. Un programma che compone sulla GPU va aggiornato.
+- **Raccomando:** sì.
+
+#### SL14 · `directions both`
+
+- **Oggi.** Prova anche l'ordine inverso dei componenti. Si potrebbe scrivere `cross(a, b) union cross(b, a)`, ma una union è costruita in memoria e
+  per una candidata grande non va bene. Ha due casi particolari:
+  - con un solo componente fisso l'inverso non si prova;
+  - due casi rari danno apposta la stessa candidata due volte.
+- **Raccomando:** tenerla, a meno che tu non la usi mai (2 parole e 35 istruzioni).
+
+#### SL15 · Otto funzioni che sono un'altra scrittura
+
+Tutte verificate:
+
+| funzione | si scrive già |
+|---|---|
+| `mod(x, y)` | `x % y` |
+| `power(x, y)` | `x ^ y` |
+| `greatest(x, y)`, `least(x, y)` | `case when x > y then x else y end` |
+| `sign(x)`, `sqrt(x)` | (nessun uso sensato in un generatore di stringhe) |
+| `first(P)` | `count(pos = 1 and P) >= 1` |
+| `last(P)` | `count(pos = n and P) >= 1` |
+
+- **Restano:** `abs` e `adjacent`. Con `adjacent` la forma lunga (`count(x, y, pos(y) = pos(x) + 1 and …) >= 1`) è scomoda da scrivere.
+- **Il codice.** Circa 40 istruzioni e otto parole in meno.
+- **Raccomando:** sì.
+
+#### SL16 · Una virgoletta attaccata a una lettera
+
+- **Oggi.** Una `"` subito dopo una lettera o una cifra non apre un testo: `{5"}` è il testo `5"`.
+- **La proposta.** Una `"` apre sempre un testo, e il carattere si scrive `\"`. È un'eccezione in meno nel lessico.
+- **Raccomando:** sì. È piccola: la terrei solo se scrivi spesso misure in pollici.
+
+#### SL29 · I confini di parola di `text(…)`
+
+- **Oggi.** `boundaries = words` prende solo le sottostringhe che cominciano e finiscono a un confine di parola; `max_words = K` aggiunge «al più K
+  parole» e implica `boundaries = words`; `boundaries = any` è il valore predefinito.
+- **La proposta.** I confini di parola si chiedono con `max_words`, che accetta anche `all`. Via `boundaries`, `any`, `words`.
+- **Raccomando:** sì.
+
+### 2.4 Pezzi interi: tenere, ridurre o togliere
+
+#### SL17 · Le partizioni: `classes`, `units`, `extract`, `drop`
+
+- **Che cosa sono.**
+  - `classes(V = in vowels, …)` divide i caratteri di una parola in classi;
+  - `extract(count(in V) = 2)` tiene 2 caratteri di quella classe e butta gli altri; `drop(…)` fa il contrario;
+  - `units("-")` fa sì che i pezzi siano le parti separate da un testo invece dei caratteri.
+
+  Esempio: `[s] classes(V = in vowels) drop(count(in V) = 1) only {palace}` dà `palac | palce | place`.
+- **Si scrivono già in un altro modo**, nei casi comuni (verificati):
+  - togliere una vocale: `{palace} replace(1, 1, {a => "", e => "", i => "", o => "", u => ""}) only` dà `palac | palce | place`;
+  - toglierle tutte: `replace({a => "", …}) only` dà `plc`;
+  - una finestra con certi conteggi: `substring(1, all) only where(count(in range(a, d)) = 2 and count(in range(e, i)) = 3)` funziona senza classi.
+- **Che cosa si perde.**
+  - le modifiche che dipendono dal posto: «senza vocali, tranne la prima lettera» (la ricetta § 10.6 della guida);
+  - i pezzi separati da un testo, `units("-")`;
+  - le classi «accanto a un'altra», `pos - 1 in B`.
+
+  G1 (§ 2.6) le ridarebbe in forma generale.
+- **Il codice.** Da 400 a 450 istruzioni in meno, quattro parole, due eccezioni (oggi `classes` vale per tutto l'insieme ovunque sia scritta, e
+  `extract`/`drop` funzionano solo dopo `classes`), 230 righe della guida.
+- **Raccomando:** sì.
+
+#### SL18 · Le funzioni dei pick fatte per le mani di carte
+
+- **Che cosa sono:** `groups`, `values`, `run`, `disjoint` e l'opzione `circular`. Rispondono a domande tipiche delle carte («due coppie», «una
+  scala»). Si scrivono già con le funzioni generali (verificate su mazzi piccoli, stesso numero di mani):
+
+| oggi | si scrive | mani |
+|---|---|---:|
+| `groups(value, 2) >= 1` (almeno una coppia) | `count(x, y, value(x) = value(y)) >= 1` | 495 |
+| `groups(value, 2) = 2` (due coppie, in 4 carte) | `count(*) in {0, 2, 4} per value` | 111 |
+| `values(value, 2) = 2` (due coppie diverse) | `count(*) in {0, 2} per value` | 108 |
+| `run(value, 3)` (una scala di 3) | `count(distinct value) = 3 and max(E) - min(E) = 2`, con `E` un `case` che dà a ogni valore il suo numero | |
+| `disjoint(P, Q)` (due oggetti diversi, uno per condizione) | `count(P) >= 1 and count(Q) >= 1 and count(P or Q) >= 2` | |
+
+- **Che cosa si perde.** La scrittura corta. `disjoint` con tre o più condizioni diventa lungo.
+- **Il codice.** Da 150 a 250 istruzioni e cinque parole in meno.
+- **Due eccezioni da togliere comunque:**
+  - le colonne esistono solo se il `cross` è scritto dentro il pick (G2);
+  - una condizione sul pick e una sul testo intero stanno nella stessa riga solo unite da `and`.
+- **Raccomando:** sì.
+
+#### SL19 · `text(…)` (deciso: resta)
+
+- **Che cos'è.** `text(FILE, max = N)` dà tutte le sottostringhe **diverse** di un testo, fino a N caratteri.
+- **Oggi.** Per dare ogni sottostringa una volta il modulo costruisce un indice ordinato del testo, circa 5 byte per carattere per ogni vista: un testo
+  da 1 GB chiede circa 5 GB. Se l'indice non entra in memoria passa da solo a un secondo modo: legge il testo in ordine, senza indice, e la stessa
+  sottostringa esce tante volte quante compare. Con il testo `abab abab`, `max = 3`, `min = 2` dà 4 candidate col primo modo e 13 col secondo.
+- **Correggo quello che avevo scritto.** Avevo scritto che togliere il secondo modo non faceva perdere niente: è sbagliato. Si perderebbero i testi il
+  cui indice non entra in memoria, cioè i testi più grandi di circa un quinto della RAM.
+- **Il problema vero** è un altro: il modo lo sceglie la memoria libera, quindi lo stesso file dà candidate diverse su macchine diverse (come SL1).
+- **La proposta.** I due modi restano, ma lo sceglie il file:
+  - **senza nulla:** ogni sottostringa una volta, con l'indice; se l'indice non entra in memoria è un errore che dice come chiedere l'altro modo;
+  - **con `distinct = false`:** il testo in ordine, senza indice, di qualunque grandezza, con le ripetizioni.
+
+  Due parole che esistono già, nessuna nuova.
+- **Raccomando:** sì.
+
+#### SL20 · La union letta parte dopo parte
+
+- **Che cos'è.** Una union di file grandi, per esempio `[w] file(a.txt) union file(b.txt)` come pezzo della candidata, si legge un file dopo l'altro
+  come flusso: è un posto della candidata con le parole di tutti e due i file.
+- **Oggi.** Ha regole sue: al più 8 livelli e 64 parti, niente `idx`, niente `distinct`. Costa da 250 a 350 istruzioni.
+- **La proposta.** Una union è sempre in memoria; i file grandi si uniscono prima in un file solo (`cat a.txt b.txt > ab.txt`).
+- **Raccomando:** toglierla solo se non la usi.
+
+#### SL21 · `matches` (deciso: resta)
+
+#### SL22 · I numeri calcolati sull'elemento
+
+`left(len / 2)`, `pad(len + 2, 0)`. **Raccomando:** tenerli, con la regola unica di SL5.
+
+#### SL23 · La stima del conteggio dei pick
+
+- **Che cos'è.** Quando un pick dà troppe stringhe per contarle, il modulo le stima a campione (451 istruzioni). La stima serve a tre cose: la
+  percentuale, il tempo che manca e la scelta fra memoria e generazione al volo. Non cambia le candidate.
+- **L'alternativa.** Contare esatto fino a un tetto di lavoro, oltre dire «più di N», e misurare l'avanzamento sulle unità di lavoro. Da 250 a 350
+  istruzioni in meno.
+- **Raccomando:** tenerla per ora: l'errore che dichiara è appena stato tarato.
+
+#### SL24 · Il segno `!`
+
+Spegne un insieme senza cancellarlo; BG5 l'ha corretto. **Raccomando:** tenerlo.
+
+#### SL25 · `[@renders]` (deciso: resta)
+
+#### SL26 · `pattern(…)`
+
+- **Che cos'è.** Descrive la forma della sequenza degli oggetti di un pick, come un'espressione regolare: `pattern(B+ R*)` vuol dire «uno o più B, poi
+  solo R» (202 istruzioni).
+- **Si scrive già**, per le forme semplici, con le coppie: `count(pos = 1 and in {B}) >= 1 and count(x, y, pos(y) = pos(x) + 1 and x = "R" and y = "B")
+  = 0` (verificato). Le forme con ripetizioni contate (`{2}`, `{1,2}`) invece non si scrivono altrimenti.
+- **Raccomando:** toglierla solo se non la usi.
+
+#### SL27 · `idx` sugli insiemi
+
+- **Che cos'è.** `where(idx = 1)` guarda il posto dell'elemento nella sua lista. Vale solo in un `where` scritto prima delle funzioni, e non su file,
+  testi e union lette a parti. Lo stesso si ottiene scrivendo due insiemi.
+- **La proposta.** Via `idx` dagli insiemi; resta nei pick, dove è il posto dell'oggetto nel pool.
+- **Raccomando:** sì.
+
+#### SL28 · Gli insiemi predefiniti `…Ext`
+
+- **Che cosa sono.** `vowelsExt`, `consonantsExt`, `lettersExt`, `digitsExt`, `symbolsExt`, `spacesExt` sono le versioni per tutte le scritture del mondo
+  (`à`, `ж`, `日`…). Usano tabelle Unicode da 48 KB, che servono anche a `text`.
+- **Raccomando:** toglierli solo se non li usi. Le lettere accentate che servono si scrivono in una lista.
+
+### 2.5 In breve: che cosa togliere del tutto
+
+| | che cosa | istruzioni in meno | si perde |
 |---|---|---:|---|
 | **toglierei** | le partizioni (SL17) | 400…450 | le modifiche che dipendono dal posto, `units` |
-| | la union letta parte dopo parte (SL20) | 250…350 | più file grandi come alternative in un posto |
 | | `groups`, `values`, `run`, `disjoint` (SL18) | 150…250 | la scrittura corta delle mani di carte |
-| | `tail`, con `sep` e `tail` nelle condizioni (SL13) | 120 | una riga comoda |
-| | il modo senza indice di `text` (SL19) | 60…100 | niente (un errore chiaro) |
-| | otto funzioni che sono un'altra scrittura (SL15) e `idx` sugli insiemi (SL27) | 60 | niente |
-| **solo se non le usi** | tutto `text(…)` (SL19) | 536 | le sottostringhe di un testo dentro il linguaggio |
-| | `pattern(…)` (SL26) | 200 | le forme con ripetizioni contate |
-| | i numeri come calcolo (SL22) | 200 | `left(len / 2)`, `pad(len + 2, 0)`; con loro spariscono le regole di SL5 |
-| | gli insiemi `…Ext` (SL28), `directions both` (SL14), il segno `!` (SL24) | 100 | poco |
-| **non toglierei** | `leet`, `mirror`, `double`, `trim`, `pad`, `interleave`, `rotate`, `repeat`, `permute` | 4…13 l'una | — |
-| | `dates` (99), `case` (136), `matches` (344), `floating` (199), `sep … at`, gli hash, `[@renders]` | — | sono generali, o le usi |
+| | `tail` (SL13) | 120 | una riga comoda |
+| | otto funzioni che sono un'altra scrittura (SL15), `idx` sugli insiemi (SL27), `boundaries` (SL29) | 60 | niente |
+| **solo se non li usi** | la union letta parte dopo parte (SL20) | 250…350 | più file grandi in un posto, senza unirli prima |
+| | `pattern` (SL26) | 200 | le forme con ripetizioni contate |
+| | gli insiemi `…Ext` (SL28), `directions both` (SL14) | 100 | poco |
+| **non toglierei** | `leet`, `mirror`, `double`, `trim`, `pad`, `interleave`, `rotate`, `repeat`, `permute` | da 4 a 13 l'una | — |
+| | `dates`, `case`, `matches`, `floating`, `sep … at`, gli hash, `[@renders]`, `text` | — | sono generali, o li usi |
 
-La prima fascia vale circa 1 200 istruzioni (il 7,5% del codice) e 20 parole su 108; la seconda fino a 1 000 in più.
+La prima fascia vale da 730 a 880 istruzioni e 21 parole; con la seconda si arriva a circa 1 500 istruzioni.
 
-**La sintassi che toglierei:** la candidata non scritta e il `?` sulla dichiarazione (SL11); la sorgente ovunque nell'intestazione (SL12); `where`
-senza parentesi nell'intestazione, i passi attaccati a un insieme dopo `in`, il trattino nei nomi nudi (SL9); la `"` attaccata a una lettera (SL16);
-le maiuscole indifferenti nei nomi (SL8); la riga `tail` (SL13). Se vanno via sia le partizioni sia `text`, anche gli argomenti con nome
-(`nome = valore`) escono dalla grammatica.
+### 2.6 Verso funzioni più generali
 
-### 2.5 Verso funzioni più generali
+Sono idee da valutare dopo le decisioni sopra; nessuna è stimata nel codice.
 
-Idee da valutare dopo le decisioni sopra; nessuna è stimata nel codice.
-- **G1.** Le funzioni che modificano accettano una condizione sui pezzi: `remove(1, in vowels)`, `change(1, {0}, pos > 1)`, `swapcase(1, pos = 1)`.
-  Una regola sola («quali pezzi») al posto di funzioni apposta; `drop` diventa `remove` con una condizione.
-- **G2.** Un `cross` con un nome tiene le sue colonne anche quando è un pool (`pick 2 from deck`).
-- **G3.** `distinct` come passo (SL1).
+**G1 · Le funzioni di modifica con una condizione sui caratteri**
+- **Oggi.** `remove`, `change`, `insert`, `swapcase` scelgono le posizioni fra tutte. Per scegliere «solo le vocali» o «non la prima lettera» servono
+  le partizioni (SL17).
+- **La proposta.** Un argomento in più, una condizione sul carattere, con le parole che esistono già (`in`, `pos`, `n`):
+  - `remove(1, in vowels)`: tolta una vocale;
+  - `remove(0, all, in vowels and pos > 1) only`: la parola senza vocali tranne la prima lettera, la ricetta § 10.6 oggi fatta con `classes` e `drop`;
+  - `change(1, {0}, pos > 1)`: un carattere cambiato in `0`, mai il primo;
+  - `swapcase(1, pos = 1)`: la prima lettera cambiata di caso.
+- **Perché.** Una regola sola, «quali caratteri», al posto di quattro funzioni e due eccezioni. Le funzioni di modifica scorrono già le posizioni, e la
+  condizione si valuta con lo stesso codice di `count(P)`.
+- **Raccomando:** sì, insieme a SL17. Si toglie un meccanismo speciale e se ne generalizza uno che c'è già.
+
+**G2 · Un `cross` con un nome tiene le sue colonne anche come pool**
+- **Oggi.** Con `[deck] cross(value, suit)`, `pick 2 from deck` vede solo le stringhe (`Ah`, `Kd`…), e `count(value = "K")` è un errore. Le colonne ci
+  sono solo se il `cross` è scritto dentro il pick: `pick 2 from cross(value, suit)`.
+- **La proposta.** Le colonne di un `cross` sono sue ovunque: `pick 2 from deck` le ha.
+- **Raccomando:** sì. Toglie un'eccezione, e il mazzo si dichiara una volta e si usa in più pick.
+
+**G3 · `distinct` come passo**
+- È la parte «chi la vuole la scrive» di SL1: `{…} lowercase distinct` toglie i doppioni a quel punto della catena.
+- Con SL19 la stessa parola sceglie il modo di `text` (`distinct = false`).
 
 ---
 
-## 3. Le leve di efficienza
+## 3. La velocità
 
-Misure su 4 core virtuali: i rapporti valgono, i tempi vanno rifatti su un PC vero.
+**Il contesto.** Il modulo divide il lavoro in **unità**: pezzi di candidate che i thread prendono uno alla volta. Ogni thread compone le sue
+candidate e le consegna a blocchi. In memoria il ciclo principale costa 7,7 ns per candidata, e a 4 thread scala 4 volte (550 milioni di candidate al
+secondo). È fatto bene e non va toccato. Le leve sotto sono i punti in cui il lavoro **non** arriva a quel ciclo, o ci arriva su un core solo.
 
-| codice | che cosa | misura | guadagno | lavoro |
-|---|---|---|---|---|
-| **EF1** | Un `file` sotto 1 MB letto come flusso è una sola unità di lavoro: usa un core solo | Verificato: 12 milioni di candidate in 0,36 s con 1 thread e 0,33 s con 4; le stesse da insiemi in memoria, 0,20 e 0,055 s. Con il minimo di un'unità a 1 KB: 3,7 volte a 4 thread, stesse candidate | per il numero dei core | una riga (`src/mosaic_stream.h:139`) e la firma del piano salvato |
-| **EF2** | `cross` e `permute` costruiti in memoria: una fase su un core solo e 52 byte per elemento | `cross(a, b, c)` di 3 × 200 parole: 0,68 s e 384 MB per togliere lo 0,04% di doppioni; generato al volo è 2,6 volte più veloce già a 2 thread | 2,6 volte e più | medio; dipende da SL1 |
-| **EF3** | Le righe sono scritte un byte alla volta | `u8_line` è il 65% delle istruzioni di `--out`. Con due correzioni provate, a uscita identica: `--out` −23%, `--list` −44% | −23%, −44% | piccolo |
-| **EF4** | Il percorso del flusso costa dieci volte quello in memoria | 76 ns per riga contro 7,7 ns per candidata: lettura con `getc`, `ftello` dopo ogni riga | 2–3 volte sui file grandi (stima) | medio |
-| **EF5** | Una `malloc` per stringa e la liberazione finale | `mosaic_free` 1,3 s su un pick di 12 milioni (il 20% a 4 thread); 78 byte per una stringa di 10–14 byte | −1,3 s sui pick; memoria dimezzata (stima) | medio-grande: gli elementi di un insieme in un blocco solo |
-| **EF6** | Manca un'API a blocchi binaria | Chi vuole lotti ricopia ogni candidata: da 7,7 a 10–12 ns | 30–35% dal lato del programma (stima) | medio: `mosaic_compose_batch`, un buffer contiguo e le lunghezze |
-| **EF7** | La stima dei pick ha un costo fisso | 0,66 s su 1,12 s per un pick di 193 386 candidate, che sta di sicuro in memoria | fino a −60% sui pick piccoli | piccolo |
-| **EF8** | Il flusso in ultima posizione riscrive il prefisso a ogni candidata | 25 ns per candidata contro 7,7 | circa 2 volte su `cross(a?, file)` (stima) | medio |
-| **EF9** | Le funzioni nel flusso, riga per riga | circa 1 000 istruzioni per riga per un `capitalize` | 1,3–2 volte (stima) | medio |
-| **EF10** | Le opzioni di compilazione | `-O3` e PGO: da 0 a 23% secondo il carico; `-march=native` e LTO: niente | da 0 a 23% | piccolo: un `make pgo` facoltativo |
+Le misure sono state fatte su 4 core virtuali condivisi: i rapporti valgono, i tempi assoluti vanno rifatti su un PC vero.
 
-**Altro.** `--list 3` su un pick da 2·10⁷ scelte aspetta circa 10 secondi prima della prima riga: il pick è costruito tutto prima. `tests/bench.py`
-con `--data` relativo fa fallire in silenzio i casi con i file, e misura anche la decodifica dell'uscita in Python (`product_list`: 2,0 s contro 0,76 veri).
+**EF1 · Un file piccolo letto come flusso usa un core solo**
+- **Che cos'è.** Un file letto come flusso (§ 2.4 della guida) è diviso in unità di almeno 1 MB. Un file più piccolo è un'unità sola, e un'unità la fa
+  un thread solo.
+- **Misura.** Un dizionario di 3000 parole (21 KB) per 4000 numeri, 12 milioni di candidate: 0,36 s con 1 thread e 0,33 s con 4. Le stesse candidate
+  da due liste in memoria: 0,20 s e 0,055 s. Con l'unità minima portata a 1 KB: 3,7 volte più veloce a 4 thread, con le stesse candidate.
+- **Proposta.** Tagliare le unità secondo le candidate che daranno, non secondo i byte del file.
+- **Costo.** Una riga, più la firma del piano salvato (una ripresa con il piano vecchio riparte da capo). Non tocca il linguaggio.
+- **Raccomando:** sì, subito. È la forma più comune, un dizionario piccolo per un insieme grande.
 
-**Già ben fatto, da non toccare.** Il ciclo caldo in memoria (7,7 ns per candidata, senza `malloc` né `strlen`); i thread della composizione (4 volte
-a 4 thread, 550 milioni di candidate al secondo); il conteggio esatto con le condizioni e il taglio dei prefissi; la ricerca dei pick (3,6 volte a 4 thread).
+**EF2 · Un `cross` costruito in memoria prima di cominciare**
+- **Che cos'è.** Un `cross` che entra in memoria è costruito tutto, su un core solo, prima di produrre la prima candidata. Serve a fondere i doppioni
+  (SL1), e tiene 52 byte per elemento.
+- **Misura.** `cross(a, b, c)` di 3 × 200 parole: 0,68 s di costruzione e 384 MB, per togliere lo 0,04% di doppioni. Generato al volo è 2,6 volte più
+  veloce già a 2 thread, e il guadagno cresce con i core.
+- **Proposta.** Con SL1 un `cross` che è solo un pezzo si genera sempre al volo.
+- **Raccomando:** sì, dopo SL1.
+
+**EF3 · La scrittura delle candidate, un byte alla volta**
+- **Che cos'è.** Per scrivere una candidata (`--out`, `--list`) il modulo guarda ogni byte, per mettere gli escape ai caratteri di controllo. È il 65%
+  delle istruzioni di `--out`.
+- **Misura.** Due correzioni provate, a uscita identica: un controllo di 8 byte alla volta con una copia unica, −23% su `--out`; la scrittura senza il
+  lucchetto di stdio, −44% su `--list`.
+- **Raccomando:** sì, subito.
+
+**EF4 · La lettura di un file come flusso**
+- **Che cos'è.** Un file letto come flusso è letto un byte alla volta, e dopo ogni riga il modulo chiede al sistema la posizione nel file.
+- **Misura.** 76 ns per riga, contro 7,7 ns per una candidata in memoria. La lettura è circa il 30%.
+- **Proposta.** Leggere a blocchi e cercare la fine riga con `memchr`, contando la posizione invece di chiederla. Stima: da 2 a 3 volte sui file grandi.
+- **Raccomando:** sì.
+
+**EF5 · Una `malloc` per stringa**
+- **Che cos'è.** Ogni elemento di un insieme in memoria è allocato a parte.
+- **Misura.** Alla fine liberarli costa 1,3 s su un pick da 12 milioni di stringhe, il 20% del tempo a 4 thread. Una stringa di 10–14 byte ne occupa 78.
+- **Proposta.** Gli elementi di un insieme in un blocco unico, con le lunghezze accanto: metà della memoria e la liberazione in un colpo.
+- **Costo.** Grande: tocca ogni lettore.
+- **Raccomando:** dopo le altre.
+
+**EF6 · Le candidate a blocchi per il programma che usa il modulo**
+- **Che cos'è.** Oggi un programma riceve le candidate in due modi:
+  - una chiamata per candidata: 7,7 ns;
+  - blocchi di righe di testo con gli escape, che deve rileggere: 17 ns.
+- **Proposta.** Un terzo modo: un blocco binario con le candidate una dopo l'altra e le loro lunghezze, senza escape. Così il programma non le ricopia
+  e le può calcolare a gruppi con le istruzioni vettoriali (per esempio gli hash).
+- **Stima.** Dal 30 al 35% in meno dal lato del programma.
+- **Raccomando:** sì. È un'aggiunta all'interfaccia: non cambia niente per chi usa la chiamata.
+
+**EF7 · La stima dei pick, anche quando non serve**
+- **Misura.** Per un pick di 193 386 stringhe, che sta di sicuro in memoria, la stima costa 0,66 s su 1,12 s.
+- **Proposta.** Saltarla quando il numero massimo senza regole entra già in memoria: le stringhe si contano esatte mentre si raccolgono.
+- **Raccomando:** sì, subito.
+
+**EF8 · Un file letto come flusso come ultimo pezzo**
+- **Che cos'è.** In `cross(parola?, file)` ogni candidata riscrive tutta la parte prima del file.
+- **Misura.** 25 ns per candidata, contro 7,7.
+- **Proposta.** Scrivere una volta la parte fissa e cambiare solo il resto. Stima: circa 2 volte su questa forma, che è comune.
+- **Raccomando:** sì.
+
+**EF9 · Le funzioni su un file letto come flusso**
+- **Misura.** Ogni riga passa da tutta la macchina delle varianti (tabella dei doppioni compresa): circa 1000 istruzioni per un `capitalize`.
+- **Proposta.** Un percorso diretto per le catene che danno una o due varianti per riga. Stima: da 1,3 a 2 volte.
+- **Raccomando:** dopo SL1, che lo rende più semplice.
+
+**EF10 · Le opzioni del compilatore**
+- **Misura.** `-O3` e l'ottimizzazione guidata dal profilo (PGO) danno da 0 al 23% secondo il carico. `-march=native` e LTO non danno niente.
+- **Proposta.** Un `make pgo` facoltativo che usa le misure di `tests/bench.py` come allenamento.
+- **Raccomando:** sì, facoltativo.
+
+**In `tests/bench.py`** ci sono due difetti:
+- con `--data` relativo i casi con i file falliscono in silenzio;
+- misura anche la lettura dell'uscita in Python: `product_list` risulta 2,0 s contro 0,76 s veri.
 
 ---
 
 ## 4. Meno codice senza toccare il linguaggio
 
-| codice | che cosa | istr. | rischio |
-|---|---|---:|---|
-| **CD1** | Un solo montatore dei pezzi. Oggi il `cross` è realizzato come insieme in memoria (162), al volo (74), come candidata (456) e per il dispositivo (204), più la regola che sceglie (140). Viene dopo SL2 | −350…450 | alto: l'ordine degli elementi, le firme |
-| **CD2** | Gli strumenti delle prove fuori dalla libreria (`mosaic_pdump.h`: il 5,5% del codice compilato) | −779 nel binario | basso |
-| **CD3** | I passi delle funzioni con un codice di operazione; oggi ogni passo porta i campi di tutte le funzioni, e i passi vecchi e nuovi sono chiamati tutti | −100…150 | basso |
-| **CD4** | Una tabella delle parole al posto di sei: oggi una funzione nuova tocca da 3 a 7 punti | −50…80 | basso |
-| **CD5** | Gli argomenti letti una volta sola: oggi l'albero ridà il testo, che è riletto da sei funzioni | −150 | medio |
-| **CD6** | `left`, `right`, `repeat`, `replace` realizzate due volte (per gli insiemi e per i renders) | −30 | basso |
-| **CD7** | Resti mai usati: `PE_WORDCH`, `PK_COMBINE`, `PK_SEP`, `CV_RPOS` | poche | nullo |
-| **CD8** | Codice che le prove rapide non eseguono mai (nessuna funzione morta; 16 funzioni, 138 istr.): `--explain` con i pick, l'aritmetica `* / %` sul pick, l'ordinamento parallelo di un testo, l'errore «cross troppo grande», le righe `PLAN LAZY` e `TEXT` del piano salvato, la traccia degli hash, la pila grande per un elemento lungo, `sep … at` oltre 64 pezzi | prove da aggiungere | — |
+**CD1 · Un solo motore per il `cross`**
+- **Oggi.** Il `cross` è realizzato quattro volte:
+  - come insieme in memoria (162 istruzioni);
+  - come insieme generato al volo (74);
+  - come candidata composta pezzo per pezzo (456);
+  - come decodifica per la GPU (204);
+  - più la regola che sceglie fra i primi tre (140).
+
+  Sono nati per motivi diversi (un insieme deve poter dare «l'elemento numero k», la candidata va tagliata in unità, la GPU decodifica un indice), ma
+  fanno lo stesso lavoro.
+- **Proposta.** Un motore solo, dopo SL2.
+- **Guadagno.** Da 350 a 450 istruzioni.
+- **Rischio.** Alto: l'ordine delle candidate e le firme.
+- **Raccomando:** dopo SL1 e SL2.
+
+**CD2 · Gli strumenti delle prove fuori dalla libreria**
+- **Oggi.** `mosaic_pdump.h` (779 istruzioni, il 5,5% del codice compilato) serve solo alle prove: stampa le strutture interne e raccoglie il corpus.
+  Oggi è dentro la libreria che ogni programma include.
+- **Proposta.** Compilarlo solo nello strumento delle prove.
+- **Raccomando:** sì. Nessun comportamento cambia.
+
+**CD3 · I passi delle funzioni**
+- **Oggi.** Ogni passo della catena delle funzioni porta i campi di tutte le funzioni, e l'espansione chiama a ogni passo sia il percorso vecchio sia il
+  nuovo.
+- **Proposta.** Un codice di operazione e una scelta sola.
+- **Guadagno.** Da 100 a 150 istruzioni.
+- **Raccomando:** sì.
+
+**CD4 · Una tabella delle parole**
+- **Oggi.** Le parole stanno in sei tabelle (lessico, intestazione, funzioni a una stringa, condizioni, funzioni numeriche, posizioni). Una funzione
+  nuova tocca da 3 a 7 punti.
+- **Proposta.** Una tabella sola.
+- **Guadagno.** Da 50 a 80 istruzioni.
+- **Raccomando:** sì, dopo la riduzione delle parole.
+
+**CD5 · Gli argomenti letti una volta**
+- **Oggi.** L'albero sintattico ridà a ogni argomento il suo testo, che sei funzioni rileggono.
+- **Proposta.** Un albero con gli argomenti già tipizzati.
+- **Guadagno.** Circa 150 istruzioni.
+- **Raccomando:** sì.
+
+**CD6 · `left`, `right`, `repeat`, `replace` scritte due volte**
+- **Oggi.** Una versione per gli insiemi, una per `[@renders]`.
+- **Proposta.** Una sola.
+- **Guadagno.** Circa 30 istruzioni.
+- **Raccomando:** sì.
+
+**CD7 · Resti mai usati**
+- **Che cosa:** `PE_WORDCH`, `PK_COMBINE`, `PK_SEP`, `CV_RPOS`.
+- **Raccomando:** toglierli.
+
+**CD8 · Codice che le prove rapide non eseguono mai**
+- **Che cos'è.** Non è codice morto: ha tutto un chiamante. Sono 16 funzioni, 138 istruzioni:
+  - `--explain` con i pick;
+  - l'aritmetica `* / %` sugli oggetti di un pick;
+  - l'ordinamento parallelo di un testo grande;
+  - l'errore «cross troppo grande»;
+  - le righe `PLAN LAZY` e `TEXT` del piano salvato;
+  - la traccia degli hash;
+  - la pila grande per un elemento lungo;
+  - `sep … at` oltre 64 pezzi.
+- **Raccomando:** aggiungere le prove.
 
 ---
 
 ## 5. Un ordine di lavoro
 
-1. **I bug** BG9 e BG10, dopo la tua decisione: passi piccoli (BG1–BG8 sono fatti).
-2. **Le leve veloci**: EF1, EF3, EF7. Nessun cambio del linguaggio.
-3. **Il linguaggio**, in una sola versione: le voci 2.1 e 2.2 che approvi. Un solo `SG_MODEL` nuovo, la guida, lo strumento di conversione.
-4. **I pezzi interi** (2.3) come li decidi, e CD2–CD7.
-5. **Il motore**: CD1 con EF2, poi EF4, EF5, EF6.
+1. **Le correzioni che non toccano il linguaggio:**
+   - BG9b, BG10a, BG10b, BG10c, BG10d, BG10e, dopo le tue decisioni;
+   - EF1, EF3 ed EF7, che sono veloci;
+   - CD2, CD6 e CD7.
+2. **Il linguaggio, in una sola versione:** le voci di § 2 che approvi, con un solo `SG_MODEL` nuovo, la guida e lo strumento di conversione.
+3. **I pezzi interi** di § 2.4 come li decidi, e CD3, CD4 e CD5.
+4. **Il motore:** CD1 con EF2, poi EF4, EF8, EF9, EF5 ed EF6.
