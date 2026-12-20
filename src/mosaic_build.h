@@ -18,7 +18,7 @@ static void expand_warn(MosaicCtx *sx, int i);                                  
 /* A SET CITED BY ANOTHER (in NAME, change(K, NAME)) gets its variants, now if they are not built yet: a composite is concatenated first (once: CBSTATE), then its functions; a
  * composite that is being concatenated is cited by one of its own components */
 static void set_build(MosaicCtx *sx, int j) {
-    if (COMPOSITE[j] && CBSTATE[j] == BUILD_IN_PROGRESS) { mosaic_msg(sx, "sets: line %d: '%s' contains a set that uses it again\n", HEADER_LINE[j], set_lbl(sx, j)); ERR = 1; }
+    if (COMPOSITE[j] && CBSTATE[j] == BUILD_IN_PROGRESS) { mosaic_msg(sx, "sets: line %d: " MSG_SELF "\n", HEADER_LINE[j], set_lbl(sx, j)); ERR = 1; }
     else if (COMPOSITE[j] && !EXPDONE[j]) { if (CBSTATE[j] == BUILD_TODO && comb_finish(sx, j)) ERR = 1; } else expand_warn(sx, j);
 }
 static const char *streamed_why(MosaicCtx *sx, int j) { return TEXT_SPEC[j] ? "reads from a text (streamed)" : SPATH[j] ? "reads from a file (streamed)" : "is generated on the fly (it does not fit in the memory limit)"; }   /* a streamed set, in the messages */
@@ -29,8 +29,9 @@ static const char *streamed_why(MosaicCtx *sx, int j) { return TEXT_SPEC[j] ? "r
 static int set_values(MosaicCtx *sx, int owner, int j, const char *w, int line, const char *use, int built) {
     if (j != owner && file_use(sx, j)) return -2;
     int away = j >= 0 && j != owner && (IS_STREAMSPEC(j) || j == STREAMSET || UNION_GROUP[j] >= 0 || (PICK_NAME[j] && !PE_MADE));          /* not in memory (yet) */
-    const char *why = j < 0 && !(sx->lw_name && name_eq(w, sx->lw_name)) ? "is not the name of a set" : j == owner || j < 0 ? "is the set that uses it" : EXPDONE[j] == BUILD_IN_PROGRESS || CBSTATE[j] == BUILD_IN_PROGRESS
-                    ? "uses in turn the set that uses it (a cycle)" : !away ? NULL : UNION_GROUP[j] >= 0 ? "is a part of a union read part after part" : PICK_NAME[j] ? "takes its elements from a pick, made after the file is read" : streamed_why(sx, j);
+    if (j < 0 ? sx->lw_name && name_eq(w, sx->lw_name) : j == owner || EXPDONE[j] == BUILD_IN_PROGRESS || CBSTATE[j] == BUILD_IN_PROGRESS) {   /* itself (also the candidate), or a set that uses it */
+        mosaic_msg(sx, "sets: line %d: " MSG_SELF "\n", line, owner >= 0 ? set_lbl(sx, owner) : w); return -2; }
+    const char *why = j < 0 ? "is not the name of a set" : !away ? NULL : UNION_GROUP[j] >= 0 ? "is a part of a union read part after part" : PICK_NAME[j] ? "takes its elements from a pick, made after the file is read" : streamed_why(sx, j);
     if (why) { mosaic_msg(sx, "sets: line %d: %s: '%s' %s\n", line, use, j >= 0 ? set_lbl(sx, j) : w, why); return -2; }
     if (ingr_roles(sx, j, set_lbl(sx, owner))) return -2;
     cite_add(sx, j, owner); if (!built) return 0;
@@ -61,8 +62,8 @@ static char *fx_change_chars(MosaicCtx *sx, int i, const StepFns *x) {          
  * whose condition it is (owner, -1: none) is built, in progress meanwhile (a cycle if j uses it); a 'file' set is read into memory. NULL, or what is wrong with j ("": the
  * message is out already) */
 static const char *set_cited(MosaicCtx *sx, int j, int owner) {
-    if (owner >= 0 && EXPDONE[j] == BUILD_IN_PROGRESS) return "uses in turn the set of this condition (a cycle)";
-    if (SPATH[j] && file_to_list(sx, j)) return "";
+    if (owner >= 0 && EXPDONE[j] == BUILD_IN_PROGRESS) return "contains itself";            /* (MSG_SELF: j uses the set of this condition, which uses j) */
+    if (SPATH[j] && !USER_OFF[j] && file_to_list(sx, j)) return "";                /* (a set switched off opens no file: the error is that it is used) */
     unsigned char was = owner >= 0 ? EXPDONE[owner] : 0; if (owner >= 0) EXPDONE[owner] = BUILD_IN_PROGRESS;
     set_build(sx, j);
     if (owner >= 0) EXPDONE[owner] = was;
@@ -72,7 +73,8 @@ static const char *set_cited(MosaicCtx *sx, int j, int owner) {
  * class in NAME: then the tables of count(...) are made again) */
 static const char *sref_elems(MosaicCtx *sx, int *sref, int owner) {          /* the set of a reference, built (and the reference marked as done): NULL, or what is wrong */
     int j = *sref - 1; *sref = -*sref; const char *why = set_cited(sx, j, owner);
-    if (why && *why) mosaic_msg(sx, "sets: '%s' names '%s' in a condition: '%s' %s\n", set_lbl(sx, owner), set_lbl(sx, j), set_lbl(sx, j), why);
+    if (why && !strcmp(why, "contains itself")) mosaic_msg(sx, "sets: line %d: " MSG_SELF "\n", HEADER_LINE[j], set_lbl(sx, j));
+    else if (why && *why) mosaic_msg(sx, "sets: '%s' names '%s' in a condition: '%s' %s\n", set_lbl(sx, owner), set_lbl(sx, j), set_lbl(sx, j), why);
     if (why) ERR = 1;
     return why;
 }
@@ -184,6 +186,14 @@ static void note_wrap(MosaicCtx *sx, const char *t) {
 }
 /* the named set that uses j: its parent, skipping the sets without a name (written in parentheses, or made by a condition on a column); -1 = none */
 static int named_parent(MosaicCtx *sx, int j) { int o = PARENT_COMPOSITE[j] - 1, g = 0; while (o >= 0 && SETNAME[o][0] == '<' && g++ < 1000) o = PARENT_COMPOSITE[o] - 1; return o; }
+/* NO PIECE of the candidates although some sets are switched on: then every one of them is used by another one, so they use each other in a ring (where in, a component,
+ * a pool...), which no other check meets because none of them is built. Followed from a set, its users lead into the ring. 0, or -2 after the message */
+static int check_ring(MosaicCtx *sx) {
+    int j = -1; for (int k = 0; k < sx->nlw; k++) { if (!OFF[sx->lw_ord[k]]) return 0; if (j < 0) j = sx->lw_ord[k]; }
+    for (int n = 0; j >= 0 && n < NSETS; n++) j = named_parent(sx, j);                /* (a set that only [@renders] reads has no user: no ring) */
+    if (j < 0) return 0;
+    mosaic_msg(sx, "sets: line %d: " MSG_SELF "\n", HEADER_LINE[j], set_lbl(sx, j)); return -2;
+}
 static void note_ingredients(MosaicCtx *sx) {
     int *nx = (int *)xmalloc(sizeof(int) * (size_t)(2 * NSETS + 1)), *hd = nx + NSETS;          /* hd[i]: the first ingredient of i, nx[j]: the next one, in the order of the file */
     for (int i = 0; i < NSETS; i++) hd[i] = -1;

@@ -514,8 +514,8 @@ same('minus(file "..")', '[w_minus1] file("%s")\n[w] where(not in w_minus1) {pin
 same('intersect(file "..")', '[w_intersect1] file("%s")\n[w] where(in w_intersect1) {pink, moon, sun, sea}\n' % BAN.replace('\\', '/'), ['moon', 'sea'])
 same('intersect(NAME) after uppercase: exact comparison of the uppercase', '[w] uppercase where(in bad) {pink, moon}\n\n[bad] {MOON, xyz}\n', ['MOON'])
 same('minus after lowercase uppercase: it removes the variants too', '[w] lowercase uppercase where(not in bad) {pink, moon}\n\n[bad] {MOON}\n', ['pink', 'PINK', 'moon'])
-for name, txt, frag in (('minus of a set that does not exist', '[w] where(not in zz) {pink}\n', "unknown name 'zz'"), ('minus of itself', '[w] where(not in w) {pink}\n', "'w' is the set of this condition"),
-                        ('minus of a file that does not exist', '[w_minus1] file("nonexistent.txt")\n[w] where(not in w_minus1) {pink}\n', 'cannot read the file'),
+for name, txt, frag in (('minus of a set that does not exist', '[w] where(not in zz) {pink}\n', "unknown name 'zz'"), ('minus of itself', '[w] where(not in w) {pink}\n', "'w' contains itself"),
+                        ('minus of a file that does not exist', '[w_minus1] file("nonexistent.txt")\n[w] where(not in w_minus1) {pink}\n', 'text file not found'),
                         ('in of a text set', '[t] text(%s, max = 2)\n[w] where(not in t) {pink}\n' % BAN.replace('\\', '/'), "'t' reads from a text: a condition cannot name it")):
     r = run(['--sets', w('s.txt', txt), '--count']); check('3.1, %s: clear error' % name, r.returncode == 2 and frag in r.stderr, r.stderr[-300:])
 # only: where it cannot be written

@@ -207,7 +207,8 @@ static long long bd_label(BindCx *B, const char *w) {
 static int bd_cite(BindCx *B, int pos, const char *w, int j) {
     MosaicCtx *sx = B->sx; int owner = B->owner1 - 1;
     if (owner < 0 && B->E) for (int i = 0; i < NSETS; i++) if (PICK_NAME[i] && !strcmp(PICK_NAME[i], B->E->name)) { owner = i; break; }
-    if (j == owner) return bd_fail(B, pos, "'%s' is the set of this condition", w);
+    if (j == owner) return bd_fail(B, pos, MSG_SELF, w);
+    if (USER_OFF[j]) return bd_fail(B, pos, "'%s' is switched off (!) but '%s' uses it as an ingredient", w, owner >= 0 ? set_lbl(sx, owner) : sx->lw_name ? sx->lw_name : "the candidate");
     if (TEXT_SPEC[j]) return bd_fail(B, pos, "'%s' reads from a text: a condition cannot name it", w);
     if (owner >= 0) { if (!PARENT_COMPOSITE[j]) PARENT_COMPOSITE[j] = owner + 1; OFF[j] = 1; }
     else if (!PARENT_COMPOSITE[j]) OFF[j] = 1;
@@ -410,6 +411,8 @@ BD_DEEP int bd_cmp(BindCx *B, AstNode *n) {
     }
     if (!bd_numeric(l)) return bd_fail(B, opos, "the comparison expects a number or an attribute on its left");
     if (l->bk == BK_ATTR && bd_value(B, r, (int)l->bv) < 0) return -1;
+    long long tv; if (!r->bk && r->kind == AK_TEXT && !bd_intext(ast_entry(B->t, r), &tv)) { n->bk = BK_NUM; n->bt = T_B; n->bv = op == OP_NE; return 0; }   /* a number and a text that is no
+                                                                                    number: never equal, as a column that is no number (len = "abc" is false) */
     if (!r->bk && bd_expr(B, r)) return -1;
     if (!bd_numeric(r)) return bd_fail(B, r->pos, "the comparison expects a number or an attribute on its right");
     if (l->bk == BK_ATTR && r->bk == BK_NUM) return bd_fail(B, r->pos, "'%lld' is not a value of %s", r->bv, B->D->at[l->bv].name);
@@ -459,6 +462,7 @@ static int bd_in_set(BindCx *B, AstNode *t, int who) {
         if ((j = bd_class(B, w)) >= 0) { t->bk = BK_CLS; t->bt = T_B; t->bx = B->pd->cx[j]; return 0; }
         if (pe_item_find(B->D, w) >= 0) { bd_one_item(B, t, w, who); return 0; }
         if ((j = hc_find_set(B->sx, w)) >= 0) return bd_set_items(B, t->pos, w, j, t, who);
+        if (B->sx->lw_name && name_eq(w, B->sx->lw_name)) return bd_fail(B, t->pos, MSG_SELF, w);           /* the candidate, written as a cross, named in its own lines */
         if (B->D->strmode) return bd_fail(B, t->pos, B->lvl == LVL_PIECE ? BD_NOCLASS : "unknown name '%s'", w);
         return bd_fail(B, t->pos, BD_NOTINPOOL, w, B->D->label);
     }
@@ -609,7 +613,11 @@ static int bd_expr(BindCx *B, AstNode *n) {
         if (bd_expr(B, n->kid)) return -1;
         if (n->kid->bf & BF_LABEL) return bd_fail(B, n->pos, "a label (the result of case) is a name, not a number");
         n->bk = BK_NEG; n->bt = T_N; bd_in(n, n->kid); return 0;
-    case AK_TEXT: case AK_LIST: return bd_syntax(B, n->pos);
+    case AK_TEXT: {                                                                         /* a text where a number goes: the number it writes ("2" is 2, as in PHP 8) */
+        long long v; const char *t = ast_entry(B->t, n);
+        if (!bd_intext(t, &v)) return bd_fail(B, n->pos, "\"%s\" is not a number", t);
+        n->bk = BK_NUM; n->bt = T_N; n->bv = v; return 0; }
+    case AK_LIST: return bd_syntax(B, n->pos);
     case AK_NAME: { const char *w = bd_text(B, n); return bd_name(B, n, w, bd_kw(B, w)); }
     case AK_QNAME: return bd_name(B, n, bd_text(B, n), 0);
     case AK_CALL: return bd_call(B, n);

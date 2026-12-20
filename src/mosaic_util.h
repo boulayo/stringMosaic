@@ -160,6 +160,7 @@ static int bom16(const unsigned char *b) { return (b[0] == 0xFF && b[1] == 0xFE)
 /* a DATA FILE (file(...), text(...)) opened if it is a text file: it exists, it is a file and not a folder, and it is not UTF-16 (the module reads UTF-8; a NUL byte,
  * found while it is read, makes it no text either). NULL otherwise: one message for all of them, MSG_NOTEXT */
 #define MSG_NOTEXT "sets: text file not found: %s\n"
+#define MSG_SELF "'%s' contains itself"                                             /* a set that uses itself, also through other sets: one message wherever it is found */
 static FILE *text_fopen(const char *path) {
     FILE *f = sys_fopen(path, "rb"); unsigned char b[2]; size_t n;
     if (!f) return NULL;

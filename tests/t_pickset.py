@@ -183,7 +183,7 @@ err('an error in a where is at its line', '[deck] {a, b}\n\n[h] pick 1 from deck
 err('pick without the size', '[deck] {a, b}\n[h] pick from deck\n', 'line 2, column 5: syntax error')
 err('with without replacement', '[deck] {a, b}\n[h] pick 1 from deck with something\n', 'line 2, column 27: syntax error')
 err('a list and a pick in the same header', '[deck] {a, b}\n[h] {c} pick 1 from deck\n', 'syntax error')
-err('the pool names itself', '[h] pick 1 from h\n', "line 1: pick ... from h in 'h': 'h' is the set that uses it")
+err('the pool names itself', '[h] pick 1 from h\n', "line 1: 'h' contains itself")
 hand('H1: a named permute pool: its strings are the objects', '[a] {x, y}\n[b] {z, w}\n[deck] permute(a, b)\n[h] pick 1 from deck\n', ['xz', 'xw', 'yz', 'yw', 'zx', 'zy', 'wx', 'wy'])
 
 # the cards of the guide: 10 cards, the queen of diamonds, at least 3 kings, a jack, 2 spades; groups of 3, 4 and 3 in the order of the deck
@@ -315,7 +315,7 @@ err('the whole string and the pick inside an or', '[value] {A, K}\n[suit] {h, s}
 hand('the whole string and the pick joined by and', '[p] {a, b, c}\n[k] pick 2 from p\n  where like "a%" and count(in {b}) >= 1\n', ['ab'])
 hand('a where line on the whole string that cites a declared set (in NAME)', '[p] {a, b}\n[names] {ab}\n[k] pick 2 from p\n  where in names\n', ['ab'])
 hand('...a set with functions: its elements after them (the string of the pick is checked before the functions of the pick)', '[p] {a, b}\n[names] {AB} lowercase only\n[k] pick 2 from p uppercase only\n  where in names\n', ['AB'])
-err('a where line on the whole string cannot cite the pick itself', '[p] {a, b}\n[k] pick 2 from p\n  where in k\n', "'k' is the set of this condition")
+err('a where line on the whole string cannot cite the pick itself', '[p] {a, b}\n[k] pick 2 from p\n  where in k\n', "'k' contains itself")
 # a set cited by name in a condition on the objects is its elements after its functions (I1), also a union, a copy or a cross (I2); a pick cannot be cited
 hand('count(in NAME): a union is its elements (I2)', '[s1] {a}\n[s2] {b}\n[both] s1 union s2\n[p] {a, b, c}\n[k] pick 2 from p\n  where count(in both) = 2\n', ['ab', 'ba'])
 hand('count(in NAME): a copy is its elements (I2)', '[deck] {a, b}\n[cp] deck\n[p] {a, b, c}\n[k] pick 2 from p\n  where count(in cp) = 2\n', ['ab', 'ba'])
