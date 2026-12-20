@@ -1,6 +1,6 @@
 # Revisione del linguaggio di StringMosaic: che cosa decidere e che cosa cambiare
 
-Aggiornato al 2026-12-20 · StringMosaic 0.17.1 con le correzioni di questo ramo · ramo `language-review`.
+Aggiornato al 2026-12-21 · StringMosaic 0.17.1 con le correzioni di questo ramo · ramo `language-review`.
 
 Questo file esiste solo su questo ramo. Raccoglie quello che la revisione ha trovato e le proposte per semplificare il linguaggio e il codice:
 - § 1: i bug;
@@ -37,6 +37,11 @@ Per decidere basta rispondere con i codici. Ogni cambio del linguaggio porta con
 - 2026-12-20:
   - BG9b, BG10a (come PHP 8), BG10b (solo «'a' contains itself»), BG10c (un messaggio solo), BG10e: come proposto, e fatti;
   - SL1: sì, se non rallenta e semplifica. La misura dice che rallenta la ricerca (vedi la voce): non si fa così.
+- 2026-12-21:
+  - SL2: come raccomandato;
+  - SL13: `tail` resta;
+  - SL15: come proposto, ma restano `sqrt`, `first`, `last`: vanno via `mod`, `power`, `sign`, `greatest`, `least`;
+  - SL29: come proposto.
 
 ---
 
@@ -106,16 +111,16 @@ versioni `…Ext`).
 
 | | che cosa | parole in meno | si perde |
 |---|---|---:|---|
-| **senza perdite** | otto funzioni che sono un'altra scrittura (SL15): `mod power sign sqrt greatest least first last` | 8 | niente |
-| | `tail` (SL13) | 1 | niente: si scrive con un componente in più |
+| **decise** | cinque funzioni che sono un'altra scrittura (SL15): `mod power sign greatest least` | 5 | niente |
 | | `boundaries any words` (SL29): i confini di parola li dà già `max_words` | 3 | niente |
 | **raccomandate** | le partizioni (SL17): `classes units extract drop` | 4 | le modifiche che dipendono dal posto |
-| | le funzioni delle mani di carte (SL18): `groups values run disjoint circular` | 5 | la scrittura corta |
+| | `disjoint` (SL18) | 1 | la scrittura corta per tre o più condizioni |
 | **solo se non le usi** | i segmenti dei pick: `seg spos sn nseg segment` | 5 | le condizioni dentro i gruppi di un pick tagliato da `sep … at` |
 | | le viste di `text`: `views flow flow_accents exact` | 4 | il testo in minuscolo senza punteggiatura (si prepara prima il file) |
 | | `pattern` (SL26), `directions both` (SL14), `mirror double interleave` | 6 | poco |
 
-Con le prime due fasce le parole scendono da 108 a 87; con la terza fino a 72. I 12 nomi predefiniti scendono a 6 se vanno via i `…Ext` (SL28).
+Con le prime due fasce le parole scendono da 108 a 95; con la terza fino a 80. I 12 nomi predefiniti scendono a 6 se vanno via i `…Ext` (SL28).
+`tail` resta (SL13), e restano `groups`, `values`, `run`, `circular`: le loro forme lunghe sono troppo lunghe (SL18).
 
 **Raccomando:** le prime due fasce; la terza voce per voce, secondo che cosa usi.
 
@@ -160,8 +165,15 @@ Con le prime due fasce le parole scendono da 108 a 87; con la terza fino a 72. I
 - **Un'alternativa per il problema vero**, cioè che il risultato dipende dalla memoria libera: tenere la fusione in memoria come oggi, ma decidere
   «in memoria o al volo» con un limite fisso invece dell'80% della memoria libera. Per esempio 4 GB, salvo `--ram-budget`. Così lo stesso file dà le
   stesse candidate su ogni macchina, con le impostazioni predefinite. Non rallenta e non tocca il linguaggio; da decidere.
+- **Che cosa penso sia meglio (2026-12-21): lasciare SL1 com'è.**
+  - **La fusione conviene:** in memoria costa poco, e risparmia tentativi, che in una ricerca sono la parte cara.
+  - **Il risultato che dipende dalla memoria tocca solo due casi, e tutti e due hanno già la loro soluzione:**
+    - **più macchine che si dividono il lavoro:** si dà a tutte lo stesso `--ram-budget`, come dice la guida;
+    - **una ripresa:** il piano della memoria è salvato, e la ripresa fa le stesse scelte.
+  - **Il limite fisso** risolverebbe solo il caso di chi confronta i conteggi su due PC, e su un PC con poca memoria libera potrebbe finirla. Non ne
+    vale la pena.
 
-#### SL2 · Un `cross` si comporta allo stesso modo ovunque
+#### SL2 · Un `cross` si comporta allo stesso modo ovunque (deciso)
 
 - **Che cos'è.** Un `cross` può avere due ruoli:
   - **è la candidata**, se nessun altro insieme lo usa: i suoi componenti diventano i pezzi delle candidate, e il modulo compone ogni candidata senza
@@ -204,6 +216,14 @@ Con le prime due fasce le parole scendono da 108 a 87; con la terza fino a 72. I
     sono. Si sposta solo la parte che guarda la stringa intera (`len`, `like`, `matches` senza `count`).
   - **Il «prima» si scrive già:** con `where(…)` nell'intestazione, prima della funzione (`pick 1 from p where(like "a%") uppercase`).
 - **Che cosa si perde.** Niente. Cambiano in silenzio i file che hanno un pick con funzioni e una riga sul testo: lo strumento di conversione li riscrive.
+- **La tua domanda: «se volessi la funzione dopo il pick, lo posso fare con le parentesi?».** Sì, e non servono nemmeno le parentesi. Il punto in cui
+  scrivi `where(…)` nell'intestazione decide se la condizione guarda la stringa prima o dopo la funzione (verificato, con `[p] {ab, ac, bc}`):
+  - `[w] pick 1 from p where(like "a%") uppercase`: prima filtra, poi la funzione: `ab | ac | AB | AC`;
+  - `[w] pick 1 from p uppercase where(like "A%")`: prima la funzione, poi filtra: `AB | AC`;
+  - con le parentesi è lo stesso: `[w] (pick 1 from p where like "a%") uppercase` dà `ab | ac | AB | AC`.
+
+  Le condizioni sugli oggetti (`count`, `sum`…) guardano sempre gli oggetti scelti, qualunque funzione venga dopo. SL3 cambia solo la riga `where`
+  scritta sotto il pick: oggi guarda la stringa prima delle funzioni, con SL3 dopo, come sotto ogni altro insieme.
 - **Il codice.** Da 100 a 150 istruzioni in meno, perché oggi i due momenti sono due percorsi diversi.
 - **Raccomando:** sì.
 
@@ -353,20 +373,9 @@ Ho tolto due voci dell'elenco di prima:
 - **Che cosa si perde.** Niente. Il guadagno è anche nel lettore: una parola dopo la sorgente è sempre una funzione.
 - **Raccomando:** sì.
 
-#### SL13 · `tail`
+#### SL13 · `tail` (deciso: resta)
 
-- **Oggi.** `tail {!}` mette un testo dopo l'ultimo componente. Si scrive già con un componente in più e un separatore vuoto davanti a lui (verificato:
-  stesse candidate, stesso ordine):
-  ```
-  [c] cross(a, b)                 [c] cross(a, b, {!, ""})
-    sep {-}               =         sep {-}
-    tail {!, ""}                    sep {""} at pos = n - 1
-  ```
-  In più, solo nelle condizioni della candidata, le parole `sep` e `tail` sono il separatore e la coda (`where tail = "" or sep = "-"`). È un'eccezione
-  alla regola dei nomi.
-- **La proposta.** Via `tail` e via le due parole nelle condizioni: il componente in più è una colonna con il suo nome.
-- **Il codice.** Circa 120 istruzioni in meno, anche nel percorso del dispositivo. Un programma che compone sulla GPU va aggiornato.
-- **Raccomando:** sì.
+`tail {!}` mette un testo dopo l'ultimo componente. Si potrebbe scrivere con un componente in più, ma resta: è una riga comoda.
 
 #### SL14 · `directions both`
 
@@ -376,22 +385,18 @@ Ho tolto due voci dell'elenco di prima:
   - due casi rari danno apposta la stessa candidata due volte.
 - **Raccomando:** tenerla, a meno che tu non la usi mai (2 parole e 35 istruzioni).
 
-#### SL15 · Otto funzioni che sono un'altra scrittura
+#### SL15 · Funzioni che sono un'altra scrittura (deciso)
 
-Tutte verificate:
+Vanno via cinque funzioni, tutte verificate:
 
 | funzione | si scrive già |
 |---|---|
 | `mod(x, y)` | `x % y` |
 | `power(x, y)` | `x ^ y` |
 | `greatest(x, y)`, `least(x, y)` | `case when x > y then x else y end` |
-| `sign(x)`, `sqrt(x)` | (nessun uso sensato in un generatore di stringhe) |
-| `first(P)` | `count(pos = 1 and P) >= 1` |
-| `last(P)` | `count(pos = n and P) >= 1` |
+| `sign(x)` | `case when x > 0 then 1 when x < 0 then -1 else 0 end` |
 
-- **Restano:** `abs` e `adjacent`. Con `adjacent` la forma lunga (`count(x, y, pos(y) = pos(x) + 1 and …) >= 1`) è scomoda da scrivere.
-- **Il codice.** Circa 40 istruzioni e otto parole in meno.
-- **Raccomando:** sì.
+Restano `abs`, `sqrt`, `first`, `last` e `adjacent`. Codice: circa 25 istruzioni e cinque parole in meno.
 
 #### SL16 · Una virgoletta attaccata a una lettera
 
@@ -399,7 +404,7 @@ Tutte verificate:
 - **La proposta.** Una `"` apre sempre un testo, e il carattere si scrive `\"`. È un'eccezione in meno nel lessico.
 - **Raccomando:** sì. È piccola: la terrei solo se scrivi spesso misure in pollici.
 
-#### SL29 · I confini di parola di `text(…)`
+#### SL29 · I confini di parola di `text(…)` (deciso)
 
 - **Oggi.** `boundaries = words` prende solo le sottostringhe che cominciano e finiscono a un confine di parola; `max_words = K` aggiunge «al più K
   parole» e implica `boundaries = words`; `boundaries = any` è il valore predefinito.
@@ -432,23 +437,38 @@ Tutte verificate:
 
 #### SL18 · Le funzioni dei pick fatte per le mani di carte
 
-- **Che cosa sono:** `groups`, `values`, `run`, `disjoint` e l'opzione `circular`. Rispondono a domande tipiche delle carte («due coppie», «una
-  scala»). Si scrivono già con le funzioni generali (verificate su mazzi piccoli, stesso numero di mani):
+- **Che cosa sono:** `groups`, `values`, `run`, `disjoint` e l'opzione `circular`. Rispondono a domande tipiche delle carte, come «due coppie» o
+  «una scala».
+- **Correggo quello che avevo scritto.** Avevo scritto che si scrivono già con le funzioni generali. È vero solo in parte: per `groups` e `values` la
+  scrittura lunga esiste, ma va fatta valore per valore, e con un mazzo vero diventa enorme.
+- **Le scritture lunghe**, verificate con mani di 5 carte da `A K Q` in quattro semi (per `run` e `disjoint`, `A K Q J 10` in due semi). Gli ultimi due
+  numeri di ogni riga sono le mani con la funzione e con la scrittura lunga:
 
-| oggi | si scrive | mani |
-|---|---|---:|
-| `groups(value, 2) >= 1` (almeno una coppia) | `count(x, y, value(x) = value(y)) >= 1` | 495 |
-| `groups(value, 2) = 2` (due coppie, in 4 carte) | `count(*) in {0, 2, 4} per value` | 111 |
-| `values(value, 2) = 2` (due coppie diverse) | `count(*) in {0, 2} per value` | 108 |
-| `run(value, 3)` (una scala di 3) | `count(distinct value) = 3 and max(E) - min(E) = 2`, con `E` un `case` che dà a ogni valore il suo numero | |
-| `disjoint(P, Q)` (due oggetti diversi, uno per condizione) | `count(P) >= 1 and count(Q) >= 1 and count(P or Q) >= 2` | |
+| oggi | la scrittura lunga | mani |
+|---|---|---|
+| `groups(value, 2) >= 1` (almeno una coppia) | `count(x, y, value(x) = value(y)) >= 1` | 220 = 220 |
+| `groups(value, 2) >= 2` (due coppie, anche un poker) | `count(value = "A") >= 4 or count(value = "K") >= 4 or count(value = "Q") >= 4 or (count(value = "A") >= 2 and count(value = "K") >= 2) or (count(value = "A") >= 2 and count(value = "Q") >= 2) or (count(value = "K") >= 2 and count(value = "Q") >= 2)` | 600 = 600 |
+| `values(value, 3) >= 1` (un tris) | `count(value = "A") >= 3 or count(value = "K") >= 3 or count(value = "Q") >= 3` | 360 = 360 |
+| `values(value, 2) >= 2` (due coppie di valori diversi) | `(count(value = "A") >= 2 and count(value = "K") >= 2) or (count(value = "A") >= 2 and count(value = "Q") >= 2) or (count(value = "K") >= 2 and count(value = "Q") >= 2)` | 576 = 576 |
+| `run(value, 3)` (tre valori consecutivi) | un `or` di tutte le finestre di tre valori: `(count(value = "A") >= 1 and count(value = "K") >= 1 and count(value = "Q") >= 1) or (count(value = "K") >= 1 and …) or …` | 178 = 178 |
+| `run(value, 3, circular)` | come sopra, più le finestre che girano (`J 10 A`, `10 A K`) | 222 = 222 |
+| `disjoint(P, Q)` | `count(P) >= 1 and count(Q) >= 1 and count(P or Q) >= 2` | 3 = 3 |
+| `disjoint(P, Q, R)` | sette conteggi: ogni condizione `>= 1`, ogni coppia `or` `>= 2`, tutte e tre `>= 3` (il teorema di Hall) | 188 = 188 |
 
-- **Che cosa si perde.** La scrittura corta. `disjoint` con tre o più condizioni diventa lungo.
-- **Il codice.** Da 150 a 250 istruzioni e cinque parole in meno.
+- **Attenzione alle scorciatoie sbagliate.** «Due coppie» non è `count(x, y, value(x) = value(y)) >= 2`: quella conta anche un tris, che fa tre
+  coppie di carte. Dà 792 mani invece di 600.
+- **Quanto diventano lunghe con un mazzo vero** (13 valori):
+  - «un tris» sono 13 termini;
+  - «due coppie di valori diversi» 78;
+  - una scala di 5 sono 9 finestre da 5 termini (13 con `circular`).
+
+  Il modulo le valuta anche più lentamente, perché non può tagliare le mani a metà come fa con `groups`, `values` e `run`.
+- **Raccomando:**
+  - tenere `groups`, `values`, `run` e `circular`: dicono in una parola quello che altrimenti chiede decine di termini;
+  - togliere solo `disjoint`, a meno che tu non lo usi con tre o più condizioni.
 - **Due eccezioni da togliere comunque:**
   - le colonne esistono solo se il `cross` è scritto dentro il pick (G2);
   - una condizione sul pick e una sul testo intero stanno nella stessa riga solo unite da `and`.
-- **Raccomando:** sì.
 
 #### SL19 · `text(…)` (deciso: resta)
 
@@ -519,17 +539,17 @@ Spegne un insieme senza cancellarlo; BG5 l'ha corretto. **Raccomando:** tenerlo.
 
 | | che cosa | istruzioni in meno | si perde |
 |---|---|---:|---|
+| **deciso** | cinque funzioni che sono un'altra scrittura (SL15), `boundaries` (SL29) | 40 | niente |
 | **toglierei** | le partizioni (SL17) | 400…450 | le modifiche che dipendono dal posto, `units` |
-| | `groups`, `values`, `run`, `disjoint` (SL18) | 150…250 | la scrittura corta delle mani di carte |
-| | `tail` (SL13) | 120 | una riga comoda |
-| | otto funzioni che sono un'altra scrittura (SL15), `idx` sugli insiemi (SL27), `boundaries` (SL29) | 60 | niente |
+| | `disjoint` (SL18), `idx` sugli insiemi (SL27) | 40 | la scrittura corta di `disjoint` con tre o più condizioni |
 | **solo se non li usi** | la union letta parte dopo parte (SL20) | 250…350 | più file grandi in un posto, senza unirli prima |
 | | `pattern` (SL26) | 200 | le forme con ripetizioni contate |
 | | gli insiemi `…Ext` (SL28), `directions both` (SL14) | 100 | poco |
-| **non toglierei** | `leet`, `mirror`, `double`, `trim`, `pad`, `interleave`, `rotate`, `repeat`, `permute` | da 4 a 13 l'una | — |
+| **non toglierei** | `groups`, `values`, `run` (SL18), `tail` (SL13, deciso) | — | le forme lunghe sono troppo lunghe; `tail` è comoda |
+| | `leet`, `mirror`, `double`, `trim`, `pad`, `interleave`, `rotate`, `repeat`, `permute` | da 4 a 13 l'una | — |
 | | `dates`, `case`, `matches`, `floating`, `sep … at`, gli hash, `[@renders]`, `text` | — | sono generali, o li usi |
 
-La prima fascia vale da 730 a 880 istruzioni e 21 parole; con la seconda si arriva a circa 1 500 istruzioni.
+Le prime due fasce valgono da 480 a 530 istruzioni e 13 parole; con la terza si arriva a circa 1 100 istruzioni.
 
 ### 2.6 Verso funzioni più generali
 
