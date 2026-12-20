@@ -1,6 +1,6 @@
 # Revisione del linguaggio di StringMosaic: che cosa decidere e che cosa cambiare
 
-Aggiornato al 2026-12-19 · StringMosaic 0.17.1 con le correzioni di questo ramo · ramo `language-review`.
+Aggiornato al 2026-12-20 · StringMosaic 0.17.1 con le correzioni di questo ramo · ramo `language-review`.
 
 Questo file esiste solo su questo ramo. Raccoglie quello che la revisione ha trovato e le proposte per semplificare il linguaggio e il codice:
 - § 1: i bug;
@@ -34,6 +34,9 @@ Per decidere basta rispondere con i codici. Ogni cambio del linguaggio porta con
   - SL19: `text(…)` resta;
   - SL21 e SL25: `matches` e `[@renders]` restano;
   - SL4: sì, purché non porti incoerenze (l'analisi è nella voce).
+- 2026-12-20:
+  - BG9b, BG10a (come PHP 8), BG10b (solo «'a' contains itself»), BG10c (un messaggio solo), BG10e: come proposto, e fatti;
+  - SL1: sì, se non rallenta e semplifica. La misura dice che rallenta la ricerca (vedi la voce): non si fa così.
 
 ---
 
@@ -55,72 +58,23 @@ Corretti il 2026-12-18. Ognuno ha una prova in `tests/t_robust.py`, che fallisce
 
 Sul corpus di 7805 file cambiano 51 file, tutti per queste correzioni.
 
-### BG9 · Testi accettati con un significato che probabilmente non è quello voluto
+### BG9 e BG10: fatti il 2026-12-20
 
-BG9a (un testo tra virgolette che va a capo), BG9c (una riga `sep … at` che non vale mai) e BG9d (la divisione per zero) restano come sono, per tua
-decisione: sono le conseguenze naturali di regole semplici. Resta BG9b.
-
-**BG9b · Il formato di `dates`**
-- **Che cos'è.** `dates(INIZIO, FINE, FORMATO)` scrive ogni giorno fra due date con un formato: `dates(2024-01-01, 2024-01-03, DD/MM)` dà
-  `01/01 | 02/01 | 03/01`.
-- **Oggi.** Nel formato sono segnaposto solo le lettere maiuscole `YYYY`, `YY`, `MM`, `M`, `DD`, `D`; tutto il resto è testo copiato com'è. Ne vengono
-  due effetti:
-  - chi scrive il formato in minuscolo, `dates(2024-01-01, 2024-01-03, dd/mm)`, non ha nessun segnaposto: ogni giorno diventa il testo `dd/mm`, e
-    l'insieme è un solo elemento, `dd/mm`;
-  - una `D` o una `M` voluta come testo è presa per un segnaposto: `Day D` dà `1ay 1`.
-- **Il problema.** È dello stesso tipo di BG9a/c/d, ma l'effetto è più grande: un'intera lista di date diventa un elemento inutile, senza avviso.
-- **La proposta.** I segnaposto non distinguono maiuscole e minuscole (`dd/mm` = `DD/MM`), come tutte le parole del linguaggio (SL8). Nessun errore
-  in più: la scrittura naturale funziona.
-- **Che cosa si perde.** Le lettere `d`, `m`, `y` non possono più stare in un formato come testo (oggi non possono `D`, `M`, `Y`). In un formato di
-  date è raro.
-- **Raccomando:** sì.
-
-### BG10 · Messaggi che indicano una causa sbagliata
-
-**BG10a · Un testo dove ci si aspetta un numero: `where(len = "2")`**
-- **Oggi.** È un errore e il messaggio dice «syntax error», anche se la grammatica accetta quel testo.
-- **La tua domanda:** convertire il testo in numero, come fa PHP? Sì, e c'è già quasi tutto. Una colonna di un `cross` è un testo, e confrontata con
-  un numero è letta come numero (`year >= 1990`); se non è un intero, il confronto è falso (con `x99` è falso). La stessa regola può valere per ogni
-  testo tra virgolette: dove serve un numero, `"2"` vale 2, e un testo che non è un intero rende il confronto falso.
-- **Attenzione a quale PHP.** La regola giusta è quella di PHP 8: `"abc"` non diventa 0. In PHP 7 `"abc" == 0` era vero, e ne sono venuti molti bug.
-- **Incoerenze.** Una sola, piccola: un numero si potrà scrivere in due modi, `2` e `"2"`. Per gli argomenti delle funzioni vale lo stesso:
-  `left("2")` è `left(2)`, e un testo che non è un numero si comporta come un valore fuori campo (SL5).
-- **Il codice.** Sparisce un errore apposta, e la conversione si fa con lo stesso codice delle colonne: una regola sola, righe pari o qualcuna in meno.
-- **Raccomando:** sì.
-
-**BG10b · Un insieme che contiene sé stesso**
-- **Che cos'è.** Un insieme usa sé stesso, direttamente o attraverso altri insiemi. Non ha senso, perché per costruirlo servirebbe già averlo:
-  - `[a] {x} where in a`: `a` tiene i suoi elementi che stanno in `a`;
-  - `[a] {x} change(1, a)`: cambia un carattere con un elemento di `a`;
-  - `[a] cross(b)` e `[b] cross(a)`: ognuno è fatto dell'altro;
-  - `[b] {y} where in c` e `[c] cross(b, a)`: `b` filtra con `c`, che contiene `b`.
-- **Oggi.** È sempre un errore, giusto, ma con frasi diverse secondo il punto in cui il modulo se ne accorge:
-  - «'a' is the set of this condition»;
-  - «'a' is the set that uses it»;
-  - «'b' contains 'a' which contains it again»;
-  - «'c' contains a set that uses it again»;
-  - in un quinto caso (`where in c` sotto `[c] cross(…)`) «unknown name 'c'».
-
-  Sono cinque messaggi per lo stesso errore, e uno dice la cosa sbagliata.
-- **La proposta.** Un messaggio solo, che mostra il giro: «'a' contains itself: a → b → a». Il codice dei cinque controlli resta, i testi diventano uno.
-- **Raccomando:** sì.
-
-**BG10c · Una cartella, o un file che non è di testo, in `file(…)`** (deciso)
-- **Oggi.**
-  - una cartella dà «… is empty»;
-  - un file con byte NUL dà «has a NUL byte at line N» (BG7);
-  - un file UTF-16 dà «the file is UTF-16»;
-  - un file che manca dà «cannot read».
-- **Come lo farei.** Un messaggio solo per i quattro casi: «text file not found: PERCORSO». Così c'è un solo controllo invece di tre.
-- **Raccomando:** comprendere anche l'UTF-16. Si perde il suggerimento specifico per chi salva con PowerShell, ma la guida dice già che i file sono UTF-8.
-
-**BG10d · Un insieme opzionale vuoto** (deciso): `[a]? file(vuoto.txt)` e `[a]? {}` danno tutti e due un avviso e l'insieme manca dalle candidate.
-Oggi il primo è un errore.
-
-**BG10e · `--quiet` con `--count`**
-- **Oggi.** `--quiet` toglie i messaggi, ma con `--count` il riepilogo (una riga per insieme) è stampato lo stesso.
-- **Raccomando:** con `--quiet` restano solo i risultati su stdout (`candidates: N`) e gli errori e gli avvisi; il riepilogo e le note vanno via. È un
-  controllo in un punto solo.
+BG9a, BG9c e BG9d restano come sono. Gli altri, con una prova ciascuno in `tests/t_robust.py` o `tests/t_alt_stream.py`:
+- **BG9b:** i segnaposto del formato di `dates` non distinguono maiuscole e minuscole (`dd/mm` = `DD/MM`). Un solo lettore dei segnaposto per il
+  controllo e per la scrittura, invece di due.
+- **BG10a:** dove serve un numero, un testo che scrive un intero è quel numero (`len = "2"` è `len = 2`). Confrontato con un numero, un testo che non
+  lo è rende il confronto falso, come una colonna che non è un numero. In un calcolo, o dove va una condizione, l'errore dice che è un testo, non più
+  «syntax error».
+- **BG10b:** un solo messaggio, «'a' contains itself», per un insieme che usa sé stesso, anche attraverso altri. Copre anche un caso che prima non
+  dava nessun messaggio: due insiemi che si citano a vicenda in una condizione (`[a] {x} where in b`, `[b] {y} where in a`) davano una candidata vuota.
+- **BG10c:** un file di dati mancante, una cartella, un file UTF-16 o con un byte NUL danno lo stesso messaggio, «text file not found», per
+  `file(…)` e `text(…)`. Il controllo è uno solo (`text_fopen`). Il file degli insiemi tiene i suoi messaggi.
+- **BG10d:** un file vuoto è un insieme senza elementi, come `{}`: un avviso, non un errore. Anche `[a]? {}` ora ha il suo avviso («it is as if the
+  set were not there»).
+- **BG10e:** con `--quiet` lo strumento scrive solo i risultati, gli errori e gli avvisi: niente riepilogo e niente note, anche con `--count`.
+- **Un insieme spento citato** in una condizione di un altro insieme dà l'errore nel punto in cui è citato, prima di qualunque avviso. Le condizioni
+  della candidata possono leggerlo come lista, come prima.
 
 ---
 
@@ -200,6 +154,12 @@ Con le prime due fasce le parole scendono da 108 a 87; con la terza fino a 72. I
 - **Il codice.** La tabella dei doppioni resta solo per `distinct`. Un insieme usato come pezzo non ha più motivo di essere costruito in memoria prima
   di cominciare (EF2).
 - **Raccomando:** sì.
+- **Misura (2026-12-20): rallenta.** Con 4000 nomi scritti in modi diversi (`anna12`, `Anna12`, `ANNA12`) e `lowercase uppercase capitalize`, oggi
+  in memoria le candidate sono 2931; senza fusione fra elementi diversi sono 6684, cioè 2,3 volte i tentativi. La generazione diventa più veloce, ma
+  in una ricerca il costo sta nel provare ogni candidata. Con questa condizione SL1 così non si fa.
+- **Un'alternativa per il problema vero**, cioè che il risultato dipende dalla memoria libera: tenere la fusione in memoria come oggi, ma decidere
+  «in memoria o al volo» con un limite fisso invece dell'80% della memoria libera. Per esempio 4 GB, salvo `--ram-budget`. Così lo stesso file dà le
+  stesse candidate su ogni macchina, con le impostazioni predefinite. Non rallenta e non tocca il linguaggio; da decidere.
 
 #### SL2 · Un `cross` si comporta allo stesso modo ovunque
 
@@ -268,6 +228,17 @@ Con le prime due fasce le parole scendono da 108 a 87; con la terza fino a 72. I
 - **Il prezzo.** Un file vecchio con `remove(2)` darebbe meno candidate **senza nessun errore**. Lo strumento di conversione deve riscrivere ogni
   numero solo delle sette funzioni come `(0, K)`, e `leet` senza numero come `leet(0, all)`. È una riscrittura meccanica.
 - **Il codice.** Cadono le eccezioni per funzione: `insert` al più 8 e senza `all`, i tre campi di `swap`. Circa 80 istruzioni.
+- **La parola `all`** (la tua domanda del 2026-12-20).
+  - **Dove compare.** Solo come massimo dei conteggi: delle sette funzioni di modifica e di `substring`, più `rotate(all)` (tutte le rotazioni) e
+    `count(in C) = all` dentro `extract`/`drop`. Non è usata altrove.
+  - **Se ne può fare a meno.** Il codice tratta già `all` come «un massimo enorme», che ogni funzione taglia al suo limite naturale: la lunghezza
+    della parola, il numero delle lettere da cambiare, le occorrenze. Quindi `remove(0, 1000)` fa esattamente quello che fa oggi `remove(0, all)`, e
+    lo stesso vale per `substring(1, 1000)` e per `rotate(1, 1000)`.
+  - **Il codice.** Spariscono una parola e tre rami di lettura; non serve niente di nuovo.
+  - **Inefficienze:** nessuna, purché ogni funzione tagli l'intervallo prima di cominciare. Va controllato solo `rotate(1, 1000)`, che deve fermarsi
+    alla lunghezza meno uno: le rotazioni oltre sono le stesse. `insert` resta a 8 al più, perché non ha un limite naturale (si può inserire senza
+    fine).
+  - **Raccomando:** togliere `all` insieme a SL4.
 - **Raccomando:** sì, con le due correzioni e la conversione.
 
 #### SL5 · I numeri fuori campo
@@ -738,8 +709,7 @@ Le misure sono state fatte su 4 core virtuali condivisi: i rapporti valgono, i t
 
 ## 5. Un ordine di lavoro
 
-1. **Le correzioni che non toccano il linguaggio:**
-   - BG9b, BG10a, BG10b, BG10c, BG10d, BG10e, dopo le tue decisioni;
+1. **Le correzioni che non toccano il linguaggio** (i bug sono fatti):
    - EF1, EF3 ed EF7, che sono veloci;
    - CD2, CD6 e CD7.
 2. **Il linguaggio, in una sola versione:** le voci di § 2 che approvi, con un solo `SG_MODEL` nuovo, la guida e lo strumento di conversione.
