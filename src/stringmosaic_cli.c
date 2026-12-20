@@ -54,8 +54,8 @@ static int thread_start(Thread *t, void *(*fn)(void *), void *arg, size_t stack)
 static void thread_join(Thread t) { pthread_join(t, NULL); }
 #endif
 
-/* the messages of the module: the text on stderr */
-static void on_message(void *user, const MosaicMessage *m) { (void)user; fprintf(stderr, "%s\n", m->text); }
+/* the messages of the module: the text on stderr (with --quiet, user != NULL: only the errors and the warnings) */
+static void on_message(void *user, const MosaicMessage *m) { if (!user || m->level < MOSAIC_LEVEL_NOTE) fprintf(stderr, "%s\n", m->text); }
 typedef struct { const char *file, *past, *only, *outp; uint64_t ram; int threads, list, count, explain, quiet, dump, count_exact, pdump; long double count_limit; uint64_t count_sample, limit; MosaicTestOptions t; } Args;
 /* --parse-dump: the messages are part of the dump (level, line of the sets file, code, text; "message +" continues the message above) */
 static void on_message_dump(void *user, const MosaicMessage *m) {
@@ -99,7 +99,7 @@ static void *list_thread(void *v) { mosaic_compose_all(((ListJob *)v)->k); retur
 /* ---- one complete run on a context: options -> mosaic_new -> mosaic_build -> what was asked -> mosaic_free ---- */
 static int run(const Args *a, FILE *out, FILE *err) {
     MosaicOptions o; mosaic_options_init(&o);
-    o.sets_path = a->file; o.ram_budget = a->ram; o.threads = a->threads; o.message = on_message; o.only_set = a->only;
+    o.sets_path = a->file; o.ram_budget = a->ram; o.threads = a->threads; o.message = on_message; o.message_user = a->quiet ? (void *)a : NULL; o.only_set = a->only;
     MosaicCtx *m = mosaic_new(&o); if (!m) return 3;
     mosaic_set_test_options(m, &a->t);
     int rc = mosaic_build(m) ? 2 : 0;
@@ -108,7 +108,7 @@ static int run(const Args *a, FILE *out, FILE *err) {
         const MosaicView *v = mosaic_view(m);
         if (mosaic_prepare(m, a->quiet)) rc = 2;                               /* a set that is not in memory counted and cut into units; the plan of the assembly */
         else {
-            if ((!a->quiet || a->count) && v->nsets > 0) {                       /* the summary: one line per set; the memory plan and the assembly with --explain */
+            if (!a->quiet && v->nsets > 0) {                                    /* the summary: one line per set; the memory plan and the assembly with --explain */
                 mosaic_print_sets(m, err);
                 if (a->explain) { mosaic_print_memory(m, err); mosaic_print_assembly(m, err); }
             }
@@ -120,20 +120,21 @@ static int run(const Args *a, FILE *out, FILE *err) {
                 MosaicCountResult cr; char num[96], rest[400];
                 if (mosaic_count_after_filters(m, &co, &cr) == 0 && cr.filtered) {
                     mosaic_count_describe(&cr, num, sizeof num, rest, sizeof rest);
-                    fprintf(err, "%s candidate%s\n(%s)\n", num, cr.after == 1 && !cr.estimated ? "" : "s", rest);
+                    if (!a->quiet) fprintf(err, "%s candidate%s\n(%s)\n", num, cr.after == 1 && !cr.estimated ? "" : "s", rest);
                     n = cr.after; cest = cr.estimated; bound = cr.bound;
-                    if (cr.estimated) fprintf(err, "(exact: --count-exact, it composes every candidate and can take long)\n");
+                    if (cr.estimated && !a->quiet) fprintf(err, "(exact: --count-exact, it composes every candidate and can take long)\n");
                     shown = 1;
                 }
             }
             mosaic_format_count(n, 3, 1, nm, sizeof nm);
+            if (a->quiet) shown = 1;                                             /* --quiet: only the result on stdout, the errors and the warnings */
             if (!shown) fprintf(err, "%s%s candidate%s\n", estimated ? "about " : "", nm, n == 1 ? "" : "s");
             if (!shown && (v->has_filter || v->has_window)) fprintf(err, "(before the %sconditions: --count tells how many pass)\n", v->has_functions ? "functions and the " : "");
             if (cest != estimated) { /* the number printed is the one after the filters: the notes about the count before them do not apply */ }
             else if (v->stream_gen == MOSAIC_STREAM_PICKS && v->ncand_estimated == 2) fprintf(err, "WARNING: the candidate count is an UNRELIABLE ESTIMATE (the rules cut late and few random paths reach a valid pick):\n"
                                                                        "  it can be off by a large factor. The list itself is complete and correct.\n");
-            else if (v->stream_gen == MOSAIC_STREAM_PICKS && v->ncand_estimated) fprintf(err, "(candidate count estimated by random sampling: error about %.0f%%)\n", 100.0 * v->ncand_relerr < 1.0 ? 1.0 : 100.0 * v->ncand_relerr);
-            if (cest == estimated && v->stream_varest) fprintf(err, "(the functions or the where lines of the streamed set were measured on a sample of its elements: the count is an estimate, error about %.0f%%)\n", 100.0 * v->ncand_relerr < 1.0 ? 1.0 : 100.0 * v->ncand_relerr);
+            else if (v->stream_gen == MOSAIC_STREAM_PICKS && v->ncand_estimated && !a->quiet) fprintf(err, "(candidate count estimated by random sampling: error about %.0f%%)\n", 100.0 * v->ncand_relerr < 1.0 ? 1.0 : 100.0 * v->ncand_relerr);
+            if (cest == estimated && v->stream_varest && !a->quiet) fprintf(err, "(the functions or the where lines of the streamed set were measured on a sample of its elements: the count is an estimate, error about %.0f%%)\n", 100.0 * v->ncand_relerr < 1.0 ? 1.0 : 100.0 * v->ncand_relerr);
             if (a->count) fprintf(out, "candidates: %s%s\n", bound ? "fewer than " : cest ? "about " : "", nm);     /* as the summary says it: exact, estimated or an upper bound */
             else if (!a->list) {                                                 /* every candidate (to stdout or --out), by --threads threads, in blocks */
                 long long w = mosaic_compose_to_file(m, a->threads, out);
@@ -176,7 +177,7 @@ static const Opt OPTS[] = {
     { "--count-limit", "N", "with --count: the most candidates before the conditions that are counted exactly; above, an estimate (default 1e8)" },
     { "--count-sample", "N", "with --count: the candidates the estimate looks at (default 1e6)" },
     { "--explain", "", "the summary has also the memory plan and the assembly" },
-    { "--quiet", "", "no summary of the sets on stderr" },
+    { "--quiet", "", "only the results, the errors and the warnings: no summary of the sets, no notes" },
     { "--dump", "", "instead of the candidates, every set with its role and its elements, one per line" },
     { "--set", "NAME", "one set alone (MosaicOptions.only_set): the candidates are its elements after its functions" },
     { "--sets", "FILE", "the sets file, also written alone" },

@@ -69,7 +69,7 @@ stringmosaic --explain --count my_sets.txt           also the memory plan and ho
 stringmosaic --dump my_sets.txt                      every set with its role and its elements
 ```
 
-Also `--quiet` (no summary of the sets on stderr), `--sets FILE`, `--ram-budget MB` (the memory the sets may take; default 80% of the free RAM),
+Also `--quiet` (only the results, the errors and the warnings: no summary of the sets on stderr, no notes), `--sets FILE`, `--ram-budget MB` (the memory the sets may take; default 80% of the free RAM),
 `--threads N` (0 = all the CPUs, the default), `--version` and `--help` (`--help-tests`: the options for the tests of the module).
 
 ## Use it in a program
