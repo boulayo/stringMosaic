@@ -157,5 +157,5 @@ stringmosaic --list 3 test.txt         the first 3 candidates, in their order: s
 stringmosaic --count test.txt          how many pass the conditions: "candidates: 21" (and "after the conditions; 24 before" on stderr)
 ```
 
-The summary on stderr lists every set with its number of elements (`--quiet` leaves it out); `--dump` shows every set with its elements, `--explain` the memory
+The summary on stderr lists every set with its number of elements (`--quiet` leaves it out, with the notes: only the results, the errors and the warnings); `--dump` shows every set with its elements, `--explain` the memory
 plan and how the candidates are assembled. More: [guide § 9](LANGUAGE.md#9-seeing-what-is-generated-memory-messages).

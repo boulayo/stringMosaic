@@ -72,7 +72,7 @@ stringmosaic --explain --count my_sets.txt           anche il piano della memori
 stringmosaic --dump my_sets.txt                      ogni insieme con il suo ruolo e i suoi elementi
 ```
 
-Inoltre `--quiet` (niente riepilogo degli insiemi su stderr), `--sets FILE`, `--ram-budget MB` (la memoria che gli insiemi possono occupare; di norma l'80%
+Inoltre `--quiet` (solo i risultati, gli errori e gli avvisi: niente riepilogo degli insiemi su stderr, niente note), `--sets FILE`, `--ram-budget MB` (la memoria che gli insiemi possono occupare; di norma l'80%
 della RAM libera), `--threads N` (0 = tutte le CPU, il valore di partenza), `--version` e `--help` (`--help-tests`: le opzioni per le prove del modulo).
 
 ## Usarlo in un programma
