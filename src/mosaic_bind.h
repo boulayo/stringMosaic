@@ -208,7 +208,7 @@ static int bd_cite(BindCx *B, int pos, const char *w, int j) {
     MosaicCtx *sx = B->sx; int owner = B->owner1 - 1;
     if (owner < 0 && B->E) for (int i = 0; i < NSETS; i++) if (PICK_NAME[i] && !strcmp(PICK_NAME[i], B->E->name)) { owner = i; break; }
     if (j == owner) return bd_fail(B, pos, MSG_SELF, w);
-    if (USER_OFF[j]) return bd_fail(B, pos, "'%s' is switched off (!) but '%s' uses it as an ingredient", w, owner >= 0 ? set_lbl(sx, owner) : sx->lw_name ? sx->lw_name : "the candidate");
+    if (USER_OFF[j] && owner >= 0) return bd_fail(B, pos, "'%s' is switched off (!) but '%s' uses it as an ingredient", w, set_lbl(sx, owner));   /* (the conditions of the candidate may read it) */
     if (TEXT_SPEC[j]) return bd_fail(B, pos, "'%s' reads from a text: a condition cannot name it", w);
     if (owner >= 0) { if (!PARENT_COMPOSITE[j]) PARENT_COMPOSITE[j] = owner + 1; OFF[j] = 1; }
     else if (!PARENT_COMPOSITE[j]) OFF[j] = 1;
@@ -615,7 +615,7 @@ static int bd_expr(BindCx *B, AstNode *n) {
         n->bk = BK_NEG; n->bt = T_N; bd_in(n, n->kid); return 0;
     case AK_TEXT: {                                                                         /* a text where a number goes: the number it writes ("2" is 2, as in PHP 8) */
         long long v; const char *t = ast_entry(B->t, n);
-        if (!bd_intext(t, &v)) return bd_fail(B, n->pos, "\"%s\" is not a number", t);
+        if (!bd_intext(t, &v)) return bd_fail(B, n->pos, "\"%s\" is a text: here a number or a condition goes", t);
         n->bk = BK_NUM; n->bt = T_N; n->bv = v; return 0; }
     case AK_LIST: return bd_syntax(B, n->pos);
     case AK_NAME: { const char *w = bd_text(B, n); return bd_name(B, n, w, bd_kw(B, w)); }

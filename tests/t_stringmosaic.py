@@ -107,8 +107,8 @@ def plain(*args):
 want = plain('--list', '1000', hello).stdout; r1 = plain('--threads', '1', hello); r4 = plain('--threads', '4', hello); rq = plain('--quiet', hello)
 check('SM-i: the sets file alone, --threads 1: every candidate on stdout, the lines of --list in their order', r1.returncode == 0 and r1.stdout == want and want.count(b'\n') == 16, (r1.returncode, r1.stdout[:200]))
 check('SM-i: the sets file alone, --threads 4: the same lines', r4.returncode == 0 and sorted(r4.stdout.split(b'\n')) == sorted(want.split(b'\n')), r4.stdout[:200])
-check('SM-i: the summary of the sets on stderr; --quiet leaves only the count', re.search(rb'(?m)^  name +4\b', r1.stderr) and b'20 candidates' in r1.stderr and rq.returncode == 0
-      and sorted(rq.stdout.split(b'\n')) == sorted(want.split(b'\n')) and b'name' not in rq.stderr and b'20 candidates' in rq.stderr, (r1.stderr[-300:], rq.stderr[-300:]))
+check('SM-i: the summary of the sets on stderr; --quiet leaves only the candidates (no summary, no count, no notes)', re.search(rb'(?m)^  name +4\b', r1.stderr) and b'20 candidates' in r1.stderr and rq.returncode == 0
+      and sorted(rq.stdout.split(b'\n')) == sorted(want.split(b'\n')) and rq.stderr == b'', (r1.stderr[-300:], rq.stderr[-300:]))
 r = tool('[c] {a, b}\n[w] pick 2 from c\n  sep {-}\n[x] {z}\n', '--set', 'w', '--quiet'); check('SM-i: --set alone: the elements of the set on stdout', r.returncode == 0 and sorted(r.stdout.split()) == ['a-b', 'b-a'], (r.stdout, r.stderr[-200:]))
 r = subprocess.run([CLI], capture_output=True, text=True); check('SM-i: no sets file: a short message, the usage, exit code 2', r.returncode == 2 and 'no sets file' in r.stderr and 'usage: stringmosaic' in r.stderr and not r.stdout, (r.returncode, r.stderr))
 r = subprocess.run([CLI, '--quiet', '--threads', '2'], capture_output=True, text=True); check('SM-i: options without a sets file: the same message', r.returncode == 2 and 'no sets file' in r.stderr, (r.returncode, r.stderr))

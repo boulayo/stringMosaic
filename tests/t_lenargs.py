@@ -132,7 +132,7 @@ for name, txt, frag in (('rotate(1 - 1) is the number 0', '[a] rotate(1 - 1) {ab
                         ('a condition is not a number', '[a] pad(len > 2, x) {ab}\n', 'not a condition'), ('a name that is not a property', '[a] left(foo) {ab}\n', "unknown name 'foo'"),
                         ('remove(0)', '[a] remove(0) {ab}\n', 'at least 1'), ('B6-a: repeat(0) written', '[a] repeat(0) {ab}\n', 'the number of repetitions must be from 2 to 100'), ('left(0)', '[a] left(0) {ab}\n', 'must be >= 1'), ('remove(len > 1)', '[a] remove(len > 1) {ab}\n', 'not a condition')):
     r = cnt(txt); check('error: ' + name, r.returncode == 2 and frag in r.stderr, r.stderr[-300:])
-r = cnt('[a] left(len / 0) only {ab, abc}\n'); check('a division by 0 gives 0 as in the conditions: the empty text (B4b-6)', r.returncode == 0 and '1 candidate' in r.stdout + r.stderr, r.stdout + r.stderr)
+r = cnt('[a] left(len / 0) only {ab, abc}\n'); check('a division by 0 gives 0 as in the conditions: the empty text (B4b-6)', r.returncode == 0 and 'candidates: 1\n' in r.stdout, r.stdout + r.stderr)
 
 # ---------------------------------------------------------------- left / right (min, max)
 def left_ref(s, a, b): return [s[:n] for n in range(min(a, b, len(s)), min(b, len(s)) + 1)]           # longer than the element: the whole element (LEFT of SQL)

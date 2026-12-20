@@ -33,7 +33,7 @@ check('a range with a step bigger than the interval: one entry', listed(r) == ['
 # count after the conditions was the count before (2500010000); now the units are the same as on Linux and the count after the filters is an estimate on a sample
 r = run('[a] {range(0, 99)}\n[b] {range(0, 99)}\n[s] {range(0, 249999)}\n\n[candidate] cross(a, b)\n  sep {""}\n  sep [s]\n  where len < 5\n', '--count')
 out = r.stdout + r.stderr
-check('250 001 separators and a condition of the candidate: the count after the filters is estimated, not the count before', r.returncode == 0 and 'in a sample' in out and 'candidates: 2500010000' not in out, out[-300:])
+check('250 001 separators and a condition of the candidate: the count after the filters is estimated, not the count before', r.returncode == 0 and re.search(r'^candidates: (about|fewer than) ', r.stdout, re.M) and 'candidates: 2500010000' not in out, out[-300:])
 
 # paths and arguments with characters outside ASCII (Windows reads them in the ANSI code page unless the program converts them): the folder has a letter with an accent and the euro sign,
 # the sets file reads a file(...) inside it, in memory and streamed (a tiny --ram-budget), and --dir creates a folder inside it
