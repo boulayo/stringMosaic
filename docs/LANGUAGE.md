@@ -480,8 +480,9 @@ In a date format `YYYY` is the four-digit year, `YY` the two-digit one, `MM` and
 
 The words come from a text file, one per line: **a line of a data file is the element as written** (no escapes and no comments; only the end of the line and the BOM at the
 start of the file are removed, and an empty line is skipped), read as a **stream**: the file does
-not end up in memory, so lists of gigabytes are fine. The files are UTF-8, as the sets file: one saved as UTF-16 (PowerShell 5 with `>`, Notepad "Unicode") is an error,
-`the file is UTF-16`. The functions, before or after `file`, are applied line by line. With `?` there are also the candidates without any line
+not end up in memory, so lists of gigabytes are fine. The files are UTF-8 text, as the sets file: a path that is missing, a folder, a file saved as UTF-16 (PowerShell 5
+with `>`, Notepad "Unicode") or one with a NUL byte (data that is no text) are one error, `text file not found`. An empty file is a set without elements, as `{}`: a warning
+says so. The functions, before or after `file`, are applied line by line. With `?` there are also the candidates without any line
 of the file (tried only once). No elements are written under a `file(…)` set; a line `where COND` under it keeps the lines that satisfy it (§ 1.3).
 
 A relative path starts from the folder of the sets file, as `#include "x.h"` in C (not from the folder where you run the program; an absolute path is taken as it is), and the
@@ -566,7 +567,7 @@ millions, are produced one at a time, and the functions are applied to each of t
 
 | argument | meaning |
 |---|---|
-| `"file.txt", "other.txt"` | one or more files, in UTF-8 (bytes that are not valid UTF-8 are ignored, with a warning; a file in UTF-16 is an error). At least one; the substrings of all of them are searched together. The paths are taken as written, as for `file` |
+| `"file.txt", "other.txt"` | one or more files, in UTF-8 (bytes that are not valid UTF-8 are ignored, with a warning; a file in UTF-16, a folder or a file with a NUL byte is the error `text file not found`). At least one; the substrings of all of them are searched together. The paths are taken as written, as for `file` |
 | `max = N` | **mandatory**: the longest substring, in characters of the view (at most 1000) |
 | `min = M` | the shortest substring (default 1) |
 | `boundaries = any` / `words` | `any` (default): every substring. `words`: only those that start where a word starts and end where a word ends |

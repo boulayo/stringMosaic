@@ -321,14 +321,14 @@ static int load_sets_default(MosaicCtx *sx) {
 /* THE LINES OF THE FILE of set j become its elements in memory, as a list written in the file (a line written again is a copy), within the memory limit: they count
  * in it. 0, or -2 after the message */
 static int file_to_list(MosaicCtx *sx, int j) {
-    FILE *f = sys_fopen(SPATH[j], "rb"); if (!f) { mosaic_msg(sx, "sets: '%s': cannot read the file %s\n", set_lbl(sx, j), path_shown(sx, SPATH[j])); ERR = 1; return -2; }
-    char *line = NULL; size_t cap = 0; SetIdx ix; si_init(sx, &ix, j); skip_bom(f); uint64_t room = ram_room(sx), by = 0; long long n = 0, k = 0;
+    FILE *f = text_fopen(SPATH[j]); if (!f) { mosaic_msg(sx, MSG_NOTEXT, path_shown(sx, SPATH[j])); ERR = 1; return -2; }
+    char *line = NULL; size_t cap = 0; SetIdx ix; si_init(sx, &ix, j); skip_bom(f); uint64_t room = ram_room(sx), by = 0; long long n = 0;
     while ((!room || by <= room) && (n = read_line(f, &line, &cap)) >= 0) {
-        const char *e = file_line_elem(line); k++;
+        const char *e = file_line_elem(line);
         if (e && si_add(sx, &ix, j, e, 0)) by += strlen(e) + 49; else if (e) set_dup(sx, j);
     }
     si_free(&ix); free(line); fclose(f);
-    if (n == -2) { mosaic_msg(sx, "sets: '%s': the file %s has a NUL byte at line %lld\n", set_lbl(sx, j), path_shown(sx, SPATH[j]), k + 1); ERR = 1; return -2; }
+    if (n == -2) { mosaic_msg(sx, MSG_NOTEXT, path_shown(sx, SPATH[j])); ERR = 1; return -2; }          /* a NUL byte: no text file */
     if (room && by > room) { char b[32]; mosaic_msg(sx, "sets: '%s': the file %s does not fit in the memory limit (%s)\n", set_lbl(sx, j), path_shown(sx, SPATH[j]), mb_str(RAM_BUDGET, b)); ERR = 1; return -2; }
     RAM_USED += by; free(SPATH[j]); SPATH[j] = NULL; return 0;
 }

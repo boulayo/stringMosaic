@@ -87,14 +87,15 @@ static int tx_add_view(TxBuf *b, const unsigned char *raw, size_t n, unsigned ki
     if (b->words && inw) tx_setbit(b->we, b->n);
     b->p[b->n++] = 0; return 0;
 }
-static int tx_read_file(const char *path, unsigned char **out, size_t *n) {
-    FILE *f = sys_fopen(path, "rb"); if (!f) return -1;
+static int tx_read_file(const char *path, unsigned char **out, size_t *n) {       /* 0, -1: no text file (text_fopen, a NUL byte), -2: out of memory */
+    FILE *f = text_fopen(path); if (!f) return -1;
     size_t cap = 1 << 20, len = 0; unsigned char *p = (unsigned char *)malloc(cap); if (!p) { fclose(f); return -2; }
     for (;;) {
         if (len == cap) { cap *= 2; unsigned char *q = (unsigned char *)realloc(p, cap); if (!q) { free(p); fclose(f); return -2; } p = q; }
         size_t r = fread(p + len, 1, cap - len, f); if (r == 0) break; len += r;
     }
-    fclose(f); *out = p; *n = len; return 0;
+    fclose(f); if (memchr(p, 0, len)) { free(p); return -1; }
+    *out = p; *n = len; return 0;
 }
 
 /* ---- comparison and sorting of the suffixes: multikey quicksort limited to K bytes; equal strings (or equal up to a '\0') are ordered by position ---- */
@@ -195,7 +196,7 @@ static TxIdx *tx_build(MosaicCtx *sx, const TxSpec *sp, int force, uint64_t room
     TxBuf b; memset(&b, 0, sizeof b); b.words = sp->words;
     for (int f = 0; f < sp->npath; f++) {
         unsigned char *raw = NULL; size_t n = 0; int rc = tx_read_file(sp->path[f], &raw, &n);
-        if (rc) { snprintf(err, errn, rc == -1 ? "cannot open the text file '%s'" : "out of memory reading '%s'", path_shown(sx, sp->path[f])); free(b.p); free(b.ws); free(b.we); free(ix); return NULL; }
+        if (rc) { snprintf(err, errn, rc == -1 ? "text file not found: %s" : "out of memory reading '%s'", path_shown(sx, sp->path[f])); free(b.p); free(b.ws); free(b.we); free(ix); return NULL; }
         ix->nraw += n; uint64_t badf = 0, dummy = 0; int first = 1;                                              /* the invalid bytes are counted on one rendition only per file */
         for (unsigned v = 1; v <= 4; v <<= 1) if (sp->views & v) {
             if (tx_add_view(&b, raw, n, v, first ? &badf : &dummy)) { snprintf(err, errn, "the text is too large (over 4 GB of views) or memory is exhausted"); free(raw); free(b.p); free(b.ws); free(b.we); free(ix); return NULL; }

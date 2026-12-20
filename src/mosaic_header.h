@@ -312,7 +312,6 @@ static char *hc_path(MosaicCtx *sx, const char *raw, int lineno, const char *fna
         char *j = (char *)xmalloc(nb + 1 + nr + 1); memcpy(j, BASE_DIR, nb); if (!slash) j[nb++] = '/'; memcpy(j + nb, r, nr + 1);
         free(r); r = j;
     }
-    if (file_utf16(r)) { hc_err(sx, lineno, "%s(%s): the file is UTF-16", fname, path_shown(sx, r)); free(r); return NULL; }
     return r;
 }
 /* two components of cross(...) are the same (same set by name, same fixed text or same list in braces) and none is floating */

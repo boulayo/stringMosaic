@@ -62,7 +62,7 @@ for enc in ('utf-16', 'utf-16-be'):
     u16('w16.txt', 'anna\nbob\ncarla\n', enc)
     for src in ('file(w16.txt)', 'text("w16.txt", max = 3)'):
         r = run(['--sets', w('s.txt', '[w] %s\n' % src), '--count'])
-        check('%s in %s: a clear error' % (src, enc.upper()), r.returncode == 2 and '(%s): the file is UTF-16\n' % os.path.join(WORK, 'w16.txt') in r.stderr, 'rc=%d %s' % (r.returncode, r.stderr[-300:]))
+        check('%s in %s: the error of a file that is no text' % (src, enc.upper()), r.returncode == 2 and 'text file not found: %s\n' % os.path.join(WORK, 'w16.txt') in r.stderr, 'rc=%d %s' % (r.returncode, r.stderr[-300:]))
 # ---- the bugs of the review of the language (DA_FARE.md of the branch, BG1 ... BG8): the candidates, or a clear error, never a crash or a silent cut
 def cands(text, *extra):
     r = run(['--sets', w('s.txt', text), '--threads', '1'] + list(extra)); return r.stdout.split('\n')[:-1], r

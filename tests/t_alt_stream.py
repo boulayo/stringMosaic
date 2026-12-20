@@ -142,11 +142,18 @@ for name, data, want in (('lines that start with \\r', b'one\n\rtwo\n\rthree\n',
     open(os.path.join(WORK, 'e7.txt'), 'wb').write(data); a, ra = cands('[t] file(e7.txt)\n')
     rc = sh([TOOL, '--sets', w('s.txt', '[t] file(e7.txt)\n'), '--count'])
     check('--count of a file with %s: the lines of --list (%d)' % (name, want), len(a) == want and ('candidates: %d\n' % want) in rc.stdout, (a, rc.stdout[-200:]))
-# a NUL byte, which no element can hold, is an error with its line: in the streamed file, in one read into memory, and in the sets file (it cut the line in silence)
-open(os.path.join(WORK, 'e7.txt'), 'wb').write(b'one\ntw\x00o\n')
-for name, text, want in (('streamed', '[t] file(e7.txt)\n', 'e7.txt has a NUL byte at line 2'), ('read into memory', '[t] file(e7.txt)\n[w] {x} where not in t\n', 'e7.txt has a NUL byte at line 2')):
+# a NUL byte (data that is no text), a folder, a file in UTF-16 or a missing one: the one message of a data file that is no text file, streamed or read into memory
+open(os.path.join(WORK, 'e7.txt'), 'wb').write(b'one\ntw\x00o\n'); open(os.path.join(WORK, 'u16.txt'), 'wb').write(b'\xff\xfea\x00'); os.makedirs(os.path.join(WORK, 'dir'), exist_ok=True)
+for path in ('e7.txt', 'u16.txt', 'dir', 'nosuch.txt'):
+    for how, text in (('streamed', '[t] file(%s)\n'), ('read into memory', '[t] file(%s)\n[w] {x} where not in t\n'), ('a text', '[t] text(%s, max = 3)\n')):
+        r = sh([TOOL, '--sets', w('s.txt', text % path)])
+        check('%s, %s: text file not found' % (path, how), r.returncode == 2 and re.search(r'text file not found: .*' + re.escape(path) + r'\n', r.stderr), r.stderr[-300:])
+# an empty file is a set without elements, as {}: a warning, not an error
+open(os.path.join(WORK, 'empty.txt'), 'wb').write(b'')
+for text, want, cands in (('[t]? file(empty.txt)\n[b] {x}\n', "it is as if the set were not there", ['x']), ('[t] file(empty.txt)\n[b] {x}\n', 'there is no candidate to try', []),
+                          ('[t]? {}\n[b] {x}\n', "it is as if the set were not there", ['x'])):
     r = sh([TOOL, '--sets', w('s.txt', text)])
-    check('a NUL byte in a file %s: an error with its line' % name, r.returncode == 2 and want in r.stderr, r.stderr[-300:])
+    check('an empty set (%s): a warning' % text.split('\n')[0], r.returncode == 0 and want in r.stderr and r.stdout.split() == cands, (r.stdout, r.stderr[-300:]))
 open(os.path.join(WORK, 's.txt'), 'wb').write(b'[a] {x,\n  y\x00z}\n'); r = sh([TOOL, '--sets', os.path.join(WORK, 's.txt')])
 check('a NUL byte in the sets file, also in a header over two lines: an error with its line, before any other', r.returncode == 2 and 'line 2: the line has a NUL byte' in r.stderr and 'syntax' not in r.stderr, r.stderr[-300:])
 
