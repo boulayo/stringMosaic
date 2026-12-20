@@ -1,6 +1,6 @@
 # Revisione del linguaggio di StringMosaic: che cosa decidere e che cosa cambiare
 
-Aggiornato al 2026-12-21 · StringMosaic 0.17.1 con le correzioni di questo ramo · ramo `language-review`.
+Aggiornato al 2026-12-20 · StringMosaic 0.17.1 con le correzioni di questo ramo · ramo `language-review`.
 
 Questo file esiste solo su questo ramo. Raccoglie quello che la revisione ha trovato e le proposte per semplificare il linguaggio e il codice:
 - § 1: i bug;
@@ -37,7 +37,6 @@ Per decidere basta rispondere con i codici. Ogni cambio del linguaggio porta con
 - 2026-12-20:
   - BG9b, BG10a (come PHP 8), BG10b (solo «'a' contains itself»), BG10c (un messaggio solo), BG10e: come proposto, e fatti;
   - SL1: sì, se non rallenta e semplifica. La misura dice che rallenta la ricerca (vedi la voce): non si fa così.
-- 2026-12-21:
   - SL2: come raccomandato;
   - SL13: `tail` resta;
   - SL15: come proposto, ma restano `sqrt`, `first`, `last`: vanno via `mod`, `power`, `sign`, `greatest`, `least`;
@@ -165,7 +164,7 @@ Con le prime due fasce le parole scendono da 108 a 95; con la terza fino a 80. I
 - **Un'alternativa per il problema vero**, cioè che il risultato dipende dalla memoria libera: tenere la fusione in memoria come oggi, ma decidere
   «in memoria o al volo» con un limite fisso invece dell'80% della memoria libera. Per esempio 4 GB, salvo `--ram-budget`. Così lo stesso file dà le
   stesse candidate su ogni macchina, con le impostazioni predefinite. Non rallenta e non tocca il linguaggio; da decidere.
-- **Che cosa penso sia meglio (2026-12-21): lasciare SL1 com'è.**
+- **Che cosa penso sia meglio: lasciare SL1 com'è.**
   - **La fusione conviene:** in memoria costa poco, e risparmia tentativi, che in una ricerca sono la parte cara.
   - **Il risultato che dipende dalla memoria tocca solo due casi, e tutti e due hanno già la loro soluzione:**
     - **più macchine che si dividono il lavoro:** si dà a tutte lo stesso `--ram-budget`, come dice la guida;
