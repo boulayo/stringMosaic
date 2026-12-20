@@ -232,26 +232,27 @@ static long hc_date_tok(const char *s, size_t n, int *bad) {
     if (sscanf(b, "%4d-%2d-%2d%c", &y, &m, &d, &tail) != 3 || n != 10 || b[4] != '-' || b[7] != '-' || y < 0 || m < 1 || m > 12 || d < 1 || d > hc_mdays(y, m)) { *bad = 1; return 0; }
     return hc_days(y, m, d);
 }
-/* the format of a date: YYYY YY MM M DD D, the rest is text. 0 = ok */
+/* the placeholder of a date format at p (YYYY YY MM DD M D, in either case: dd/mm = DD/MM): its length, its index in *k; 0 for a character of text */
+static int hc_date_ph(const char *p, int *k) {
+    static const char *const PH[] = { "YYYY", "YY", "MM", "DD", "M", "D" };
+    for (int i = 0; i < 6; i++) { int j = 0; while (PH[i][j] && (p[j] & ~0x20) == PH[i][j]) j++; if (!PH[i][j]) { *k = i; return j; } }
+    return 0;
+}
+/* the format of a date: the placeholders, the rest is text. 0 = ok */
 static int hc_date_fmt_ok(MosaicCtx *sx, const char *f, int lineno) {
     for (const char *p = f; *p; ) {
-        if (!strncmp(p, "YYYY", 4)) p += 4; else if (!strncmp(p, "YY", 2)) p += 2; else if (!strncmp(p, "MM", 2)) p += 2; else if (!strncmp(p, "DD", 2)) p += 2;
-        else if (*p == 'M' || *p == 'D') p++;
-        else if (*p == 'Y') return hc_err(sx, lineno, "'dates': the year of the format is YYYY or YY");
-        else if (*p == '\n' || *p == '\r') return hc_err(sx, lineno, "'dates': a newline is not allowed in the format");
-        else p++;
+        int k, l = hc_date_ph(p, &k);
+        if (*p == '\n' || *p == '\r') return hc_err(sx, lineno, "'dates': a newline is not allowed in the format");
+        if (!l && (*p & ~0x20) == 'Y') return hc_err(sx, lineno, "'dates': the year of the format is YYYY or YY");
+        p += l ? l : 1;
     }
     return 0;
 }
 static void hc_date_fmt(const char *f, int y, int m, int d, Sb *o) {
     for (const char *p = f; *p; ) {
-        if (!strncmp(p, "YYYY", 4)) { sb_add(o, "%04d", y); p += 4; }
-        else if (!strncmp(p, "YY", 2)) { sb_add(o, "%02d", y % 100); p += 2; }
-        else if (!strncmp(p, "MM", 2)) { sb_add(o, "%02d", m); p += 2; }
-        else if (!strncmp(p, "DD", 2)) { sb_add(o, "%02d", d); p += 2; }
-        else if (*p == 'M') { sb_add(o, "%d", m); p++; }
-        else if (*p == 'D') { sb_add(o, "%d", d); p++; }
-        else { sb_add(o, "%c", *p); p++; }
+        int k, l = hc_date_ph(p, &k), v[] = { y, y % 100, m, d, m, d };
+        if (l) sb_add(o, k == 0 ? "%04d" : k < 4 ? "%02d" : "%d", v[k]); else sb_add(o, "%c", *p);
+        p += l ? l : 1;
     }
 }
 /* the elements of a generator, one by one, to fn (numbers with their leading zeros, characters, dates in each format) */
