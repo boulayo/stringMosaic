@@ -31,7 +31,7 @@ def run(text, *args, mode='--list'):
 def listed(text, *args):
     r = run(text, *args); return ([unescape(l) for l in r.stdout.split('\n')[:-1]] if r.returncode == 0 else None), r      # (also the empty text: B4b-5)
 def count_of(text):
-    r = run(text, mode='--count'); m = re.search(r'(\d+) candidate', r.stderr + r.stdout); return int(m.group(1)) if m and r.returncode == 0 else None
+    r = run(text, mode='--count'); m = re.search(r'^candidates: (\d+)$', r.stdout, re.M); return int(m.group(1)) if m and r.returncode == 0 else None
 def q(s): return '"' + s.replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n') + '"'
 
 # ---- the Python model: the candidates with the piece that every set gave

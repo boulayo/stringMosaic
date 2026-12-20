@@ -118,7 +118,7 @@ for k in range(N):
     # a tail with '\n' inside is printed with the escape, so the comparison is on the real strings
     good = gotl is not None and Counter(gotl) == Counter(exp)
     if good and not window and not conds:
-        c = run(txt, extra, '--count'); m = re.search(r'(\d+) candidate', c.stderr + c.stdout)
+        c = run(txt, extra, '--count'); m = re.search(r'^candidates: (\d+)$', c.stdout, re.M)
         good = bool(m) and int(m.group(1)) == len(gotl)
     if not good:
         bad_cases += 1

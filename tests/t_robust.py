@@ -97,7 +97,7 @@ for name, text, want in (
         ('BG10a: compared with a number, a text that is no number makes the comparison false', '[a] {ab, abc} where(len = "ab" or len = 3)\n', ['abc'])):
     got, r = cands(text); check(name, r.returncode == 0 and got == want, repr((got, r.stderr[-200:])))
 for name, text, want in (
-        ('BG10a: in a calculation a text that is no number', '[a] {ab} where(len + "x" = 3)\n', '"x" is not a number'),
+        ('BG10a: in a calculation a text that is no number', '[a] {ab} where(len + "x" = 3)\n', '"x" is a text: here a number or a condition goes'),
         ('BG10b: a set that names itself', '[a] {x} where in a\n', "'a' contains itself"),
         ('BG10b: two composites made of each other', '[a] cross(b)\n[b] cross(a)\n', 'contains itself'),
         ('BG10b: two sets that name each other in a condition (before: one empty candidate)', '[a] {x} where in b\n[b] {y} where in a\n', 'contains itself'),

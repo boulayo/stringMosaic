@@ -9,9 +9,9 @@ ok = bad = 0
 def check(name, cond, note=''):
     global ok, bad
     print(('OK   ' if cond else 'FAIL ') + name + (' - ' + str(note)[:500] if (note and not cond) else ''), flush=True); ok += bool(cond); bad += not cond
-def run(text, *args):
+def run(text, *args, quiet=True):
     p = os.path.join(WORK, 's.txt'); open(p, 'w', encoding='utf-8').write(text)
-    return subprocess.run([TOOL, '--sets', p, '--quiet'] + list(args), capture_output=True, text=True, errors='replace', cwd=WORK, timeout=120)
+    return subprocess.run([TOOL, '--sets', p] + (['--quiet'] if quiet else []) + list(args), capture_output=True, text=True, errors='replace', cwd=WORK, timeout=120)
 def dec(l): return codecs.escape_decode(l.encode('utf-8'))[0].decode('utf-8')
 def lines(r): return [dec(l) for l in r.stdout.split('\n') if l]
 def listed(text):                                   # the candidates, sorted (and the result, for the messages)
@@ -153,7 +153,7 @@ for name, text, words in (('a pick before union: its text, not pick4', '[a] {q}\
                           ('an ingredient off: the set in parentheses that uses it shows its text', '[s]! {x}\n[w] {ab} change(1, (s union {0}))\n', ["'s' is switched off (!) but '(s union {0})' uses it"])):
     r = run(text, '--count'); check('names in the messages, ' + name, r.returncode == 2 and all(w in r.stderr for w in words) and not re.search(r"<\d|pick\d", r.stderr), (r.returncode, r.stderr[-300:]))
 r = run('[a] {x} union (cross({x}, {y}) where(len > 5))\n', '--count'); check('names in the messages, a warning on a cross in parentheses shows its text', "'(cross({x}, {y}) where(len > 5))' (cross/permute)" in r.stderr, r.stderr[-300:])
-r = run('[two] pick 1 from {a, b}\n[my three] pick 1 from {c}\n[x] two union [my three]\n', '--count')
+r = run('[two] pick 1 from {a, b}\n[my three] pick 1 from {c}\n[x] two union [my three]\n', '--count', quiet=False)                  # (the summary: not with --quiet)
 check('names in the summary: the picks of a set are named after their sets', 'pick(two, my three)' in r.stderr + r.stdout and 'pick3' not in r.stderr + r.stdout, r.stderr[-300:])
 
 print('\n=== %d OK, %d FAIL ===' % (ok, bad)); sys.exit(1 if bad else 0)

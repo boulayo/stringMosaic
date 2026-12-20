@@ -310,8 +310,8 @@ By default a set that nothing uses is in **every** candidate, in its place in th
 missing, so the candidates without it are tried too (in a `cross` it is the same rule, `?` after a name: `cross(a, b?)`, § 5.1). Next to a missing piece no separator goes; an
 element `""` is a piece instead (§ 1.3). **`!`** right after the name (`[extra]!`) switches the set off: it stays in the file but is not used, handy to switch it on and off
 without deleting the lines. Its lines are read and must follow the grammar, and then they are as if they were not there: the sets they name are not its ingredients (`[c]! {z}
-where in a` leaves `a` a piece of the candidates), its pick is not made and its file is not opened. Another set cannot use it, and a file whose sets are all switched off is an
-error, as a file without sets. Both are written `[b]?!` (or `[b]!?`), each sign once. A sign goes only right after the name: written elsewhere in the header (`[b] {y} ?`) it is an
+where in a` leaves `a` a piece of the candidates), its pick is not made and its file is not opened. Another set cannot use it (the conditions of the candidate can name it, as a list to compare
+with), and a file whose sets are all switched off is an error, as a file without sets. Both are written `[b]?!` (or `[b]!?`), each sign once. A sign goes only right after the name: written elsewhere in the header (`[b] {y} ?`) it is an
 error, and a sign before the name (`![b]`) is not one (a line that starts with `!` is an element).
 
 ```sets

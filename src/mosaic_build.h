@@ -63,7 +63,7 @@ static char *fx_change_chars(MosaicCtx *sx, int i, const StepFns *x) {          
  * message is out already) */
 static const char *set_cited(MosaicCtx *sx, int j, int owner) {
     if (owner >= 0 && EXPDONE[j] == BUILD_IN_PROGRESS) return "contains itself";            /* (MSG_SELF: j uses the set of this condition, which uses j) */
-    if (SPATH[j] && !USER_OFF[j] && file_to_list(sx, j)) return "";                /* (a set switched off opens no file: the error is that it is used) */
+    if (SPATH[j] && file_to_list(sx, j)) return "";
     unsigned char was = owner >= 0 ? EXPDONE[owner] : 0; if (owner >= 0) EXPDONE[owner] = BUILD_IN_PROGRESS;
     set_build(sx, j);
     if (owner >= 0) EXPDONE[owner] = was;

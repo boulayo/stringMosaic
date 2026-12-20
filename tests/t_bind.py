@@ -161,8 +161,9 @@ case(pick('where count(in deck) >= 1', pool=NAMED), ('pick_where', 'count(in dec
 case(pick('where count(in {Ks}) >= 1', pool=PLAIN), ('pick_where', 'count(in {Ks}) >= 1', S))
 case(pick('where count(in deck) >= 1', pool=PLAIN), ('pick_where', 'count(in deck) >= 1', S))
 case(pick('where count(in {Ks}) >= 1 and count(not in deck) = 0', pool=PLAIN), ('pick_where', 'count(in {Ks}) >= 1 and count(not in deck) = 0', S))
-# N4: a set alone is never a condition, membership is written with in: a list or a text alone is a syntax error, the name of a set or of an object is not a value
-NOVAL = lambda tok: 'syntax error' if tok[0] in '{"' else "'%s' is not a value" % tok.strip('[]')
+# N4: a set alone is never a condition, membership is written with in: a list alone is a syntax error, a text alone is a text (where a number goes it is the number it
+# writes, BG10a: here it is none), the name of a set or of an object is not a value
+NOVAL = lambda tok: 'syntax error' if tok[0] == '{' else 'is a text: here a number or a condition goes' if tok[0] == '"' else "'%s' is not a value" % tok.strip('[]')
 for cond, tok in [('count({Ah}) >= 1', '{Ah}'), ('count(Ah) >= 1', 'Ah'), ('count("Ah") >= 1', '"Ah"'), ('count(not {Ah, Kh}) = 2', '{Ah, Kh}'),
                   ('first(Ah)', 'Ah'), ('adjacent(Ah, value = "K")', 'Ah'), ('sum(1, {Ah}) = 1', '{Ah}'), ('pattern((Ah or Kh) .)', 'Ah')]:
     case(pick('where ' + cond), ('pick_where', cond, 'err', (NOVAL(tok), tok, 4)))
