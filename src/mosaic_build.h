@@ -143,6 +143,14 @@ static int expand_one(MosaicCtx *sx, int i) {
     set_take_trace(sx, i, &GEXP, GEXP.n);
     return 0;
 }
+/* THE WARNING of a set without elements (emptied: by its functions and conditions; otherwise written {} or an empty file): a required piece leaves no candidate, an
+ * optional one is as if it were not there, an ingredient says nothing (the set that uses it warns) */
+static void empty_warn(MosaicCtx *sx, int i, int emptied) {
+    int cand = SETNAME[i][0] == '<' && int_in(sx->lw_ord, sx->nlw, i); const char *what = emptied ? "has no element left after its functions and conditions" : "has no elements";
+    if (PARENT_COMPOSITE[i] || OFF[i]) { if (emptied) mosaic_msg(sx, "WARNING: set '%s' %s\n", SETNAME[i], what); return; }
+    int req = REQUIRED[i] && !(i == STREAMSET && STREAM_OPT);                        /* (the streamed set: its '?' is STREAM_OPT) */
+    mosaic_msg(sx, "WARNING: set '%s' %s: %s\n", cand ? sx->lw_name : SETNAME[i], what, req ? "there is no candidate to try" : "it is as if the set were not there");
+}
 /* like expand_one, but warns if the set is left WITHOUT elements: an empty required set leaves no candidate (before: just "0 candidates"), a set emptied by min/max, exclude,
  * only... is almost always a writing mistake in the condition */
 static void expand_warn(MosaicCtx *sx, int i) {
@@ -151,9 +159,7 @@ static void expand_warn(MosaicCtx *sx, int i) {
     if (NEL[i] > 0) return;
     int cand = SETNAME[i][0] == '<' && int_in(sx->lw_ord, sx->nlw, i);               /* a piece of the candidate written as a cross ({} in it): the candidate warns */
     if ((UNION_GROUP[i] >= 0 && before == 0) || (SETNAME[i][0] == '<' && !cand)) return;    /* a union read part after part (its parts bring the elements), a set in parentheses or a list in braces: the set that uses it warns */
-    if (REQUIRED[i] && !PARENT_COMPOSITE[i] && !OFF[i]) mosaic_msg(sx, "WARNING: set '%s' %s: there is no candidate to try\n", cand ? sx->lw_name : SETNAME[i], before > 0 ? "has no element left after its functions and conditions" : "has no elements");
-    else if (before > 0) mosaic_msg(sx, "WARNING: set '%s' has no elements left after its functions and conditions\n"
-                                         "  it is as if the set were not there\n", SETNAME[i]);
+    empty_warn(sx, i, before > 0);
 }
 static int expand_sets(MosaicCtx *sx) {
     /* the sets that read a file or a text (and the set generated on the fly) are NOT expanded here: they have no elements in RAM, their functions apply line by line while streaming

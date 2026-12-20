@@ -47,29 +47,25 @@ static const StreamSrc *src_of_unit(const MosaicCtx *sx, long u, long *lu) {
     return &SRC[q];
 }
 /* counts the candidate lines reading in blocks (fast also on files of GBs), with the rule of the reading (read_line, file_line_elem): after the BOM, a line is an element if before
- * its end it has a byte other than \r. Notes whether the file has non-ASCII bytes. -1: the file cannot be read; -2: it has a NUL byte, which no element can hold (said here) */
-static long long stream_count_lines(MosaicCtx *sx, StreamSrc *S) {
-    FILE *f = sys_fopen(S->path, "rb"); if (!f) return -1;
+ * its end it has a byte other than \r. Notes whether the file has non-ASCII bytes. -1: it is no text file (text_fopen; a NUL byte, which no element can hold) */
+static long long stream_count_lines(StreamSrc *S) {
+    FILE *f = text_fopen(S->path); if (!f) return -1;
     MOSAIC_FSEEK(f, 0, SEEK_END); long long sz = MOSAIC_FTELL(f); MOSAIC_FSEEK(f, 0, SEEK_SET); skip_bom(f);
     S->size = sz;
     enum { BUFSZ = 1 << 20 }; char *buf = (char *)malloc(BUFSZ); if (!buf) { fclose(f); return -1; }
-    long long lines = 0, phys = 1; int at_start = 1; size_t n;
+    long long lines = 0; int at_start = 1; size_t n;
     while ((n = fread(buf, 1, BUFSZ, f)) > 0) {
-        const char *z = (const char *)memchr(buf, 0, n);
-        if (z) {                                                                     /* the line of the NUL: the ends of line before it, in the blocks read and in this one */
-            for (const char *q = buf; (q = (const char *)memchr(q, '\n', (size_t)(z - q))); q++) phys++;
-            mosaic_msg(sx, "streaming: %s has a NUL byte at line %lld\n", path_shown(sx, S->path), phys); free(buf); fclose(f); return -2;
-        }
+        if (memchr(buf, 0, n)) { free(buf); fclose(f); return -1; }
         if (!S->nonascii) { uint64_t a = 0, w; size_t i = 0; for (; i + 8 <= n; i += 8) { memcpy(&w, buf + i, 8); a |= w; } for (; i < n; i++) a |= (unsigned char)buf[i]; S->nonascii = (a & 0x8080808080808080ULL) != 0; }
         for (const char *q = buf, *e = buf + n; q < e; ) {
             if (at_start) {                                                           /* a byte other than \r before the end of the line: an element */
                 while (q < e && *q == '\r') q++;
                 if (q == e) break;
-                if (*q == '\n') { q++; phys++; continue; }
+                if (*q == '\n') { q++; continue; }
                 lines++; at_start = 0;
             }
             const char *nl = (const char *)memchr(q, '\n', (size_t)(e - q)); if (!nl) break;
-            q = nl + 1; at_start = 1; phys++;                                         /* (the end of the line found by memchr) */
+            q = nl + 1; at_start = 1;                                                 /* (the end of the line found by memchr) */
         }
     }
     free(buf); fclose(f);
@@ -132,10 +128,8 @@ static int src_prepare(MosaicCtx *sx, StreamSrc *S, int quiet) {
     if (S->gen == SRC_PICKS) { S->lines = PE_STREAM_EST > 4e18L ? 4000000000000000000LL : (long long)PE_STREAM_EST; S->size = PE_NU; }   /* picks: the "lines" are the estimated candidates, the "bytes" the units of the plans */
     else if (S->mem) { S->lines = S->nseeds; S->size = S->nseeds; }          /* generated on the fly from memory: the "lines" are the elements and the "bytes" their indices */
     else {
-        S->lines = stream_count_lines(sx, S);
-        if (S->lines == -2) return -2;
-        if (S->lines < 0) { mosaic_msg(sx, "streaming: cannot open or read %s\n", path_shown(sx, S->path)); return -2; }
-        if (S->size == 0 || S->lines == 0) { mosaic_msg(sx, "streaming: %s is empty\n", path_shown(sx, S->path)); return -2; }
+        S->lines = stream_count_lines(S);
+        if (S->lines < 0) { mosaic_msg(sx, MSG_NOTEXT, path_shown(sx, S->path)); return -2; }   /* (an empty file is a set without elements: stream_prepare) */
     }
     if ((S->ord || S->mem) && S->seeds) for (long long k = 0; k < S->nseeds && !S->nonascii; k++) if (S->seeds[k] && !ascii_only(S->seeds[k])) S->nonascii = 1;   /* the elements generated on the fly come from these */
     if (S->gen == SRC_COMPOSITE) for (int j = 0; j < NSETS && !S->nonascii; j++) for (int e = 0; SET[j] && e < NEL[j] && !S->nonascii; e++) if (SET[j][e] && !ascii_only(SET[j][e])) S->nonascii = 1;   /* a composite: its components are in memory */
@@ -177,6 +171,7 @@ static int stream_prepare(MosaicCtx *sx, int quiet) {
         if (S->nonascii) STREAM_NONASCII = 1;
         if (S->vest || (S->gen == SRC_PICKS && PE_WHERE_EST)) STREAM_VAREST = 1;                    /* a mean measured on a sample is an estimate, also a mean of 1 */
     }
+    if (!lines && STREAMSET >= 0) empty_warn(sx, STREAMSET, 0);                     /* empty files: as {} */
     STREAM_NCH = unit0; STREAM_LINES = lines > 4000000000000000000LL ? 4000000000000000000LL : lines;
     STREAM_VARMEAN = lines > 0 ? var / (long double)lines : 1.0L;      /* lines * varmean = the candidate pieces of all the sources */
     if (STREAM_VARMEAN < 1e-6L) STREAM_VARMEAN = 1e-6L;

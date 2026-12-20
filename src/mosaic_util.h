@@ -157,7 +157,16 @@ static void *grow0(void *p, size_t esz, int oldn, int newn) {
 static void skip_bom(FILE *f) { unsigned char b[3]; size_t n = fread(b, 1, 3, f); if (n == 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF) return; fseek(f, 0, SEEK_SET); }
 /* the UTF-16 BOM (PowerShell 5 with '>', Notepad "Unicode"): read as UTF-8, such a file would give wrong elements (a NUL after every letter ends each line), so it is an error */
 static int bom16(const unsigned char *b) { return (b[0] == 0xFF && b[1] == 0xFE) || (b[0] == 0xFE && b[1] == 0xFF); }
-static int file_utf16(const char *path) { unsigned char b[2] = { 0, 0 }; FILE *f = sys_fopen(path, "rb"); if (f) { if (fread(b, 1, 2, f) < 2) b[0] = 0; fclose(f); } return bom16(b); }
+/* a DATA FILE (file(...), text(...)) opened if it is a text file: it exists, it is a file and not a folder, and it is not UTF-16 (the module reads UTF-8; a NUL byte,
+ * found while it is read, makes it no text either). NULL otherwise: one message for all of them, MSG_NOTEXT */
+#define MSG_NOTEXT "sets: text file not found: %s\n"
+static FILE *text_fopen(const char *path) {
+    FILE *f = sys_fopen(path, "rb"); unsigned char b[2]; size_t n;
+    if (!f) return NULL;
+    n = fread(b, 1, 2, f);
+    if (ferror(f) || (n == 2 && bom16(b))) { fclose(f); return NULL; }        /* (a folder cannot be read) */
+    rewind(f); return f;
+}
 #ifdef _WIN32
 #define LC_GETC(f) getc(f)
 #define LC_FWRITE(p, n, f) fwrite((p), 1, (n), (f))
