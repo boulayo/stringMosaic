@@ -90,5 +90,21 @@ check('BG3: a rough estimate where the conditions leave out whole parts: the exa
 r = run(['--sets', w('s.txt', '[r] {range(1, 3000)}\n[c] cross(r, r)\n  where matches "^29992999$"\n'), '--count', '--count-limit', '10'])
 check('an upper bound is written fewer than N on stdout', r.returncode == 0 and 'candidates: fewer than ' in r.stdout, r.stdout[-200:])
 
+# ---- the points decided on 2026-12-20 (BG9b, BG10a, BG10b, BG10e)
+for name, text, want in (
+        ('BG9b: the placeholders of a date format in either case', '[d] dates(2024-01-01, 2024-01-02, dd/mm)\n', ['01/01', '02/01']),
+        ('BG10a: a text where a number goes is the number it writes', '[a] {ab, abc} where(len = "2")\n', ['ab']),
+        ('BG10a: compared with a number, a text that is no number makes the comparison false', '[a] {ab, abc} where(len = "ab" or len = 3)\n', ['abc'])):
+    got, r = cands(text); check(name, r.returncode == 0 and got == want, repr((got, r.stderr[-200:])))
+for name, text, want in (
+        ('BG10a: in a calculation a text that is no number', '[a] {ab} where(len + "x" = 3)\n', '"x" is not a number'),
+        ('BG10b: a set that names itself', '[a] {x} where in a\n', "'a' contains itself"),
+        ('BG10b: two composites made of each other', '[a] cross(b)\n[b] cross(a)\n', 'contains itself'),
+        ('BG10b: two sets that name each other in a condition (before: one empty candidate)', '[a] {x} where in b\n[b] {y} where in a\n', 'contains itself'),
+        ('BG10b: the candidate written as a cross, named in its lines (before: unknown name)', '[a] {x}\n[b] {y}\n[c] cross(a, b)\n  where in c\n', "'c' contains itself")):
+    r = run(['--sets', w('s.txt', text)]); check(name + ': ' + want, r.returncode == 2 and want in r.stderr and sane(r), r.stderr[-200:])
+r = run(['--sets', w('s.txt', '[a] {x}\n[b] {y} where in a\n[k] text(%s, max = 2)\n' % w('t.txt', 'abc\n')), '--count', '--quiet'])
+check('BG10e: --count --quiet writes only the result (and the warnings)', r.returncode == 0 and r.stdout == 'candidates: 0\n' and 'candidate' not in r.stderr.replace('no candidate to try', '') and 'note:' not in r.stderr and "text 'k'" not in r.stderr, repr((r.stdout, r.stderr[-300:])))
+
 import shutil; shutil.rmtree(WORK, ignore_errors=True)
 print('\n=== %d OK, %d FAIL ===' % (ok, bad)); sys.exit(1 if bad else 0)
