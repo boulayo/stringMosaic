@@ -460,8 +460,8 @@ Instead of writing 76 years or 365 dates by hand, the header can generate the el
 | `dates(…, {DDMM, D/M})` | every day in several formats |
 | `dates(2024-02-01, 2024-03-01, DDMM, 7)` | every 7 days: the fourth argument is the step |
 
-In a date format `YYYY` is the four-digit year, `YY` the two-digit one, `MM` and `DD` month and day with a leading zero, `M` and `D` without it; the rest is text (`/` `.`
-`-` …); the format is the third argument and is always written. The bounds are written in order (`range(3, 2)` is an error). A generator with more than 50 million elements is an error
+In a date format `YYYY` is the four-digit year, `YY` the two-digit one, `MM` and `DD` month and day with a leading zero, `M` and `D` without it, in either case
+(`dd/mm` is `DD/MM`); the rest is text (`/` `.` `-` …), so the letters `d`, `m` and `y` are never text in a format; the format is the third argument and is always written. The bounds are written in order (`range(3, 2)` is an error). A generator with more than 50 million elements is an error
 (for lists that long there is `file`); `range` and `dates` cannot be combined with `cross`, `permute`, `file`, `text` or `pick`.
 
 ```sets
