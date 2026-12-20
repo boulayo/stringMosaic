@@ -344,7 +344,7 @@ same('H1: a set made by a cross gives its strings as separators', '[s] {-, +}\n[
 w('seps.txt', '-\n_\n')
 same('L30: a set read from a file gives the separators (it is read into memory)', '[s] file(seps.txt)\n[l] {a}\n[w] cross(l, l)\n  sep s\n', ['a-a', 'a_a'])
 err('L22: a text cannot give the separators', '[s] text(seps.txt, max = 1)\n[l] {a}\n[w] cross(l, l)\n  sep s\n', "line 4: sep s under 'w': 's' reads from a text")
-err('L22: a set cannot be its own separator', '[l] {a}\n[w] cross(l, l)\n  sep w\n', "line 3: sep w under 'w': 'w' is the set that uses it")
+err('L22: a set cannot be its own separator', '[l] {a}\n[w] cross(l, l)\n  sep w\n', "line 3: 'w' contains itself")
 same('G1: after sep a set is written as everywhere', '[l] {a}\n[w] cross(l, l)\n  sep (l) union {x}\n', ['aaa', 'axa'])
 same('L24: count(column, in CLASS) under a cross: the characters of one piece', '[n] {anna, bob, ivo}\n[y] {1990, 1991}\n[c] cross(n, y)\n  where count(n, in vowels) > 1 and count(y, in {0}) = 0\n', ['anna1991', 'ivo1991'])
 same('L24: count(column, in CLASS) with two columns in one condition', '[n] {anna, bob}\n[m] {ee, zz}\n[c] cross(n, m)\n  where count(n, in vowels) + count(m, in vowels) = 4\n', ['annaee'])
@@ -374,7 +374,7 @@ same('where in of a file set', '[f] file(%s)\n[a] {x, y} where in f\n' % w('list
 same('union with a file set (streamed)', '[f] file(%s)\n[a] f union {q}\n' % w('list2.txt', 'y\nz\n'), ['y', 'z', 'q'])
 err('union without the second set', '[a] {x}\n[u] a union\n', 'line 2, column 7: syntax error')
 err('distinct is written as a function', '[a] distinct\nx\n', "'distinct' takes its arguments in parentheses")
-err('a set cannot use itself in a condition', '[a] {x} where not in a\n', "line 1, column 22: 'a' is the set of this condition")
+err('a set cannot use itself in a condition', '[a] {x} where not in a\n', "line 1, column 22: 'a' contains itself")
 same('two tail lines add up (L11)', '[a] {x}\n[candidate] cross(a)\n  tail {"", "!"}\n  tail {!}\n  tail {?}\n', ['x', 'x!', 'x?'])
 # ---- counts (min, max)
 same('H5-u: remove(1, 1) adds its results to the element', '[a] remove(1, 1) {abc}\n', ['abc', 'ab', 'ac', 'bc'])
@@ -478,7 +478,7 @@ for word in ('sep', 'tail'):                                 # E22: the message 
     check('E28: %s p where len > 1: the empty set, with its warning' % word, r.returncode == 0 and "line 5: '%s' is the empty set" % word in r.stderr and 'candidates: 0' in r.stdout, (r.returncode, r.stderr[-300:]))
 def same_count(name, text, expected):     # --count is a formula of its own: it must give as many candidates as --list
     same(name, text, expected)
-    r = run(['--sets', w('c.txt', text), '--count', '--quiet']); m = re.search(r'(\d+) candidates?\b', r.stderr + r.stdout)
+    r = run(['--sets', w('c.txt', text), '--count', '--quiet']); m = re.search(r'^candidates: (\d+)$', r.stdout, re.M)
     check(name + ': --count', r.returncode == 0 and bool(m) and int(m.group(1)) == len(expected), (r.returncode, r.stderr[-300:]))
 # L44: tail and directions both under a cross that is not the candidate: a text after the last piece without a separator, the fixed components in the reverse order
 # too; the same in memory and generated on the fly
@@ -491,7 +491,7 @@ check('a nested cross with tail and directions both, generated on the fly: the s
 SEPAT = '[a] {x}\n[b] {y}\n[c] {z}\n[n] cross(a, b, c)\n  sep {-}\n  sep {"/", "+"} at pos = 1\n  sep {"/", "+"} at pos = 2\n[candidate] cross(n, {!})\n'
 SEPAT_WANT = ['x/y-z!', 'x+y-z!', 'x-y/z!', 'x-y+z!']
 same_count('two layouts of sep ... at in a nested cross', SEPAT, SEPAT_WANT)
-LAZY = ['--sets', w('sa.txt', SEPAT), '--quiet', '--ram-budget', '0.000001']
+LAZY = ['--sets', w('sa.txt', SEPAT), '--ram-budget', '0.000001']                # (the note says that it is generated on the fly: no --quiet)
 r = run(LAZY + ['--list', '100']); check('two layouts of sep ... at in a nested cross, generated on the fly', 'generated on the fly' in r.stderr and sorted(r.stdout.split()) == sorted(SEPAT_WANT), (r.returncode, r.stderr[-300:], r.stdout[-200:]))
 r = run(LAZY + ['--count']); m = re.search(r'(\d+) candidates?\b', r.stderr + r.stdout)
 check('two layouts of sep ... at in a nested cross, generated on the fly: --count', r.returncode == 0 and bool(m) and int(m.group(1)) == len(SEPAT_WANT), (r.returncode, r.stderr[-300:]))
@@ -587,7 +587,7 @@ same('L49-b: a condition on a column and on the whole text together, in a cross 
      ['x2!', 'yyy1!', 'yyy2!'])
 same('L49-b: the example of the decision', '[a] {x, y}\n[b] {1, 22, 333}\n[c] cross(a, b) where b > 1 or len > 4\n[d] cross(c, {!})\n', ['x22!', 'x333!', 'y22!', 'y333!'])
 L49LZ = '[a] {range(1, 300)}\n[y] {range(1, 300)}\n[c] cross(a, y?)\n  where a = y or len < 3\n[e] {!}\n'
-m = run(['--sets', w('l49m.txt', L49LZ), '--list', '1000000', '--quiet']); z = run(['--sets', w('l49z.txt', L49LZ), '--list', '1000000', '--quiet', '--ram-budget', '20k'])
+m = run(['--sets', w('l49m.txt', L49LZ), '--list', '1000000', '--quiet']); z = run(['--sets', w('l49z.txt', L49LZ), '--list', '1000000', '--ram-budget', '20k'])
 c = run(['--sets', w('l49c.txt', L49LZ), '--count-exact', '--ram-budget', '20k'])
 check('L49-b: the same on the fly: the strings of the cross in memory, --count-exact counts what --list gives', m.returncode == z.returncode == c.returncode == 0 and 'generated on the fly' in z.stderr
       and sorted(set(z.stdout.split())) == sorted(m.stdout.split()) and len(m.stdout.split()) == 390 and 'candidates: %d' % len(z.stdout.split()) in c.stdout.splitlines(), (m.stderr[-200:], z.stderr[-200:], c.stdout))
@@ -684,11 +684,11 @@ err('where-x is a word of its own', '[a] {x, yy}\n[c] cross(a, a)\n  where-x len
 same('classes(V = in kinds) before [kinds]', '[s] {ab} classes(V = in kinds) extract(count(in V) = 1) only\n[kinds] {a}\n', ['a'])
 err('a syntax error of a render is still reported on its line, before a later error', '[@renders]\nrotate(1\n[w] {ab} rotate(0)\n', 'line 2, column 7: syntax error')
 # ---- B4e-3: a cycle between sets through a condition is an error, not an empty set
-err('B4e-3: a set cited by a condition of its own component', '[a] {x, y} where in b\n[b] cross(a)\n', "'b' contains a set that uses it again")
-err('B4e-3: the same through change', '[a] {x, y} change(1, b)\n[b] cross(a)\n', "change(1, b) in 'a': 'b' uses in turn the set that uses it (a cycle)")
-err('B4e-3: the same through a copy', '[a] {x, y} where in b\n[b] a uppercase\n', "'b' contains a set that uses it again")
+err('B4e-3: a set cited by a condition of its own component', '[a] {x, y} where in b\n[b] cross(a)\n', "'b' contains itself")
+err('B4e-3: the same through change', '[a] {x, y} change(1, b)\n[b] cross(a)\n', "'a' contains itself")
+err('B4e-3: the same through a copy', '[a] {x, y} where in b\n[b] a uppercase\n', "'b' contains itself")
 # ---- M2a-d: after an error found deep in the build (the build goes on to its end) the warnings say nothing more; without an error, and before it, they are there
-for name, text, frag in (('a cycle', '[a] {x, y} where in b\n[b] cross(a)\n', 'uses it again'), ('a file that cannot be read', '[f]! file(nofile.txt)\n[a] {x, y} where in f\n', 'cannot read the file')):
+for name, text, frag in (('a cycle', '[a] {x, y} where in b\n[b] cross(a)\n', 'contains itself'), ('a file that cannot be read', '[f] file(nofile.txt)\n[a] {x, y} where in f\n', 'text file not found')):
     r = run(['--sets', w('e.txt', text), '--count']); check('M2a-d: no warning after the error of ' + name, r.returncode == 2 and frag in r.stderr and 'WARNING' not in r.stderr, (r.returncode, r.stderr[-300:]))
 r = run(['--sets', w('e.txt', '[a] {x, y} where in {z}\n[b] {q}\n'), '--count']); check('M2a-d: without an error the warning is there', r.returncode == 0 and "WARNING: set 'a' has no element left" in r.stderr, (r.returncode, r.stderr[-300:]))
 r = run(['--sets', w('e.txt', '[a] {x, y} where in {z}\n[b] {q} change(1, a)\n'), '--count']); check('M2a-d: a warning written before the error stays', r.returncode == 2 and "WARNING: set 'a' has no element left" in r.stderr and "'a' has no elements" in r.stderr, (r.returncode, r.stderr[-300:]))

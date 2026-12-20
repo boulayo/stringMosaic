@@ -240,7 +240,7 @@ static int comb_finish(MosaicCtx *sx, int x) {                                  
     for (int k = 0; k < cs->nit; k++) {
         int j = cs->it[k].set; if (j < 0) continue;
         if (COMPOSITE[j]) {
-            if (CBSTATE[j] == BUILD_IN_PROGRESS) { mosaic_msg(sx, "sets: line %d: '%s' contains '%s' which contains it again\n", cs->lineno, set_lbl(sx, x), set_lbl(sx, j)); return -2; }
+            if (CBSTATE[j] == BUILD_IN_PROGRESS) { mosaic_msg(sx, "sets: line %d: " MSG_SELF "\n", cs->lineno, set_lbl(sx, x)); return -2; }
             if (CBSTATE[j] == BUILD_TODO && comb_finish(sx, j)) return -2;
         } else expand_warn(sx, j);                                                                   /* the component is expanded with its functions BEFORE being concatenated */
     }

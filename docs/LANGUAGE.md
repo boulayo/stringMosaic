@@ -1393,7 +1393,8 @@ The numbers of the functions (§ 3.4) and the counts of `extract` and `drop` (§
 with the text `moon`, `first = second` compares two columns, and `first = moon` is an error, «'moon' is not a value» (the text is written `"moon"`; the membership in a
 set `moon` is `first in moon`). It is
 one rule everywhere: the values of a column of a pool (`suit = "h"`, `case value when "A" then 11 …`, § 6.7) and the objects of a pool (`a = "As"`) are texts too, and a
-number is written as it is (`value = 10`, `value = -1`, `year >= 1990`). The text of the element itself is
+number is written as it is (`value = 10`, `value = -1`, `year >= 1990`). Where a number goes, a text in quotes that writes an integer is that number (`len = "2"` is `len = 2`, as in PHP 8);
+compared with a number, a text that is not one makes the comparison false (`len = "ab"`), as a column that is not a number; in a calculation it is an error. The text of the element itself is
 compared with a list: `in {moon}`, `not in {moon}`. **In a list** an empty element is written `""`: `{a, ""}` has two elements, and
 `{a, }` is a syntax error.
 
@@ -3009,8 +3010,7 @@ The warnings (`WARNING: …`) and the notes (`note: …`) are not errors: the fi
 | `WARNING: set 'X' has no elements left after its functions and conditions` | the functions or the `where` conditions removed everything: the set is ignored, as if it were not there (a set without `?` gets a different warning, because then there is no candidate to try) |
 | `sets: line N: 'X' is an ingredient of 'Y': '?' is not allowed on it` | an ingredient written optional (§ 1.2) |
 | `sets: line N: 'Y': there is no set named "Z"` | a component written wrongly |
-| `sets: line N: 'X' contains 'Y' which contains it again` | a cycle between composites or unions (a set cannot contain itself) |
-| `sets: line N: 'X' contains a set that uses it again` | a set that `X` contains cites `X` (`where in X`, `change(1, X)`): a set cannot contain itself |
+| `sets: line N: 'X' contains itself` | `X` uses itself, directly or through other sets (`[a] {x} where in a`, `change(1, a)` in `a`, `[a] cross(b)` with `[b] cross(a)`, two sets that name each other in a condition): a set cannot contain itself |
 | `note: 'X' (union): its parts do not fit in the memory limit of N MB: read part after part, each one generated on the fly` | a note, not an error: the union is generated on the fly (§ 9.2) |
 | `note: 'X' (cross/permute): about N concatenations (~N MB in memory against a limit of N MB): not built, generated on the fly` | a note, not an error: the composite is generated on the fly (§ 5.4, § 9.2) |
 | `sets: line N: 'X': with functions in the header, a condition that names the column 'Y' cannot also talk about the whole text` | under a cross with functions, whose `where` lines hold after them (and a `where(…)` after a function, or of the candidate before them), a condition about a column and about the whole string at once: split it with `and` (§ 4.4) |

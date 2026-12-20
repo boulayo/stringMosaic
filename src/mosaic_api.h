@@ -14,6 +14,7 @@ static int build_all(MosaicCtx *sx) {
     if (r == 0) r = check_ingredients(sx);            /* the ingredients have no assembly roles */
     if (r == 0) r = merge_groups(sx);                 /* the sources of the streamed set; rebuilds backbone/floating */
     if (r == 0) r = filt_bind(sx);                    /* the candidate: the sets named in the conditions on pieces must be pieces of the candidates */
+    if (r == 0 && !ERR) r = check_ring(sx);           /* every set used by another one: a ring (not after an error: it may be the reason) */
     if (r == 0) note_ingredients(sx);                 /* one line for each set that uses other sets as ingredients (they do not enter on their own) */
     if (r == 0 && ERR) r = -2;                        /* an error reported deep inside (an ingredient, a file, the memory limit): the message is already out */
     return r;
