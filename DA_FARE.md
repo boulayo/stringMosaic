@@ -223,6 +223,14 @@ Con le prime due fasce le parole scendono da 108 a 95; con la terza fino a 80. I
 
   Le condizioni sugli oggetti (`count`, `sum`…) guardano sempre gli oggetti scelti, qualunque funzione venga dopo. SL3 cambia solo la riga `where`
   scritta sotto il pick: oggi guarda la stringa prima delle funzioni, con SL3 dopo, come sotto ogni altro insieme.
+- **E `(pick 1 from p) uppercase`?** (la tua domanda del 2026-12-21; verificato con `[p] {ab, ac, bc}`)
+  - **da sola** dà `ab | ac | bc | AB | AC | BC`: i pick, poi `uppercase` aggiunge le maiuscole;
+  - **con la riga `where like "a%"`** dà `ab | ac`: tra parentesi `w` non è più un pick ma un insieme come gli altri, e la riga vale **dopo** le
+    funzioni. Senza parentesi la stessa riga dà `ab | ac | AB | AC`, perché vale prima. Lo stesso testo cambia significato solo per le parentesi: è
+    l'incoerenza che SL3 toglie;
+  - **con `sep {-}` sotto** è un errore di sintassi: le righe del pick (`sep`) non si possono più scrivere, perché `w` non è un pick;
+  - **con `where count(in {ab}) = 1`** dà `abac | abbc | acab | bcab`. Qui `count` non conta più gli oggetti scelti ma i pezzi del testo, cioè le
+    volte in cui `ab` compare nella stringa. È un'altra trappola dello stesso tipo: con le parentesi, `count` cambia significato.
 - **Il codice.** Da 100 a 150 istruzioni in meno, perché oggi i due momenti sono due percorsi diversi.
 - **Raccomando:** sì.
 
