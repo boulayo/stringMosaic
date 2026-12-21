@@ -304,7 +304,7 @@ for h in ['? a', '! a', 'a uppercase only', 'a lowercase capitalize mirror doubl
           'a classes(V = in {x}, O = pos % 2 = 1) units("-") extract(count(in V) = 1) drop(count(in O) >= 1)',
           'cross(a, b?, floating(a), {p, q}, (a uppercase))', 'permute(a, b, {c})', 'cross(a, a?, a?)', 'cross(floating(a)?, b ?, floating( b ))',
           'range(1, 3)', 'range(a, e, 2)', 'range(08, 11)', 'range(01, 9) uppercase', 'range(-02, 01)', 'dates(2024-01-30, 2024-02-02, DD/MM)', 'dates(2024-01-01, 2024-01-15, {DD, D-MM}, 7)',
-          'file(words.txt) uppercase', 'text(words.txt, max = 4, min = 2, boundaries = words, max_words = 2, views = {flow, exact})',
+          'file(words.txt) uppercase', 'text(words.txt, max = 4, min = 2, max_words = 2, views = {flow, exact})',
           'pick 2 from a', 'pick 2 from a with replacement', 'pick range(1, 2) from cross(a, b)', 'pick {1, 2} from (a union b)', 'pick 2 from a union b', 'pick 1 from distinct(a union a)',
           'pick 2 from a with replacement union b', 'pick 2 from (a uppercase) union b', 'pick 2 from(a union b)',
           'a union b', '{q, r} union a', 'a union cross(a, b)', 'cross(a, b) union a', 'distinct(a union b)', 'a union {z} union (b where len > 1)', 'distinct({p, p, q})',

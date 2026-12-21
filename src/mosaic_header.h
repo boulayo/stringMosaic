@@ -68,7 +68,7 @@ static int hc_names_ok(MosaicCtx *sx, const HcArgs *g, int lineno, const char *f
     }
     return 0;
 }
-static const int HC_TEXT_NAMES[] = { LXK_MAX, LXK_MIN, LXK_BOUNDARIES, LXK_MAX_WORDS, LXK_VIEWS, 0 };
+static const int HC_TEXT_NAMES[] = { LXK_MAX, LXK_MIN, LXK_MAX_WORDS, LXK_VIEWS, 0 };
 static int hc_named(const HcArgs *g, int kw) { for (int i = g->np; i < g->n; i++) if (lx_kw(g->nm[i], strlen(g->nm[i])) == kw) return i; return -1; }   /* the named argument kw of g: its index, -1 */
 static int hc_isall(const char *s) { s = hc_ws(s); size_t n = strlen(s); while (n && (s[n - 1] == ' ' || s[n - 1] == '\t')) n--; return lx_is(s, n, LXK_ALL); }
 /* a bound of range written in quotes is its text: a calculation made only of numbers is that number (range("08", "12")); its value in *v, 1 = it is one */
@@ -438,30 +438,25 @@ static int hc_dates(HB *H, const HcArgs *g, HcGen *gg, const char *w) {
 out:
     hc_items_free(it, ni); free(ta); free(tb); return rc;
 }
-/* text(PATH, ..., max = N, min = N, boundaries = any|words, max_words = N, views = {flow, flow_accents, exact}): the source. 0 or -2 */
+/* text(PATH, ..., max = N, min = N, max_words = N|all, views = {flow, flow_accents, exact}): the source. 0 or -2 */
 static int hc_textsrc(HB *H, HdrCanon *o, const HcArgs *g) {
     MosaicCtx *sx = H->sx; int lineno = H->line;
     TxSpec *t = (TxSpec *)hc_xmalloc(sizeof *t); memset(t, 0, sizeof *t); t->minc = 1; t->views = 1; t->lineno = lineno;
     o->tx = t; t->path = (char **)hc_xmalloc(sizeof(char *) * (size_t)g->np);
     for (int i = 0; i < g->np; i++) { if (!(t->path[i] = hc_path(sx, g->a[i], lineno, "text"))) return -2; t->npath++; }
-    int vmax = hc_named(g, LXK_MAX), vmin = hc_named(g, LXK_MIN), vb = hc_named(g, LXK_BOUNDARIES), vmw = hc_named(g, LXK_MAX_WORDS);
+    int vmax = hc_named(g, LXK_MAX), vmin = hc_named(g, LXK_MIN), vmw = hc_named(g, LXK_MAX_WORDS);
     long n;
     if (vmax < 0) return hc_err(sx, lineno, "'text' has no max");
     if (hc_num(sx, g, vmax, &n, lineno, "text: max")) return -2;
     if (n < 1 || n > TX_MAXC) return hc_err(sx, lineno, "'text': max must be between 1 and %d (found %ld)", TX_MAXC, n);
     t->maxc = (int)n;
     if (vmin >= 0) { if (hc_num(sx, g, vmin, &n, lineno, "text: min")) return -2; if (n < 1 || n > t->maxc) return hc_err(sx, lineno, "'text': min must be between 1 and max (found %ld)", n); t->minc = (int)n; }
-    if (vb >= 0) {
-        char *bv = hc_plain(g->a[vb], strlen(g->a[vb]));
-        int bk = lx_kw(bv, strlen(bv)); if (bk == LXK_WORDS) t->words = 1; else if (bk != LXK_ANY) { H->epos = g->nd[vb]->pos; free(bv); return hc_err(sx, lineno, LX_SYNTAX); }
-        free(bv);
-    }
-    if (vmw >= 0) {                                                              /* max_words = K alone: whole words, at most K */
+    if (vmw >= 0 && !hc_isall(g->a[vmw])) {                                      /* max_words = K: whole words, at most K (all: any number of them) */
         if (hc_num(sx, g, vmw, &n, lineno, "text: max_words")) return -2;
         if (n < 1) return hc_err(sx, lineno, "'text': max_words must be at least 1");
-        if (vb >= 0 && !t->words) return hc_err(sx, lineno, "'text': max_words counts whole words: it cannot go with boundaries = any");
-        t->words = 1; t->maxwords = (int)n;
+        t->maxwords = (int)n;
     }
+    t->words = vmw >= 0;
     char **va; int vn, rc = 0; if (hc_arg_list(H, g, hc_named(g, LXK_VIEWS), &va, &vn, "text: views")) return -2;
     if (va) {
         t->views = 0;

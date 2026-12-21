@@ -106,7 +106,7 @@ H = [
     ('header', 'pick {4, 6} from [my deck]', '(header (pick (list bare"4" bare"6") [my deck]))', None),
     ('header', 'pick 2 from (a union b)', '(header (pick #2 (group (header a union b))))', None),
     ('header', 'file(C:\\my lists\\names.txt) remove(1)', '(header (call file raw"C:\\my lists\\names.txt") (call remove #1))', None),
-    ('header', 'text("en.txt", max = 5, boundaries = words, views = {flow, exact})', '(header (call text raw"\\"en.txt\\"" (named max #5) (named boundaries words) (named views (list bare"flow" bare"exact"))))', None),
+    ('header', 'text("en.txt", max = 5, max_words = 3, views = {flow, exact})', '(header (call text raw"\\"en.txt\\"" (named max #5) (named max_words #3) (named views (list bare"flow" bare"exact"))))', None),
     ('header', 'dates(2024-02-28, 2024-03-01, {"DDMM", D/M})', '(header (call dates raw"2024-02-28" raw"2024-03-01" (list "DDMM" bare"D/M")))', 'dates(2024-02-28, 2024-03-01, {DDMM, D/M})'),   # R5a-a: no quotes where none are needed
     ('header', 'dates(2024-01-01, 2024-01-03, -, 2)', '(header (call dates raw"2024-01-01" raw"2024-01-03" bare"-" #2))', None),   # L56: the format and the step in their place
     ('header', 'classes(v-a = in {a}, [my v] = in V)', '(header (call classes (named v-a (in - (list bare"a"))) (named [my v] (in - V))))', None),

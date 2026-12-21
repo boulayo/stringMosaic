@@ -83,7 +83,7 @@ def build_inputs():
         while size < 4000000:
             line = ' '.join(r2.choice(vocab) for _ in range(r2.randint(6, 14))) + '\n'; fh.write(line); size += len(line)
     t = write_once('text4m.txt', mk_text)
-    sets_file('text_index.txt', '# 4.0\n[k] text(%s, max = 20, min = 6, boundaries = words, max_words = 3)\n' % t)
+    sets_file('text_index.txt', '# 4.0\n[k] text(%s, max = 20, min = 6, max_words = 3)\n' % t)
     deck = '[value] {range(2, 10), J, Q, K, A}\n[suit] {c, d, h, s}\n\n'
     points = 'case value ' + ' '.join('when %s then %s' % (v, v) for v in range(2, 11)) + ' when "J" then 10 when "Q" then 10 when "K" then 10 when "A" then 11 else 0 end'
     pick = ('[hand] pick 5 from cross(value, suit)\n  sep {"", "-"}\n  where count(value in {J, Q, K}) >= 1\n  where sum(%s) in {range(30, 45)}\n  where groups(value, 2) >= 1\n'

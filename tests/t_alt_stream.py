@@ -30,8 +30,8 @@ same('each member with its own functions', '[g] a union b union c\n[a] file("one
      '[g] a union b union c\n[a] uppercase {one, two}\n[b] reverse {three}\n[c] remove(1) {four, five, six}\n' + TAIL)
 same('a file and an ordinary member (the first one)', '[g] a union b\n[a] {mem1, mem2}\n[b] file("one.txt") capitalize\n' + TAIL, '[g] a union b\n[a] {mem1, mem2}\n[b] capitalize {one, two}\n' + TAIL)
 same('a file and an ordinary member (the last one)', '[g] a union b\n[a] file("one.txt")\n[b] leet {mem1}\n' + TAIL, '[g] a union b\n[a] {one, two}\n[b] leet {mem1}\n' + TAIL)
-same('a file and a text', '[g] a union b\n[a] file("one.txt")\n[b] text("abc.txt", min = 2, max = 2, boundaries = any)\n' + TAIL, '[g] a union b\n[a] {one, two}\n[b] {ab, bc, ca}\n' + TAIL)
-same('two texts', '[g] a union b\n[a] text("abc.txt", min = 2, max = 2, boundaries = any)\n[b] text("abc.txt", min = 3, max = 3, boundaries = any) uppercase\n' + TAIL,
+same('a file and a text', '[g] a union b\n[a] file("one.txt")\n[b] text("abc.txt", min = 2, max = 2)\n' + TAIL, '[g] a union b\n[a] {one, two}\n[b] {ab, bc, ca}\n' + TAIL)
+same('two texts', '[g] a union b\n[a] text("abc.txt", min = 2, max = 2)\n[b] text("abc.txt", min = 3, max = 3) uppercase\n' + TAIL,
      '[g] a union b\n[a] {ab, bc, ca}\n[b] uppercase {abc, bca, cab}\n' + TAIL)
 same('required member: the group is required', '[g] a union b\n[a] file("one.txt")\n[b] file("three.txt")\n' + TAIL, '[g] a union b\n[a] {one, two}\n[b] {three}\n' + TAIL)
 same('an off member is ignored', '[g] a\n[a] file("one.txt")\n[b]! file("three.txt")\n' + TAIL, '[g] a\n[a] {one, two}\n' + TAIL)
@@ -102,9 +102,9 @@ for name, text, want, streamed in (
     ('a file as the pool of a pick', '[n] file("one.txt")\n[p] pick 2 from n\n', ['onetwo', 'twoone'], r'^  n +\d+  off'),
     ('a file as a component of a cross with conditions, and another file streamed', '[n] file("four.txt")\n[y] file("one.txt")\n[c] cross(n, {-}, y)\n  where len >= 8\n[z] file("three.txt")\n',
      ['four-onethree', 'four-twothree', 'five-onethree', 'five-twothree'], r'^  z +\d+  streamed from a file'),
-    ('L30-a: a text and a file, both pieces: the text is streamed, the file read into memory', '[a] text("abc.txt", min = 2, max = 2, boundaries = any)\n[b] file("one.txt")\n',
+    ('L30-a: a text and a file, both pieces: the text is streamed, the file read into memory', '[a] text("abc.txt", min = 2, max = 2)\n[b] file("one.txt")\n',
      ['abone', 'abtwo', 'bcone', 'bctwo', 'caone', 'catwo'], r'^  a +\d+  text'),
-    ('L30-a: a union with a text and a file, and a bigger file: the union is streamed', '[g] t union a\n[t] text("abc.txt", min = 2, max = 2, boundaries = any)\n[a] file("one.txt")\n[b] file("four.txt")\n',
+    ('L30-a: a union with a text and a file, and a bigger file: the union is streamed', '[g] t union a\n[t] text("abc.txt", min = 2, max = 2)\n[a] file("one.txt")\n[b] file("four.txt")\n',
      ['abfour', 'abfive', 'absix', 'bcfour', 'bcfive', 'bcsix', 'cafour', 'cafive', 'casix', 'onefour', 'onefive', 'onesix', 'twofour', 'twofive', 'twosix'], r'^  g +\d+  streamed: 2 sources \(1 file, 1 text'),
     ('L30-b: a floating file and a bigger one: the floating file is read into memory', '[a] file("one.txt")\n[b] file("four.txt")\n[candidate] cross(b, floating(a))\n',
      ['onefour', 'fourone', 'twofour', 'fourtwo', 'onefive', 'fiveone', 'twofive', 'fivetwo', 'onesix', 'sixone', 'twosix', 'sixtwo'], r'^  b +\d+  streamed from a file'),
@@ -112,7 +112,7 @@ for name, text, want, streamed in (
      ['fourone', 'onefour', 'fiveone', 'onefive', 'sixone', 'onesix', 'fourtwo', 'twofour', 'fivetwo', 'twofive', 'sixtwo', 'twosix'], r'^  b +\d+  streamed from a file'),
     ('L30-b: a floating union with a file: read into memory', '[g] a union b\n[a] file("one.txt")\n[b] {x}\n[z] {q}\n\n[candidate] cross(z, floating(g))\n',
      ['oneq', 'qone', 'twoq', 'qtwo', 'xq', 'qx'], r'^  g +\d+  floating, union'),
-    ('a text streamed and a file as a component', '[t] text("abc.txt", min = 2, max = 2, boundaries = any)\n[n] file("one.txt")\n[c] cross(n, {-})\n',
+    ('a text streamed and a file as a component', '[t] text("abc.txt", min = 2, max = 2)\n[n] file("one.txt")\n[c] cross(n, {-})\n',
      ['abone-', 'abtwo-', 'bcone-', 'bctwo-', 'caone-', 'catwo-'], r'^  t +\d+  text'),
 ):
     got, r = lst(text); err, n = summary(text)
