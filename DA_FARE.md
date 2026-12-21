@@ -88,7 +88,7 @@ voci sotto sono già corrette; qui c'è il confronto.
 | § 3: il ciclo in memoria | 7,7 ns; 4 volte a 4 thread; 550 milioni al secondo | 8,1 ns; 2,5 volte; 307 milioni | misurato |
 | EF1 | 3,7 volte | 3,2 volte (1,6 se l'uscita va in una pipe) | misurato con una prova |
 | EF2 | 2,6 volte a 2 thread | 2,5 (4,6 a 4 thread) | misurato |
-| EF3 | 65% delle istruzioni; −23% e −44% | 42–52%; −25% e −38% | misurato con una prova |
+| EF3 | 65% delle istruzioni; tempo −23% e −44% | 42–52%; tempo −25% e −38% (velocità +33% e +60%) | misurato con una prova |
 | EF4 | 76 ns; la lettura il 30%; da 2 a 3 volte | 77 ns; il 25%; **al più 1,3 volte** | misurato |
 | EF5 | 1,3 s, il 20%; 78 byte | 1,85 s, il 20%; 78 byte | misurato |
 | EF6 | 7,7 e 17 ns; dal 30 al 35% | 8 e 23 ns; il 30–35% resta una stima | misurato, il guadagno stimato |
@@ -701,8 +701,8 @@ Le misure sono state fatte su 4 core virtuali condivisi: i rapporti valgono, i t
   dizionario per 4000 numeri è il 42% delle istruzioni macchina di `--out`, il 52% con la copia nel blocco (misurato con valgrind); più le candidate
   sono lunghe, più pesa.
 - **Misura (rifatta il 2026-12-21 con le due correzioni su una copia, a uscita identica).** Un controllo di 8 byte alla volta con una copia unica:
-  `--out` da 2,90 a 2,18 s con 1 thread (−25%), da 0,62 a 0,51 s con 4 (−18%). La scrittura senza il lucchetto di stdio: `--list` da 0,83 a 0,52 s
-  (−38%).
+  `--out` da 2,90 a 2,18 s con 1 thread (tempo −25%, cioè 1,33 volte più veloce), da 0,62 a 0,51 s con 4 (tempo −18%, 1,22 volte). La scrittura
+  senza il lucchetto di stdio: `--list` da 0,83 a 0,52 s (tempo −38%, 1,6 volte).
 - **Raccomando:** sì, subito.
 
 **EF4 · La lettura di un file come flusso**
@@ -997,7 +997,7 @@ un file.
 Rivisto il 2026-12-21 dopo la verifica (§ 0).
 
 1. **Le correzioni che non toccano il linguaggio** (i bug sono fatti, CD2 è fatta):
-   - EF1 (3,2 volte su un dizionario piccolo), EF3 (dal 18 al 38% sulla scrittura) ed EF7 (il 62% di un pick che sta in memoria): misurate, e piccole;
+   - EF1 (3,2 volte su un dizionario piccolo), EF3 (il tempo della scrittura dal 18 al 38% in meno) ed EF7 (il 62% di un pick che sta in memoria): misurate, e piccole;
    - CD7, pulizia.
 2. **Il linguaggio, in una sola versione:** le voci di § 2 che approvi, con un solo `SG_MODEL` nuovo, la guida e lo strumento di conversione.
 3. **I pezzi interi** di § 2.4 come li decidi. Il risparmio grande è solo SL17 (circa 320 istruzioni); SL20 (circa 190), SL23 (300–330) e SL26 (circa
