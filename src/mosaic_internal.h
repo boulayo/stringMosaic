@@ -65,10 +65,17 @@ static void fx_srefs_where(MosaicCtx *sx, const StepFns *w, int owner);
 static void fx_resolve_change(MosaicCtx *sx, int i);
 /* -- mosaic_composite.h: a set built on demand can be a composite, whose components are built on demand in turn -- */
 static int comb_finish(MosaicCtx *sx, int x);
-/* -- mosaic_pdump.h: the tools of the tests, called from the readers and from build_all -- */
+/* -- mosaic_pdump.h: the tools of the tests, called from the readers and from build_all; only in a module compiled with MOSAIC_TESTING (the tool stringmosaic), otherwise
+ *    they do nothing -- */
+#ifdef MOSAIC_TESTING
 static void pd_corpus_save(MosaicCtx *sx, const char *path);   /* MosaicTestOptions.dump_corpus: the copy of the sets text and of its data files */
 static void pd_corpus_data(MosaicCtx *sx, const char *rel);
 static void pd_stage(MosaicCtx *sx, FILE *o, const char *stage);   /* the structures of the readers, printed */
+#else
+static void pd_corpus_save(MosaicCtx *sx, const char *path) { (void)sx; (void)path; }
+static void pd_corpus_data(MosaicCtx *sx, const char *rel) { (void)sx; (void)rel; }
+static void pd_stage(MosaicCtx *sx, FILE *o, const char *stage) { (void)sx; (void)o; (void)stage; }
+#endif
 
 /* ---- small hot-path helpers ---- */
 static unsigned exp_hash(const char *s) { unsigned h = 2166136261u; for (const unsigned char *p = (const unsigned char *)s; *p; p++) { h ^= *p; h *= 16777619u; } return h; }   /* FNV-1a: the hash of every table of strings in the module */

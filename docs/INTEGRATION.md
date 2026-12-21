@@ -297,7 +297,8 @@ candidates around the pieces of a task (to find again on the CPU a candidate tha
   with no allocation; SHA-1 and SHA-256 also on the SHA instructions of the CPU, chosen once (`mh_cpu`). A program that wants the same digests as the module
   includes it (its functions are static).
 - **`stringmosaic_testing.h`**, the knobs of the tests (`mosaic_set_test_options`: the mode of the index of a text, the budget and the units of the picks, the
-  corpus of the sets files read), and `mosaic_parse_dump`, `mosaic_parse_ast`: not part of the stable interface.
+  corpus of the sets files read), and `mosaic_parse_dump`, `mosaic_parse_ast`: not part of the stable interface. These two are only in a module compiled
+  with `MOSAIC_TESTING` (`-DMOSAIC_TESTING`), as the tool `stringmosaic` is: the library and the shortest way leave them out.
 
 ## 14. Known limits
 
