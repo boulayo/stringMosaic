@@ -3,7 +3,7 @@
  * program uses the library.
  *
  *   stringmosaic [OPTIONS] SETS_FILE: the options are in the table OPTS below, which --help and --help-tests print; tests/parse_diff.py compares two builds with
- *   --parse-dump, tests/t_ast.py runs --parse-ast.
+ *   --parse-dump, tests/t_ast.py runs --parse-ast (they need the module compiled with MOSAIC_TESTING, as the Makefile and CMake build the tool).
  * Exit code: 0 = ok, 2 = error in the options, in the sets file or in writing the candidates (the message is on stderr), 3 = out of memory or (--twice, --contexts)
  * different results. */
 #include <errno.h>

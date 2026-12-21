@@ -19,7 +19,8 @@ typedef struct MosaicTestOptions {
     const char *dump_corpus;      /* a folder (NULL: none): every sets text the context reads is copied into it, with the data files it names (mosaic_pdump.h, tests/collect_corpus.py) */
 } MosaicTestOptions;
 void mosaic_set_test_options(MosaicCtx *c, const MosaicTestOptions *t);   /* before mosaic_build */
-/* The tests of the readers (mosaic_pdump.h): builds the context like mosaic_build and prints to out, deterministically, what the readers built from the sets file (the sets, their
+/* mosaic_parse_dump and mosaic_parse_ast are only in a module compiled with MOSAIC_TESTING (the tool stringmosaic; the library is built without them).
+ * The tests of the readers (mosaic_pdump.h): builds the context like mosaic_build and prints to out, deterministically, what the readers built from the sets file (the sets, their
  * steps, the compiled conditions, the composites, the pools and the picks, the sections), once right after the reading and once after the build, then "result: ok|error".
  * 0 = ok, 2 = error (the messages went where the options say). */
 int mosaic_parse_dump(MosaicCtx *c, FILE *out);

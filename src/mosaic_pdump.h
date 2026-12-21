@@ -1,6 +1,6 @@
 /* mosaic_pdump.h - THE TOOLS OF THE TESTS: what the readers of the sets file built, printed (mosaic_parse_dump: the hidden option --parse-dump of the tool stringmosaic), the
  * syntax trees of the parser read again (mosaic_parse_ast: --parse-ast), and the corpus of the sets texts (MosaicTestOptions.dump_corpus). They serve the tests of the readers (tests/parse_diff.py, tests/collect_corpus.py): two versions of the readers are equivalent when they print
- * the same dump for every file of the corpus. Not part of the stable interface (stringmosaic_testing.h).
+ * the same dump for every file of the corpus. Not part of the stable interface (stringmosaic_testing.h), and compiled only with MOSAIC_TESTING: in the tool, not in the library.
  *
  * The dump is DETERMINISTIC: the same text at every run and on every machine. No pointer is printed (a pointer to another structure is printed as the name of what it points to:
  * "set 3 step 1", "class 2"), no order that depends on memory or on a hash table, no estimate that depends on the time (the picks' counts are not printed). A field at zero (or NULL)
