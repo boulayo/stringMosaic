@@ -58,6 +58,7 @@ examples or `api_check.c` with the compiler (`$CC`, or `cc`).
 | `t_utf8`, `t_bridge`, `t_replace` | UTF-8 elements, the bridge picks → sets, `replace` |
 | `t_partitions` | the classes of the pieces of an element (`classes`, `units`, `extract`, `drop`, `substring … where`), by hand and against a Python reference, in memory and streamed |
 | `t_picks_random`, `t_pick_words`, `fuzz_pickrules` | thousands of random pools and rules against a brute-force reference; pools of words with functions |
+| `fuzz_cross` | random crosses (optional, repeated and floating components, sep, `sep … at`, tail, directions, functions, where lines on the columns, sep, tail, n and the text), each as the candidate, as a set that another set uses and as that set generated on the fly: the same strings three ways |
 | `t_picks_doc` | every pick example of the guide (§ 6) |
 
 ## The tools for who changes the language

@@ -1699,7 +1699,7 @@ and the candidate adds `.com`:
   directions both
 
 [candidate] cross(account, {.com})
-#> elements: anna-1990.com | anna-2000.com | anna-1990!.com | anna-2000!.com | 1990-anna.com | 2000-anna.com | 1990-anna!.com
+#> elements: anna-1990.com | anna-1990!.com | anna-2000.com | anna-2000!.com | 1990-anna.com | 1990-anna!.com | 2000-anna.com
 #>+ 2000-anna!.com
 ```
 
@@ -1740,11 +1740,15 @@ into `0`, a separator too (`a b0p`). With `cross(az, az, az)` and the line `sep 
 
 **Columns.** In the `where` lines under a cross the name of a component is its **column** (§ 4.4). The whole string is `len`, `bytes`, `count(P)`, as everywhere:
 under `[c] cross(name, year)` the name `c` is not a column (`len(c)` is an error), and a component called `len` makes `len` the column. An optional component (`y?`) is a column too, and its text is `""` when it is absent (`cross(a, y?)` with `where y = ""` keeps the
-concatenations without `y`); a component written twice or repeated (`cross(y, y)`) or `floating` has no column, and naming it is an error that says why. The column is the
-element the component gave, before the functions of the header, so the `where` lines name it after them too, and so does a `where(…)` anywhere in the header: right
-after the cross, or after a function as the `where` line written there (`cross(a, b) uppercase where(b = "1")` is `cross(a, b) uppercase` with the line `where b = "1"`,
-as under a set). A condition that names a column and the whole text (`where b > 1 or len > 4`) is
-checked on the concatenation, as in the candidate (§ 7.2); with functions in the header, which change the text, it is an error: split it with `and`.
+concatenations without `y`), and so is a `floating` one; a component written twice or repeated (`cross(y, y)`) has no column, and naming it is an error that says why.
+The words `sep` and `tail` are the separator and the tail of the concatenation, as in the candidate (§ 7.2). The column is the element the component gave, before the
+functions of the header, so the `where` lines name it after them too, and so does a `where(…)` anywhere in the header: right after the cross, or after a function as the
+`where` line written there (`cross(a, b) uppercase where(b = "1")` is `cross(a, b) uppercase` with the line `where b = "1"`, as under a set). A condition that names a
+column and the whole text (`where b > 1 or len > 4`) is checked on the concatenation, after the functions of the header if it has them, as in the candidate (§ 7.2);
+in a `where(…)` after a function it is an error: split it with `and`, or write it as a line.
+
+A cross is **the same set wherever it is**: the candidate, or a set that another set uses, they are composed by the same engine, with the same rules for every line and every
+column. Only the order of the elements can tell them apart, and two equal strings, which a set keeps once (§ 2.1).
 
 ```sets
 [name] {anna, bob, clara}
@@ -2756,7 +2760,7 @@ numbers still add up to what the sets compose). `len` counts **characters** here
   on `n` names nothing else; a prefix that can no longer have that many pieces is not completed (its candidates are left out), and the candidates are composed on the CPU.
 * **The separator and the tail.** The words `sep` and `tail` are the separator and the tail of the candidate, texts like a piece, however its `sep` and `tail` lines are
   written: `where tail = "" or sep = "-"` keeps the tail `!` only with the separator `-`. With `sep … at` (§ 7.1) `sep` is the separator of the `sep` lines, not the one of
-  `at`; a candidate of fewer than two pieces has no separator (`""`). They are always the words: a component called `sep` is written `[sep]` here. They are checked on the
+  `at` (`""` when every joint takes that of `at`); a candidate of fewer than two pieces has no separator (`""`). They are always the words: a component called `sep` is written `[sep]` here. They are checked on the
   finished candidate.
 
 ```sets
@@ -3012,7 +3016,7 @@ The warnings (`WARNING: …`) and the notes (`note: …`) are not errors: the fi
 | `sets: line N: 'X' contains itself` | `X` uses itself, directly or through other sets (`[a] {x} where in a`, `change(1, a)` in `a`, `[a] cross(b)` with `[b] cross(a)`, two sets that name each other in a condition): a set cannot contain itself |
 | `note: 'X' (union): its parts do not fit in the memory limit of N MB: read part after part, each one generated on the fly` | a note, not an error: the union is generated on the fly (§ 9.2) |
 | `note: 'X' (cross/permute): about N concatenations (~N MB in memory against a limit of N MB): not built, generated on the fly` | a note, not an error: the composite is generated on the fly (§ 5.4, § 9.2) |
-| `sets: line N: 'X': with functions in the header, a condition that names the column 'Y' cannot also talk about the whole text` | under a cross with functions, whose `where` lines hold after them (and a `where(…)` after a function, or of the candidate before them), a condition about a column and about the whole string at once: split it with `and` (§ 4.4) |
+| `sets: line N: 'X': with functions in the header, a condition that names the column 'Y' cannot also talk about the whole text` | in a `where(…)` after a function of a cross (or of the candidate before its functions), a condition about a column and about the whole string at once: split it with `and`, or write it as a `where` line, which is checked with the pieces at hand (§ 4.4) |
 | `sets: line N, column C: syntax error` under `["bad words"]` or `[=value]` | a name in brackets has no quotes and begins with a letter of any script, where it is declared and where it is cited (§ 1.4) |
 | `sets: line N, column C: syntax error` under `\q` | after `\` you can write only `n r t u \` or a punctuation mark |
 | `'anna' is not a value` | after a comparison a bare word is a name (a column, a piece, the other object of a pair): a text is written in quotes, `name = "anna"`, `value = "K"` (§ 4.2); the membership in a set is written `name in anna` |

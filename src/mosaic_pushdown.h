@@ -109,15 +109,13 @@ static int fx_sub_windows(ExpCtx *c, const char *s, const StepFns *x, const int 
     free(P); return 1;
 }
 
-/* ---- the bounds checked on every prefix of a concatenation: cross(...) followed by where, and the candidate with its where lines (mosaic_compose.h).
+/* ---- the bounds checked on every prefix of a concatenation: the candidate with its where lines, and a cross in memory, which is composed as the candidate (mosaic_compose.h).
  * The measures of the elements of the sets are computed once; the tables of an arrangement (CombArr) say what the pieces still to come can add. */
 typedef struct { long long *cur, *smin, *smax, sepv[WB_MAX], atv[WB_MAX]; const char *sep_s; int cap; } CombArr;   /* the measures of the prefix after each piece; the least / most that the pieces from i on (and the end) can still add; the separators (sep_s: that of the plain joints, atv: that of 'sep ... at') */
 typedef struct CombPrune {
     WBounds w; int nb; WBnd b[WB_MAX];
     long long **mv; int nsets;                    /* mv[j][e * nb + k]: measure k of element e of set j, then (from NEL[j] * nb) the least and the most of the set (NULL: set not used) */
     long long end[2 * WB_MAX];                    /* the least and the most that the end of every concatenation adds (the tails of the candidate) */
-    const StepFns *where; CombArr a;              /* a cross: the where (applied to the complete concatenations), the tables of the arrangement being generated */
-    long long nodes, budget; int abort; double outbytes, maxbytes;
 } CombPrune;
 static long long comb_pr_text(const CombPrune *pr, int k, const char *t) { return wb_measure0(&pr->b[k], t); }
 /* the bounds of the where wx that are sums over the pieces (utf8: every piece is whole UTF-8, otherwise only bytes add up; pd: how count cuts the text); 0 = none */
@@ -140,31 +138,11 @@ static void comb_prune_set(MosaicCtx *sx, CombPrune *pr, int j) {
     for (int q = 0; q < nb; q++) { lo[q] = NEL[j] ? LLONG_MAX : 0; hi[q] = 0; }
     for (int e = 0; e < NEL[j]; e++) for (int q = 0; q < nb; q++) { long long m = v[(size_t)e * nb + q] = comb_pr_text(pr, q, SET[j][e]); if (m < lo[q]) lo[q] = m; if (m > hi[q]) hi[q] = m; }
 }
-/* the first step of the composite x is only a where, and it has bounds that are sums over the pieces of the concatenation: its bounds and the measures of the elements (NULL: none) */
-static CombPrune *comb_prune_new(MosaicCtx *sx, int x, const CombSpec *cs) {
-    const Step *p = STEPS[x]; const StepFns *wx = cs->wstep;                           /* the 'where' lines under the header filter the concatenations themselves */
-    if (!wx) { wx = p ? p->fns : NULL; if (!wx || !wx->wx || !fns_only_where(wx) || p->rl || p->npops) return NULL; }
-    int utf8 = 1;                                                                     /* len and count add up over the pieces only if every piece is whole UTF-8 */
-    for (int k = 0; k < cs->nit && utf8; k++) {
-        const CItem *it = &cs->it[k];
-        if (it->set >= 0) { for (int e = 0; e < NEL[it->set] && utf8; e++) if (!hc_utf8_ok(SET[it->set][e])) utf8 = 0; }
-        else if (it->lit && !hc_utf8_ok(it->lit)) utf8 = 0;
-    }
-    for (int s = 0; s < cs->nsep && utf8; s++) if (!hc_utf8_ok(cs->sep[s])) utf8 = 0;
-    for (int s = 0; s < cs->natsep && utf8; s++) if (!hc_utf8_ok(cs->atsep[s])) utf8 = 0;
-    CombPrune *pr = (CombPrune *)xcalloc(1, sizeof *pr);
-    if (!comb_prune_bounds(pr, (const XN *)wx->wx, utf8, PART_DEF ? PART_DEF[x] : NULL)) { free(pr); return NULL; }
-    pr->where = wx; pr->nsets = NSETS; pr->mv = (long long **)xcalloc((size_t)NSETS + 1, sizeof(long long *));
-    for (int k = 0; k < cs->nit; k++) comb_prune_set(sx, pr, cs->it[k].set);
-    pr->budget = 50000000LL;                                                          /* prefixes visited: beyond this the bounds do not prune enough, and the usual plan decides */
-    pr->maxbytes = RAM_BUDGET ? (double)ram_room(sx) / 2.0 : 4e9;
-    return pr;
-}
 static void comb_arr_free(CombArr *a) { own_free(a->cur); own_free(a->smin); own_free(a->smax); memset(a, 0, sizeof *a); }
 static void comb_prune_done(CombPrune *pr) {
     if (!pr) return;
     if (pr->mv) for (int j = 0; j < pr->nsets; j++) free(pr->mv[j]);
-    free(pr->mv); comb_arr_free(&pr->a); free(pr);
+    free(pr->mv); free(pr);
 }
 /* the tables of an arrangement of npc pieces (piece i: an element of the set ps[i], or the text pl[i] when ps[i] < 0; opt[i]: it may be missing, NULL: none may), with the separator sep
  * between them (amask: the joints that take asep instead): the least and the most that the pieces from i on, their separators and the end add */
@@ -195,18 +173,3 @@ static int comb_prune_fits(const CombPrune *pr, const CombArr *a, int i, const l
     }
     return 1;
 }
-/* piece i (element e of set j, or the fixed text lit) has just been written after the prefix: its measures are added; 0 = no completion can pass, or the budget is spent */
-static int comb_prune_step(CombPrune *pr, const char *buf, size_t m, int i, int j, int e, const char *lit, const char *sep) {
-    if (pr->abort) return 0;
-    if (++pr->nodes > pr->budget) { pr->abort = 1; return 0; }
-    int nb = pr->nb > 0 ? pr->nb : 1; const long long *cin = pr->a.cur + (size_t)i * nb; long long *cout = pr->a.cur + (size_t)(i + 1) * nb;
-    for (int k = 0; k < pr->nb; k++) cout[k] = cin[k] + (j >= 0 ? pr->mv[j][(size_t)e * pr->nb + k] : comb_pr_text(pr, k, lit)) + (!sep ? 0 : (sep == pr->a.sep_s ? pr->a.sepv[k] : pr->a.atv[k]));
-    return wb_pre_ok(&pr->w, 0, buf, (int)m) && comb_prune_fits(pr, &pr->a, i + 1, cout);
-}
-/* a complete concatenation: it is kept only if it passes the where; beyond the memory room the attempt stops */
-static int comb_prune_leaf(MosaicCtx *sx, CombPrune *pr, const char *buf, size_t m) {
-    if (pr->abort || !fx_where_ok(sx, pr->where, buf)) return 0;
-    pr->outbytes += (double)m + 49.0; if (pr->outbytes > pr->maxbytes) { pr->abort = 1; return 0; }
-    return 1;
-}
-

@@ -170,6 +170,7 @@ static void pd_fns_where(MosaicCtx *sx, const StepFns *x, char *out, size_t cap)
         if (UNION_WHERE && UNION_WHERE[i] == x) { snprintf(out, cap, "set %d union where", i); return; }
         if (COMPOSITE && COMPOSITE[i] && COMPOSITE[i]->wstep == x) { snprintf(out, cap, "set %d composite where", i); return; }
         if (COMPOSITE && COMPOSITE[i] && COMPOSITE[i]->wcols == x) { snprintf(out, cap, "set %d composite columns", i); return; }
+        if (COMPOSITE && COMPOSITE[i] && COMPOSITE[i]->wmix == x) { snprintf(out, cap, "set %d composite columns and text", i); return; }
         if (i < sx->npkw) { int q = 0; for (const StepFns *w = (const StepFns *)sx->pkw[i]; w; w = w->wnext, q++) if (w == x) { snprintf(out, cap, "set %d pick where %d", i, q); return; } }
     }
     if (sx->filt_x == (const void *)x) snprintf(out, cap, "filters");
@@ -227,6 +228,7 @@ static void pd_comb(MosaicCtx *sx, FILE *o, const CombSpec *cs, int ind) {
     pd_ind(o, ind); fprintf(o, "composite: %s items=%d line=%d", cs->uni ? "union" : cs->perm ? "permute" : "cross", cs->nit, cs->lineno);
     if (cs->nodup) fprintf(o, " nodup=%d", cs->nodup);
     if (cs->sepexact) fprintf(o, " sepexact=%d", cs->sepexact);
+    if (cs->colsep) fprintf(o, " colsep=%d", cs->colsep);
     if (cs->perm) fprintf(o, " perm=%d", cs->perm);
     fputc('\n', o);
     for (int k = 0; k < cs->nit; k++) {
@@ -240,6 +242,7 @@ static void pd_comb(MosaicCtx *sx, FILE *o, const CombSpec *cs, int ind) {
     if (cs->nwu) { char r[32]; snprintf(r, sizeof r, "where line=%d", cs->wline); pd_units(o, ind + 1, r, cs->wu, cs->nwu); }
     if (cs->wstep) pd_fns(sx, o, cs->wstep, ind + 1, "wstep", 0);
     if (cs->wcols) pd_fns(sx, o, cs->wcols, ind + 1, "wcols", 0);
+    if (cs->wmix) pd_fns(sx, o, cs->wmix, ind + 1, "wmix", 0);
     if (cs->wn) pd_xn(sx, o, (const XN *)cs->wn, ind + 1, "where on n", 0, 0);
     for (int c = 0; c < cs->ncut; c++) {
         pd_ind(o, ind + 1); fprintf(o, "sep at line=%d: ", cs->atu[c].t->line); for (int s = 0; s < cs->natsep; s++) { if (s) fputs(", ", o); pd_str(o, cs->atsep[s]); } fputs(" at ", o); pd_strn(o, ut_s(&cs->atu[c]), (size_t)ut_n(&cs->atu[c])); fputc('\n', o);

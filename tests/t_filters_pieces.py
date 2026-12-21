@@ -166,7 +166,8 @@ hand('M3-a: a piece that contains the separator does not make it the separator (
 hand('M3-a: one piece has no separator; a set of tails named by sep and tail lines; sep in a list', '[a] {x}\n[b] {1}\n[t] {"", "!"}\n[candidate] cross(a, b?)\n  sep {"", "-"}\n  tail t\n  where sep in {"-"} or tail = "!"\n',
      ['x!', 'x1!', 'x-1', 'x-1!'])
 hand('M3-a: one piece has no separator, also in the first cell (whose separator is -)', '[a] {x}\n[b] {1}\n[candidate] cross(a, b?)\n  sep {"-", ""}\n  where sep = "-"\n', ['x-1'])
-hand('M3-a: with sep ... at, sep is the separator of the sep lines', '[a] {x}\n[b] {1}\n[candidate] cross(a, b)\n  sep {"-", "+"}\n  sep {"/"} at n = 2\n  where sep = "-"\n', ['x/1'])
+hand('M3-a: with sep ... at, sep is the separator of the sep lines; "" when every joint takes that of at (CD1)', '[a] {x}\n[b] {1}\n[candidate] cross(a, b)\n  sep {"-", "+"}\n  sep {"/"} at n = 2\n  where sep = ""\n', ['x/1'])
+hand('M3-a: with sep ... at, sep is the separator of the joints that do not take that of at', '[a] {x}\n[b] {1}\n[c] {2}\n[candidate] cross(a, b, c)\n  sep {"-", "+"}\n  sep {"/"} at pos = 1\n  where sep = "-"\n', ['x/1-2'])
 hand('M3-a: sep compared with a piece, len(sep), count(sep, P)', '[a] {x, -, ab}\n[b] {1}\n[candidate] cross(a, b)\n  sep {"", "-", "--"}\n  where a = sep or len(sep) = 2 and count(sep, in {"-"}) = 2\n', ['--1', 'x--1', '---1', 'ab--1'])
 hand('M3-a: the words, also when a component is called sep ([sep] is the set)', '[sep] {a, b}\n[x] {1}\n[candidate] cross([sep], x)\n  sep {"", "-"}\n  where [sep] = "a" and sep = "-"\n', ['a-1'])
 hand('the piece is the element after the functions of its set', '[a] uppercase {ab}\n[b] {x}\n[candidate] cross(a, b)\n  where a = "AB"\n', ['ABx'])
