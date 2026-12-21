@@ -26,12 +26,17 @@ def cl(x): return max(-10**15, min(10**15, x))                       # the bound
 def fdiv(x, d): return 0 if d == 0 else (abs(x) // abs(d)) * (1 if (x < 0) == (d < 0) else -1)     # L58: truncated toward zero, as in SQL
 def fmod(x, d): return 0 if d == 0 else x - d * fdiv(x, d)
 def fn1(k, a): return abs(a) if k == 'abs' else ((a > 0) - (a < 0) if k == 'sign' else (math.isqrt(a) if a > 0 else 0))      # L58: abs, sign, sqrt
-def fn2(k, a, b):                                                     # L58: greatest, least, mod(), power and ^
+def fn2(k, a, b):                                                     # L58: greatest, least, % and ^ (as case, % and ^)
     if k in ('greatest', 'least'): return max(a, b) if k == 'greatest' else min(a, b)
     if k == 'modf': return fmod(a, b)
     if b == 0 or a in (0, 1): return 1 if b == 0 else a
     if a == -1: return -1 if b % 2 else 1
     return 0 if b < 0 else cl(a ** b)
+
+def long_form(k, a, b):                                               # sign, greatest, least, mod() and power() are written as the language writes them
+    if k == 'sign': return '(case when %s > 0 then 1 when %s < 0 then -1 else 0 end)' % (a, a)
+    if k in ('greatest', 'least'): return '(case when %s %s %s then %s else %s end)' % (a, '>' if k == 'greatest' else '<', b, a, b)
+    return '(%s %s %s)' % (a, '%' if k == 'modf' else '^', b)
 
 def make_deck(rng):
     D = Deck(); D.name = 'cards'; D.copies = 1                  # 4.0: the picks are written in the short form: a cross pool has no copies
@@ -301,9 +306,8 @@ def wc(D, n, va='a', vb='b', cut=False):
             return '(%s)' % R(rewho(spec[1], w))
         return '(%sin {%s})' % (who, nq(g))
     if k in ('add', 'sub', 'mul', 'div', 'mod'): return '(%s %s %s)' % (R(n[1]), {'add': '+', 'sub': '-', 'mul': '*', 'div': '/', 'mod': '%'}[k], R(n[2]))
-    if k in ('abs', 'sign', 'sqrt'): return '%s(%s)' % (k, R(n[1]))
-    if k in ('greatest', 'least', 'modf', 'powf'): return '%s(%s, %s)' % ({'modf': 'mod', 'powf': 'power'}.get(k, k), R(n[1]), R(n[2]))
-    if k == 'pow': return '(%s ^ %s)' % (R(n[1]), R(n[2]))
+    if k in ('abs', 'sqrt'): return '%s(%s)' % (k, R(n[1]))
+    if k in ('sign', 'greatest', 'least', 'modf', 'pow', 'powf'): return long_form(k, R(n[1]), R(n[2]) if len(n) > 2 else None)
     if k == 'neg': return '(-(%s))' % R(n[1])
     if k == 'cmp': return '(%s %s %s)' % (R(n[2]), OPS[n[1]], R(n[3]))
     if k == 'inl':
@@ -329,9 +333,8 @@ def wd(D, n):
     if k == 'n': return 'n'
     if k == 'ncat': return 'nseg'
     if k in ('add', 'sub', 'mul', 'div', 'mod'): return '(%s %s %s)' % (R(n[1]), {'add': '+', 'sub': '-', 'mul': '*', 'div': '/', 'mod': '%'}[k], R(n[2]))
-    if k in ('abs', 'sign', 'sqrt'): return '%s(%s)' % (k, R(n[1]))
-    if k in ('greatest', 'least', 'modf', 'powf'): return '%s(%s, %s)' % ({'modf': 'mod', 'powf': 'power'}.get(k, k), R(n[1]), R(n[2]))
-    if k == 'pow': return '(%s ^ %s)' % (R(n[1]), R(n[2]))
+    if k in ('abs', 'sqrt'): return '%s(%s)' % (k, R(n[1]))
+    if k in ('sign', 'greatest', 'least', 'modf', 'pow', 'powf'): return long_form(k, R(n[1]), R(n[2]) if len(n) > 2 else None)
     if k == 'neg': return '(-(%s))' % R(n[1])
     if k == 'cmp': return '(%s %s %s)' % (R(n[2]), OPS[n[1]], R(n[3]))
     if k == 'and': return '(%s and %s)' % (R(n[1]), R(n[2]))
@@ -866,7 +869,7 @@ def run_case(seed):
         if cs is None: return (seed, 'skip', '')
         D, E = cs; text = case_text(D, E)
         p = os.path.join(WORK, 'c%d.txt' % seed); open(p, 'w').write(text)
-        r = subprocess.run([TOOL, '--sets', p, '--list', '100000000', '--quiet', '--threads', '1', '--pick-strict', '--pick-budget', '2000000000'] + EXTRA, capture_output=True, text=True, errors='replace', timeout=600)
+        r = subprocess.run([TOOL, '--sets', p, '--list', '100000000', '--threads', '1', '--pick-strict', '--pick-budget', '2000000000'] + EXTRA, capture_output=True, text=True, errors='replace', timeout=600)
         if r.returncode != 0: return (seed, 'FAIL', 'program error (code %d):\n%s\n--- file:\n%s' % (r.returncode, r.stderr[-800:], text))
         got = collections.Counter(l for l in r.stdout.split('\n') if l)
         exp, total, arr_ok, arr_all = reference(D, E)

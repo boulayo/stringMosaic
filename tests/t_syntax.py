@@ -273,21 +273,21 @@ same('E26: len not in a union', '[w] {a, bb, ccc, dddd} where(len not in {1} uni
 same('E26: under a cross, a set and a list', '[k] {1, 3}\n[w] {a, bb, ccc, dddd}\n[c] cross(w)\n  where len in k union {4}\n', ['a', 'ccc', 'dddd'])
 same('E26: the numbers of a set after its functions', '[k] {12, 3} left(1) only\n[w] {a, bb, ccc} where(len in k)\n', ['a', 'ccc'])
 err('E26: an element of the set that is not a number', '[k] {1, x}\n[w] {a} where(len in k)\n', "'w' names 'k' in a condition: 'x' (an element of it) is not a number")
-# ---- L58: the numeric expressions of SQL, on the integers: / and % toward zero, ^ and the functions abs, sign, mod, power, sqrt, greatest, least
+# ---- L58: the numeric expressions of SQL, on the integers: / and % toward zero, ^ and the functions abs and sqrt
 W58 = '[w] {a, abc, abcde, abcdefg} where(%s)\n'
 for cond, want in (('(len - 4) / 2 = -1', ['a']), ('(len - 4) % 2 = -1', ['a', 'abc']), ('(len - 8) % 3 = -1', ['a', 'abcdefg']), ('(len - 8) % -3 = -1', ['a', 'abcdefg']), ('(len - 6) % 4 = -1', ['a', 'abcde']),
-                   ('len / 0 = 0 and len % 0 = 0', ['a', 'abc', 'abcde', 'abcdefg']), ('abs(len - 4) = 1', ['abc', 'abcde']), ('sign(len - 3) = -1', ['a']),
-                   ('mod(len, 3) = 1', ['a', 'abcdefg']), ('mod(len - 4, 2) = -1', ['a', 'abc']), ('power(len, 2) = 25', ['abcde']), ('len ^ 2 = 9', ['abc']),
-                   ('sqrt(len) = 2', ['abcde', 'abcdefg']), ('sqrt(len - 4) = 0', ['a', 'abc']), ('greatest(len, 3) = 3', ['a', 'abc']), ('least(len, 3, 4) = len', ['a', 'abc']),
-                   ('power(len, -1) = 1', ['a']), ('power(-1, len) = -1', ['a', 'abc', 'abcde', 'abcdefg']), ('-2 ^ 2 = 4 and 2 * 3 ^ 2 = 18 and 2 ^ 3 ^ 2 = 64', ['a', 'abc', 'abcde', 'abcdefg']),
-                   ('power(len, 40) = 1000000000000 * 1000', ['abc', 'abcde', 'abcdefg']), ('(-len) ^ 3 = -27', ['abc']), ('abs(-len) = len and greatest(1) = 1', ['a', 'abc', 'abcde', 'abcdefg'])):
+                   ('len / 0 = 0 and len % 0 = 0', ['a', 'abc', 'abcde', 'abcdefg']), ('abs(len - 4) = 1', ['abc', 'abcde']),
+                   ('len % 3 = 1', ['a', 'abcdefg']), ('(len - 4) % 2 = -1', ['a', 'abc']), ('len ^ 2 = 25', ['abcde']), ('len ^ 2 = 9', ['abc']),
+                   ('sqrt(len) = 2', ['abcde', 'abcdefg']), ('sqrt(len - 4) = 0', ['a', 'abc']),
+                   ('len ^ -1 = 1', ['a']), ('(-1) ^ len = -1', ['a', 'abc', 'abcde', 'abcdefg']), ('-2 ^ 2 = 4 and 2 * 3 ^ 2 = 18 and 2 ^ 3 ^ 2 = 64', ['a', 'abc', 'abcde', 'abcdefg']),
+                   ('len ^ 40 = 1000000000000 * 1000', ['abc', 'abcde', 'abcdefg']), ('(-len) ^ 3 = -27', ['abc']), ('abs(-len) = len and sqrt(abs(-9)) = 3', ['a', 'abc', 'abcde', 'abcdefg'])):
     same('L58: ' + cond, W58 % cond, want)
-for cond, frag in (('2 ^ 50 > 0', 'line 1, column 38: number too large (the result exceeds 1e15)'), ('power(10, 16) > 0', 'line 1, column 36: number too large (the result exceeds 1e15)'),
-                   ('abs() = 1', 'abs(): an argument is missing'), ('abs(len, 1) = 1', 'abs(): too many arguments'), ('mod(len) = 1', 'mod(): an argument is missing'),
+for cond, frag in (('2 ^ 50 > 0', 'line 1, column 38: number too large (the result exceeds 1e15)'), ('10 ^ 16 > 0', 'line 1, column 39: number too large (the result exceeds 1e15)'),
+                   ('abs() = 1', 'abs(): an argument is missing'), ('abs(len, 1) = 1', 'abs(): too many arguments'), ('mod(len, 3) = 1', "unknown name 'mod'"), ('greatest(len, 3) = 3', "unknown name 'greatest'"),
                    ('abs(case when len > 2 then red else blue end) = 1', 'abs(): a number is expected'), ('len ^ = 1', 'syntax error')):
     err('L58: ' + cond, W58 % cond, frag)
 same('L58: the numbers of a function', '[w] rotate(-len / 2) only {abc}\n', ['cab'])
-same('L58: a pick: sign of a count', '[l] {A, B, C}\n[w] pick 2 from l\n  where sign(count(in {A}) - 1) = 0 and abs(sum(idx) - 4) <= 1\n', ['AB', 'BA', 'AC', 'CA'])
+same('L58: a pick: abs of a sum', '[l] {A, B, C}\n[w] pick 2 from l\n  where count(in {A}) = 1 and abs(sum(idx) - 4) <= 1\n', ['AB', 'BA', 'AC', 'CA'])
 same('L58: max and min stay the functions of a pick', '[l] {A, B, C}\n[w] pick 2 from l\n  where max(idx) = 3 and min(idx) = 2\n', ['BC', 'CB'])
 # ---- L9: the pairs of a pick, count(a, b, C), a before b; a property of an object is PROPERTY(a); pos(b) = pos(a) + 1: side by side
 DK9 = '[value] {A, K, Q}\n[suit] {h, d}\n[w] pick 3 from cross(value, suit)\n  where %s\n'

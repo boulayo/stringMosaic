@@ -62,7 +62,7 @@ static int nx_only_n(const XN *x) {
     if (!x) return 1;
     if (x->kind == X_CTX) return x->num == CV_N;
     if (x->kind != X_NUM && x->kind != X_CMP && x->kind != X_INL && x->kind != X_AND && x->kind != X_OR && x->kind != X_NOT && x->kind != X_IF && x->kind != X_NEG
-        && (x->kind < X_ADD || x->kind > X_MOD) && (x->kind < X_POW || x->kind > X_LEAST)) return 0;
+        && (x->kind < X_ADD || x->kind > X_MOD) && (x->kind < X_POW || x->kind > X_SQRT)) return 0;
     return nx_only_n(x->a) && nx_only_n(x->b) && nx_only_n(x->c);
 }
 static XN *xn_and(MosaicCtx *sx, XN *a, XN *b) { return a && b ? pe_bin(sx, X_AND, T_B, a, b) : a ? a : b; }     /* a and b (NULL: none) */

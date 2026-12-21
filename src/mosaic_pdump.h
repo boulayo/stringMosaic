@@ -88,8 +88,8 @@ static void pd_u128(FILE *o, const char *label, unsigned __int128 m) {      /* t
 
 /* ---- the expressions: XN (the conditions, the numeric arguments, the rules of the picks, the conditions on the pieces of a text) ---- */
 static const char *const PD_XK[] = { "NUM", "VAL", "ATTR", "CTX", "SET", "ADD", "SUB", "MUL", "DIV", "MOD", "NEG", "CMP", "INL", "AND", "OR", "NOT", "IF", "AGG", "AT", "PV", "NAME", "KEY",
-                                     "SPROP", "SPRED", "STRIN", "TCOUNT", "SEQ", "POW", "ABS", "SIGN", "SQRT", "GREATEST", "LEAST" };
-_Static_assert(sizeof PD_XK / sizeof *PD_XK == X_LEAST + 1, "PD_XK follows the enum of the XN nodes");
+                                     "SPROP", "SPRED", "STRIN", "TCOUNT", "SEQ", "POW", "ABS", "SQRT" };
+_Static_assert(sizeof PD_XK / sizeof *PD_XK == X_SQRT + 1, "PD_XK follows the enum of the XN nodes");
 static const char *const PD_XT[] = { "B", "N", "C", "S", "P" };
 static const char *const PD_OP[] = { "GE", "GT", "LE", "LT", "EQ", "NE" };
 static const char *const PD_CV[] = { "pos", "rpos", "n", "seg", "spos", "nseg", "sn", "idx" };

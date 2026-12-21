@@ -37,7 +37,7 @@ typedef struct { int pos, rpos, n, seg, spos, nseg, sn; } SlotCtx;              
 enum { CV_POS, CV_RPOS, CV_N, CV_SEG, CV_SPOS, CV_NSEG, CV_SN, CV_IDX };
 enum { T_B, T_N, T_C, T_S, T_P };                                  /* bool, number, category (attribute), object name, pair variable */
 enum { X_NUM, X_VAL, X_ATTR, X_CTX, X_SET, X_ADD, X_SUB, X_MUL, X_DIV, X_MOD, X_NEG, X_CMP, X_INL, X_AND, X_OR, X_NOT, X_IF, X_AGG, X_AT, X_PV, X_NAME, X_KEY, X_SPROP, X_SPRED, X_STRIN, X_TCOUNT, X_SEQ,
-       X_POW, X_ABS, X_SIGN, X_SQRT, X_GREATEST, X_LEAST };
+       X_POW, X_ABS, X_SQRT };
 enum { SP_LEN, SP_BYTES };
 #define SP_NUMV 50                                                     /* internal: the text as an integer number (a column of a cross compared with a number) */
 #define PE_COLW 1000                                                   /* who >= PE_COLW: the column (component) who - PE_COLW of a cross, under its 'where' */                                  /* the numeric properties of the text: len and bytes (the others, vowels, digits..., are sets: count(in vowels)) */
