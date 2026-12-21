@@ -192,7 +192,7 @@ scendono a 6 se vanno via i `…Ext` (SL28).
 
 ### 2.2 Dove lo stesso testo ha due significati
 
-#### SL1 · I doppioni: quando due stringhe uguali contano una volta sola
+#### SL1 · I doppioni: quando due stringhe uguali contano una volta sola (raccomando: lasciarla com'è)
 
 - **Che cos'è.** «Fondere» vuol dire tenere una sola copia di due stringhe uguali. Una candidata fusa si prova una volta, una non fusa due.
 - **Oggi.** Dipende da dove sta l'insieme, cioè dalla memoria libera e dalla grandezza dei file:
@@ -224,14 +224,14 @@ scendono a 6 se vanno via i `…Ext` (SL28).
   ripetono, come `{Anna, anna} lowercase`, è grande: lì si scrive `distinct`.
 - **Il codice.** La tabella dei doppioni resta solo per `distinct`. Un insieme usato come pezzo non ha più motivo di essere costruito in memoria prima
   di cominciare (EF2).
-- **Raccomando:** sì.
+- **Raccomando: no, lasciarla com'è.** Prima della misura qui c'era scritto «sì»; la misura mi ha fatto cambiare idea.
 - **Misura (2026-12-20): rallenta.** Con 4000 nomi scritti in modi diversi (`anna12`, `Anna12`, `ANNA12`) e `lowercase uppercase capitalize`, oggi
   in memoria le candidate sono 2931; senza fusione fra elementi diversi sono 6684, cioè 2,3 volte i tentativi. La generazione diventa più veloce, ma
   in una ricerca il costo sta nel provare ogni candidata. Con questa condizione SL1 così non si fa.
-- **Un'alternativa per il problema vero**, cioè che il risultato dipende dalla memoria libera: tenere la fusione in memoria come oggi, ma decidere
+- **Un'alternativa che ho scartato**, per il fatto che il risultato dipende dalla memoria libera: tenere la fusione in memoria come oggi, ma decidere
   «in memoria o al volo» con un limite fisso invece dell'80% della memoria libera. Per esempio 4 GB, salvo `--ram-budget`. Così lo stesso file dà le
-  stesse candidate su ogni macchina, con le impostazioni predefinite. Non rallenta e non tocca il linguaggio; da decidere.
-- **Che cosa penso sia meglio: lasciare SL1 com'è.**
+  stesse candidate su ogni macchina, con le impostazioni predefinite. Il perché è nell'ultimo punto sotto.
+- **Perché lasciarla com'è.**
   - **La fusione conviene:** in memoria costa poco, e risparmia tentativi, che in una ricerca sono la parte cara.
   - **Il risultato che dipende dalla memoria tocca solo due casi, e tutti e due hanno già la loro soluzione:**
     - **più macchine che si dividono il lavoro:** si dà a tutte lo stesso `--ram-budget`, come dice la guida;
@@ -239,7 +239,7 @@ scendono a 6 se vanno via i `…Ext` (SL28).
   - **Il limite fisso** risolverebbe solo il caso di chi confronta i conteggi su due PC, e su un PC con poca memoria libera potrebbe finirla. Non ne
     vale la pena.
 
-#### SL2 · Un `cross` si comporta allo stesso modo ovunque (deciso)
+#### SL2 · Un `cross` si comporta allo stesso modo ovunque (fatto il 2026-12-21, dentro CD1)
 
 - **Che cos'è.** Un `cross` può avere due ruoli:
   - **è la candidata**, se nessun altro insieme lo usa: i suoi componenti diventano i pezzi delle candidate, e il modulo compone ogni candidata senza
@@ -662,7 +662,8 @@ Sono idee da valutare dopo le decisioni sopra; nessuna è stimata nel codice.
 - **Raccomando:** sì. Toglie un'eccezione, e il mazzo si dichiara una volta e si usa in più pick.
 
 **G3 · `distinct` come passo**
-- È la parte «chi la vuole la scrive» di SL1: `{…} lowercase distinct` toglie i doppioni a quel punto della catena.
+- Era la parte «chi la vuole la scrive» di SL1: `{…} lowercase distinct` toglie i doppioni a quel punto della catena. Se SL1 resta com'è non serve,
+  perché in memoria i doppioni si tolgono già da soli.
 - Con SL19 la stessa parola sceglie il modo di `text` (`distinct = false`).
 
 ---
@@ -694,7 +695,8 @@ Le misure sono state fatte su 4 core virtuali condivisi: i rapporti valgono, i t
 - **Attenzione alla GPU.** Un pezzo generato al volo lo produce la CPU elemento per elemento; un `cross` in memoria lo decodifica la scheda. Va
   misurato sulla GPU prima di decidere.
 - **Proposta.** Con SL1 un `cross` che è solo un pezzo si genera sempre al volo.
-- **Raccomando:** sì, dopo SL1.
+- **Raccomando: no, se SL1 resta com'è** (prima c'era scritto «sì, dopo SL1»). Al volo i doppioni non si tolgono, quindi si proverebbero più
+  candidate, e in una ricerca provarle costa più che generarle. Quando un `cross` non entra in memoria il modulo lo genera già al volo da solo.
 
 **EF3 · La scrittura delle candidate, un byte alla volta**
 - **Che cos'è.** Per scrivere una candidata (`--out`, `--list`) il modulo guarda ogni byte, per mettere gli escape ai caratteri di controllo. Su un
@@ -842,9 +844,8 @@ un file.
 
   Restano da misurare la GPU, sulla tua macchina, e i file veri. Quando si fa CD1, queste forme vanno in `tests/bench.py` per il confronto prima e
   dopo.
-- **Il codice.** Da 350 a 450 istruzioni in meno.
-- **Raccomando:** sì. La misura toglie il rischio sulla velocità. Lo farei da solo, come passo suo, con le differenze 2, 3 e 4 di SL2 dentro.
-- **2026-12-21: fatto in parte. Il codice non è sceso, e la stima sopra era sbagliata.**
+- **Che cosa avevo raccomandato prima di farlo:** sì, con «da 350 a 450 istruzioni in meno». La stima era falsa.
+- **2026-12-21: fatto in parte, e resta com'è. Il codice non è sceso.**
   - **Che cosa è cambiato.**
     - Un `cross` costruito in memoria (usato da un altro insieme) lo compone il compositore della candidata, con il piano di quel `cross`. Il percorso in
       memoria del motore degli insiemi è tolto, con il suo taglio dei prefissi.
@@ -1002,7 +1003,7 @@ Rivisto il 2026-12-21 dopo la verifica (§ 0).
 2. **Il linguaggio, in una sola versione:** le voci di § 2 che approvi, con un solo `SG_MODEL` nuovo, la guida e lo strumento di conversione.
 3. **I pezzi interi** di § 2.4 come li decidi. Il risparmio grande è solo SL17 (circa 320 istruzioni); SL20 (circa 190), SL23 (300–330) e SL26 (circa
    135) se non li usi.
-4. **Il motore:** CD1 è fatta in parte, con SL2. Restano EF2, da misurare prima sulla GPU, ed EF5 (il 20% di un pick grande). EF6 si verifica solo
-   nel programma.
+4. **Il motore:** CD1 è fatta in parte, con SL2. Resta EF5 (il 20% di un pick grande). EF6 si verifica solo nel programma. EF2 cade se SL1
+   resta com'è.
 5. **Tolte**, perché la verifica ha tolto loro la base: EF4 (al più 1,3 volte), EF8, EF9 (al più 1,1 volte), CD3, CD4, CD5 e CD6 (da 0 a 40
    istruzioni l'una).
