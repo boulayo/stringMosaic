@@ -45,7 +45,8 @@ Per decidere basta rispondere con i codici. Ogni cambio del linguaggio porta con
   - CD2: sì;
   - fatti SL15, SL29 e CD2;
   - SL2: le differenze 2, 3 e 4 vanno fatte con CD1 (le ragioni sono nella voce). Aspetta la decisione su CD1, che ora è spiegata meglio in § 4.
-  - CD1: prima la misura. È fatta, ed è nella voce: il compositore non è mai più lento in modo apprezzabile. Aspetta la tua decisione.
+  - CD1: prima la misura. È fatta, ed è nella voce: il compositore non è mai più lento in modo apprezzabile.
+  - CD1 con SL2 dentro: fatto solo in parte. Che cosa è cambiato e perché il codice non è sceso è nella voce CD1.
 
 ---
 
@@ -764,6 +765,52 @@ un file.
   dopo.
 - **Il codice.** Da 350 a 450 istruzioni in meno.
 - **Raccomando:** sì. La misura toglie il rischio sulla velocità. Lo farei da solo, come passo suo, con le differenze 2, 3 e 4 di SL2 dentro.
+- **2026-12-21: fatto in parte. Il codice non è sceso, e la stima sopra era sbagliata.**
+  - **Che cosa è cambiato.**
+    - Un `cross` costruito in memoria (usato da un altro insieme) lo compone il compositore della candidata, con il piano di quel `cross`. Il percorso in
+      memoria del motore degli insiemi è tolto, con il suo taglio dei prefissi.
+    - SL2: le differenze 2, 3 e 4 sono sparite. Una colonna `floating`, `sep` e `tail` valgono come nella candidata. Una riga `where` che legge una
+      colonna e il testo dopo le funzioni è controllata dopo le funzioni, con i pezzi a disposizione. Un `cross` così si costruisce sempre in memoria:
+      generato al volo le sue funzioni si applicherebbero più tardi.
+    - Le colonne delle condizioni hanno numeri che non si spostano: `sep` è 0, `tail` è 1, l'insieme *s* è 2 + *s*. Questo ha corretto un bug che c'era
+      già. Una lista `{p, q}` dentro un `cross` diventa un insieme nascosto mentre i `cross` si costruiscono, e i numeri delle colonne della
+      candidata, fissati prima, finivano su un'altra colonna. Esempio: con `[c] cross(w, b)`, dove `w` contiene un `cross(a, {p, q})`, la riga
+      `where sep = "-" or b = "1"` perdeva tutte le candidate `…-2`.
+    - Nella candidata, limiti di lunghezza che nessuna stringa rispetta (`len >= 5 and len <= 3`, `len <= 0`) non danno più un errore: danno
+      nessuna candidata, come sotto un `cross`. Lo ha trovato la prova nuova `tests/fuzz_cross.py`.
+    - Con `sep … at`, quando tutte le giunture prendono il separatore di `at`, `sep` è `""`. Prima era il primo separatore delle righe `sep`, che
+      nella stringa non c'era: con `sep {"-", "+"}` e `sep {/} at n = 2`, `x/1` passava `where sep = "-"` ma niente passava `where sep = "+"`. Lo ha
+      trovato `tests/fuzz_cross.py` (al volo `sep` era già `""`).
+    - `SG_MODEL` 10: una ricerca salvata con la versione di prima riparte da capo.
+  - **Che cosa non è cambiato, e perché il codice non è sceso.** Dei cinque pezzi della tabella sopra ne ho sostituito uno solo, il più piccolo.
+    - L'insieme in memoria era l'unico vero doppione del compositore: circa 65 righe con il suo taglio dei prefissi.
+    - Per farlo comporre al compositore ne sono servite circa altrettante: lo scambio del piano, le colonne stabili, una copia nascosta per un
+      insieme che è obbligatorio in un pezzo e opzionale in un altro, le condizioni miste di SL2. Saldo: 169 righe aggiunte, 137 tolte.
+    - L'insieme al volo resta. Dà l'elemento numero k, e il compositore non sa farlo: percorre le combinazioni in ordine. Per toglierlo bisognerebbe
+      che il compositore lavorasse con più piani insieme (oggi legge il piano dal contesto) e che un insieme al volo leggesse le unità di un secondo
+      compositore. Tocca il ciclo più caldo del modulo per un risparmio stimato di 50–80 righe: non lo raccomando.
+    - La decodifica per la GPU resta. Non è un motore dei `cross`: decodifica la candidata sulla scheda video. Averla messa nella tabella è stato un
+      errore.
+    - La regola che sceglie resta: decide ancora se il `cross` della candidata diventa i suoi pezzi o un insieme (per i doppioni).
+  - **EF2 non è fatto.** Sulla GPU un pezzo generato al volo lo produce la CPU, elemento per elemento; un `cross` in memoria invece lo decodifica la
+    scheda. Per alcune forme la GPU andrebbe molto più piano: va misurato sulla tua macchina prima di decidere.
+  - **Verifiche.**
+    - `make test`, la batteria completa e i sanitizer (AddressSanitizer e UBSan) passano.
+    - Il corpus di 7805 file confrontato con la versione di prima: cambiano 6 file, tutti per i punti sopra (3 per SL2, errori che diventano
+      risultati; 2 per i limiti di lunghezza; 1 per `sep … at`).
+    - `tests/fuzz_cross.py`, nuova, nella batteria completa: `cross` casuali composti in tre modi (candidata, insieme, insieme al volo), 3000 casi su
+      3000 uguali con due semi diversi.
+  - **Velocità (CPU, `tests/bench.py`).** Un `cross` costruito in memoria è un po' più veloce (8 milioni di stringhe: da 1,17 a 1,00 s). Gli altri
+    casi sono uguali: le differenze del 10–25% che il primo giro segnava sono sparite ripetendo le misure in modo alternato (per esempio `chain`,
+    minimo 0,228 s contro 0,229 s su 15 prove). Il primo giro ha trovato un rallentamento vero, `cond_cross` (da 0,007 a 0,138 s): la tabella
+    dell'insieme era riservata per tutte le combinazioni prima delle condizioni. Corretto, ora 0,008 s.
+  - **Il programma che usa il modulo.** Con questo ramo compila senza avvisi. Quando ci porterai il modulo, alcune sue prove andranno aggiornate,
+    perché aspettano il comportamento vecchio:
+    - i file di prova con `boundaries = …` (SL29);
+    - il messaggio «text file not found» (BG10c);
+    - «min > max» che non è più un errore;
+    - l'insieme spento con un pick (BG5);
+    - il conteggio scritto come `about N` / `fewer than N` (BG6) e `--count --quiet` (BG10e), che il programma scrive per conto suo.
 
 **CD2 · Gli strumenti delle prove fuori dalla libreria (fatto il 2026-12-21)**
 - **Che cos'era.** `mosaic_pdump.h` (779 istruzioni) serve solo alle prove:
