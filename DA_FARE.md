@@ -45,6 +45,7 @@ Per decidere basta rispondere con i codici. Ogni cambio del linguaggio porta con
   - CD2: sì;
   - fatti SL15, SL29 e CD2;
   - SL2: le differenze 2, 3 e 4 vanno fatte con CD1 (le ragioni sono nella voce). Aspetta la decisione su CD1, che ora è spiegata meglio in § 4.
+  - CD1: prima la misura. È fatta, ed è nella voce: il compositore non è mai più lento in modo apprezzabile. Aspetta la tua decisione.
 
 ---
 
@@ -733,10 +734,36 @@ un file.
   - Nessuna funzione del linguaggio.
   - I doppioni restano come decidi per SL1: un insieme in memoria continua a fondere le stringhe uguali, perché è una proprietà dell'insieme, non
     del motore.
-  - Il rischio è sulla velocità di un caso solo. Un `cross` piccolo usato da un altro insieme oggi è costruito da un ciclo semplice; con il
-    compositore passa per un codice più generale. Lo misuro prima di cominciare: se rallenta, te lo dico e quel caso non cambia.
+  - Dove serve l'insieme intero (il pool di un pick, `in c`), l'insieme resta in memoria: cambia solo chi lo costruisce.
+- **La misura (2026-12-21).** Le stesse stringhe prodotte in due modi:
+  - dal compositore, con il `cross` come candidata;
+  - dal motore degli insiemi, con il `cross` usato da un altro insieme (`[z] cross(w)`, oppure `[d] cross(w, {.com})`).
+
+  Le stringhe sono le stesse nelle due forme: l'ho verificato con un'impronta che non dipende dall'ordine. Le candidate vanno su `/dev/null`, e
+  il tempo è il migliore di 2 prove (di 4 per le ultime due righe), su questa macchina con 4 core.
+
+  | caso | stringhe | compositore, 1 / 4 core | motore degli insiemi, 1 / 4 core | memoria |
+  |---|---:|---|---|---|
+  | `cross(a, b, c)`, 3 × 200 parole | 8 000 000 | 0,17 / 0,19 s | 1,17 / 0,98 s | 14 / 387 MB |
+  | con un componente opzionale e uno `floating` | 24 080 000 | 0,64 / 0,61 s | 3,48 / 2,97 s | 14 / 1 350 MB |
+  | con tre separatori | 24 000 000 | 0,56 / 0,55 s | 4,18 / 3,40 s | 14 / 1 379 MB |
+  | seguito da `.com` | 8 000 000 | 0,37 / 0,36 s | 1,38 / 0,96 s | 14 / 387 MB |
+  | generato al volo (32 MB di memoria) | 8 000 000 | 0,25 / 0,20 s | 0,85 / 0,23 s | 14 / 14 MB |
+  | con condizioni su una colonna e sul testo intero | 114 743 | 0,02 s | 0,02 s | 14 / 14 MB |
+  | un `cross` di 30 × 30 seguito da un file di 20 000 righe | 18 000 000 | 0,65 / 0,69 s | 0,62 / 0,61 s | 14 / 14 MB |
+  | lo stesso, con il file per primo | 18 000 000 | 0,34 / 0,34 s | 0,40 / 0,37 s | 14 / 14 MB |
+
+  Che cosa dice:
+  - il compositore non è mai più lento in modo apprezzabile. Nelle ultime due righe le forme si equivalgono: una volta vince l'una, una volta
+    l'altra, di non più del 15%;
+  - quando un `cross` grande è usato da un altro insieme, oggi costa da 3 a 7 volte il tempo e da 25 a 100 volte la memoria. È quello che CD1,
+    insieme a EF2, toglie;
+  - il rischio che temevo, un `cross` piccolo che con il compositore diventa più lento, non si vede.
+
+  Restano da misurare la GPU, sulla tua macchina, e i file veri. Quando si fa CD1, queste forme vanno in `tests/bench.py` per il confronto prima e
+  dopo.
 - **Il codice.** Da 350 a 450 istruzioni in meno.
-- **Raccomando:** sì, come ultimo passo grande, da solo, dopo le voci del linguaggio. Le differenze 2, 3 e 4 di SL2 le farei insieme a CD1.
+- **Raccomando:** sì. La misura toglie il rischio sulla velocità. Lo farei da solo, come passo suo, con le differenze 2, 3 e 4 di SL2 dentro.
 
 **CD2 · Gli strumenti delle prove fuori dalla libreria (fatto il 2026-12-21)**
 - **Che cos'era.** `mosaic_pdump.h` (779 istruzioni) serve solo alle prove:
