@@ -1,6 +1,6 @@
 # Revisione del linguaggio di StringMosaic: che cosa decidere e che cosa cambiare
 
-Aggiornato al 2026-12-20 · StringMosaic 0.17.1 con le correzioni di questo ramo · ramo `language-review`.
+Aggiornato al 2026-12-21 · StringMosaic 0.17.1 con le correzioni di questo ramo · ramo `language-review`.
 
 Questo file esiste solo su questo ramo. Raccoglie quello che la revisione ha trovato e le proposte per semplificare il linguaggio e il codice:
 - § 1: i bug;
@@ -41,6 +41,10 @@ Per decidere basta rispondere con i codici. Ogni cambio del linguaggio porta con
   - SL13: `tail` resta;
   - SL15: come proposto, ma restano `sqrt`, `first`, `last`: vanno via `mod`, `power`, `sign`, `greatest`, `least`;
   - SL29: come proposto.
+- 2026-12-21:
+  - CD2: sì;
+  - fatti SL15, SL29 e CD2;
+  - SL2: le differenze 2, 3 e 4 vanno fatte con CD1 (le ragioni sono nella voce). Aspetta la decisione su CD1, che ora è spiegata meglio in § 4.
 
 ---
 
@@ -92,8 +96,8 @@ Il linguaggio è cresciuto aggiungendo casi, e oggi ha due problemi. Il primo: l
 
 ### 2.1 Le parole del linguaggio (SL7)
 
-**Oggi.** Il linguaggio ha 108 parole, più 12 nomi di insiemi predefiniti (`vowels`, `consonants`, `letters`, `digits`, `symbols`, `spaces` e le loro
-versioni `…Ext`).
+**Oggi.** Il linguaggio aveva 108 parole (100 dopo SL15 e SL29, che la tabella conta già), più 12 nomi di insiemi predefiniti (`vowels`,
+`consonants`, `letters`, `digits`, `symbols`, `spaces` e le loro versioni `…Ext`).
 
 | gruppo | quante | le parole |
 |---|---:|---|
@@ -103,14 +107,14 @@ versioni `…Ext`).
 | partizioni | 4 | `classes units extract drop` |
 | misure nelle condizioni | 9 | `len bytes idx n pos seg spos sn nseg` |
 | funzioni dei pick | 18 | `count sum min max groups values run disjoint first last adjacent ascending descending pattern per circular segment strict` |
-| funzioni numeriche | 7 | `abs sign mod power sqrt greatest least` |
-| argomenti di `text(…)` | 8 | `boundaries any words max_words views flow flow_accents exact` |
+| funzioni numeriche | 2 | `abs sqrt` |
+| argomenti di `text(…)` | 5 | `max_words views flow flow_accents exact` |
 
 **Le proposte per ridurle**, che sono le voci di § 2.3 e § 2.4 viste dal lato delle parole:
 
 | | che cosa | parole in meno | si perde |
 |---|---|---:|---|
-| **decise** | cinque funzioni che sono un'altra scrittura (SL15): `mod power sign greatest least` | 5 | niente |
+| **fatte** | cinque funzioni che sono un'altra scrittura (SL15): `mod power sign greatest least` | 5 | niente |
 | | `boundaries any words` (SL29): i confini di parola li dà già `max_words` | 3 | niente |
 | **raccomandate** | le partizioni (SL17): `classes units extract drop` | 4 | le modifiche che dipendono dal posto |
 | | `disjoint` (SL18) | 1 | la scrittura corta per tre o più condizioni |
@@ -118,7 +122,8 @@ versioni `…Ext`).
 | | le viste di `text`: `views flow flow_accents exact` | 4 | il testo in minuscolo senza punteggiatura (si prepara prima il file) |
 | | `pattern` (SL26), `directions both` (SL14), `mirror double interleave` | 6 | poco |
 
-Con le prime due fasce le parole scendono da 108 a 95; con la terza fino a 80. I 12 nomi predefiniti scendono a 6 se vanno via i `…Ext` (SL28).
+Con le voci fatte le parole sono scese da 108 a 100; con le raccomandate scendono a 95, con la terza fascia fino a 80. I 12 nomi predefiniti
+scendono a 6 se vanno via i `…Ext` (SL28).
 `tail` resta (SL13), e restano `groups`, `values`, `run`, `circular`: le loro forme lunghe sono troppo lunghe (SL18).
 
 **Raccomando:** le prime due fasce; la terza voce per voce, secondo che cosa usi.
@@ -198,6 +203,11 @@ Con le prime due fasce le parole scendono da 108 a 95; con la terza fino a 80. I
   - per la 5 un motore solo (CD1).
 - **Il codice.** È la premessa di CD1, che toglie da 350 a 450 istruzioni.
 - **Raccomando:** sì.
+- **2026-12-21: va fatta con CD1.** Le differenze 2, 3 e 4 chiedono che un `cross` usato da un altro insieme sappia, per ogni elemento, da quale
+  componente viene ogni pezzo, anche dopo le funzioni e con i componenti `floating`. Il compositore della candidata lo sa già; il motore degli
+  insiemi no. Insegnarlo al motore degli insiemi vuol dire scrivere codice che CD1 poi toglie. L'ho provato per la più semplice, la 4: ammettere
+  `sep` nelle condizioni di un insieme non basta, perché il motore degli insiemi dà un risultato sbagliato. Con `[c] cross(a, b)`, `sep {"", "-"}`
+  e `where sep = "-" or a = "x"`, mancano `y-1` e `y-2`.
 
 #### SL3 · Quando vale la riga `where`
 
@@ -392,7 +402,7 @@ Ho tolto due voci dell'elenco di prima:
   - due casi rari danno apposta la stessa candidata due volte.
 - **Raccomando:** tenerla, a meno che tu non la usi mai (2 parole e 35 istruzioni).
 
-#### SL15 · Funzioni che sono un'altra scrittura (deciso)
+#### SL15 · Funzioni che sono un'altra scrittura (fatto il 2026-12-21)
 
 Vanno via cinque funzioni, tutte verificate:
 
@@ -405,18 +415,23 @@ Vanno via cinque funzioni, tutte verificate:
 
 Restano `abs`, `sqrt`, `first`, `last` e `adjacent`. Codice: circa 25 istruzioni e cinque parole in meno.
 
+**Fatto.** Le cinque parole sono nomi sconosciuti (`unknown name 'mod'`). `%` e `^` restano operatori. La guida dice come si scrive il più
+grande di due numeri, e le prove casuali dei pick scrivono queste funzioni nelle loro forme lunghe.
+
 #### SL16 · Una virgoletta attaccata a una lettera
 
 - **Oggi.** Una `"` subito dopo una lettera o una cifra non apre un testo: `{5"}` è il testo `5"`.
 - **La proposta.** Una `"` apre sempre un testo, e il carattere si scrive `\"`. È un'eccezione in meno nel lessico.
 - **Raccomando:** sì. È piccola: la terrei solo se scrivi spesso misure in pollici.
 
-#### SL29 · I confini di parola di `text(…)` (deciso)
+#### SL29 · I confini di parola di `text(…)` (fatto il 2026-12-21)
 
 - **Oggi.** `boundaries = words` prende solo le sottostringhe che cominciano e finiscono a un confine di parola; `max_words = K` aggiunge «al più K
   parole» e implica `boundaries = words`; `boundaries = any` è il valore predefinito.
 - **La proposta.** I confini di parola si chiedono con `max_words`, che accetta anche `all`. Via `boundaries`, `any`, `words`.
 - **Raccomando:** sì.
+- **Fatto.** `text(f.txt, max = 12, max_words = all)` è il vecchio `boundaries = words`; senza `max_words` si prendono tutte le sottostringhe. Le
+  strutture costruite sono identiche a prima. Se SL4 toglie `all`, qui si scriverà un numero grande.
 
 ### 2.4 Pezzi interi: tenere, ridurre o togliere
 
@@ -546,7 +561,7 @@ Spegne un insieme senza cancellarlo; BG5 l'ha corretto. **Raccomando:** tenerlo.
 
 | | che cosa | istruzioni in meno | si perde |
 |---|---|---:|---|
-| **deciso** | cinque funzioni che sono un'altra scrittura (SL15), `boundaries` (SL29) | 40 | niente |
+| **fatto** | cinque funzioni che sono un'altra scrittura (SL15), `boundaries` (SL29) | 40 | niente |
 | **toglierei** | le partizioni (SL17) | 400…450 | le modifiche che dipendono dal posto, `units` |
 | | `disjoint` (SL18), `idx` sugli insiemi (SL27) | 40 | la scrittura corta di `disjoint` con tre o più condizioni |
 | **solo se non li usi** | la union letta parte dopo parte (SL20) | 250…350 | più file grandi in un posto, senza unirli prima |
@@ -669,55 +684,138 @@ Le misure sono state fatte su 4 core virtuali condivisi: i rapporti valgono, i t
 
 ## 4. Meno codice senza toccare il linguaggio
 
+Ogni voce dice che cosa comporta (il lavoro, i rischi, che cosa cambia per chi scrive i file) e che cosa si perde. Nessuna cambia come si scrive
+un file.
+
 **CD1 · Un solo motore per il `cross`**
-- **Oggi.** Il `cross` è realizzato quattro volte:
-  - come insieme in memoria (162 istruzioni);
-  - come insieme generato al volo (74);
-  - come candidata composta pezzo per pezzo (456);
-  - come decodifica per la GPU (204);
-  - più la regola che sceglie fra i primi tre (140).
+- **Che cos'è.** Il motore è il codice che, da `cross(a, b, c)`, produce le stringhe «un elemento di `a`, poi uno di `b`, poi uno di `c`», con i
+  separatori, le code e le condizioni.
+- **Oggi.** I motori sono quattro, più la regola che sceglie fra i primi tre:
 
-  Sono nati per motivi diversi (un insieme deve poter dare «l'elemento numero k», la candidata va tagliata in unità, la GPU decodifica un indice), ma
-  fanno lo stesso lavoro.
-- **Proposta.** Un motore solo, dopo SL2.
-- **Guadagno.** Da 350 a 450 istruzioni.
-- **Rischio.** Alto: l'ordine delle candidate e le firme.
-- **Raccomando:** dopo SL1 e SL2.
+  | motore | quando lavora | istruzioni |
+  |---|---|---:|
+  | il compositore | il `cross` è la candidata | 456 |
+  | l'insieme in memoria | un altro insieme usa il `cross`, e il `cross` entra in memoria | 162 |
+  | l'insieme al volo | come sopra, ma il `cross` non entra in memoria | 74 |
+  | la decodifica per la GPU | le candidate si provano sulla scheda video | 204 |
+  | la regola che sceglie fra i primi tre | sempre, quando il file è letto | 140 |
 
-**CD2 · Gli strumenti delle prove fuori dalla libreria**
-- **Oggi.** `mosaic_pdump.h` (779 istruzioni, il 5,5% del codice compilato) serve solo alle prove: stampa le strutture interne e raccoglie il corpus.
-  Oggi è dentro la libreria che ogni programma include.
-- **Proposta.** Compilarlo solo nello strumento delle prove.
-- **Raccomando:** sì. Nessun comportamento cambia.
+  Il compositore è il più completo:
+  - scarta un prefisso appena una condizione è già falsa;
+  - sa da quale insieme viene ogni pezzo, quindi conosce le colonne, `sep`, `tail` e i componenti `floating`;
+  - divide il lavoro fra i core e riprende da un punto salvato.
+
+  I due motori degli insiemi sono nati prima e fanno meno.
+- **Il problema.**
+  - Le differenze 2, 3 e 4 di SL2 vengono da qui: lo stesso `cross` dà un risultato come candidata e un errore come insieme.
+  - Una correzione va fatta in più posti: BG1 e BG4 erano proprio questo.
+  - La velocità dipende dal motore scelto: un `cross` di 3 × 200 parole usato da un altro insieme costa 0,68 s e 384 MB su un core solo, prima della
+    prima candidata (EF2).
+- **La proposta.** Resta un motore solo, il compositore, che sa fare due cose:
+  - percorrere tutte le combinazioni: per le candidate, come oggi, e per riempire un insieme in memoria;
+  - dare la combinazione numero k: per un insieme al volo e per la GPU (le stesse tabelle per tutti e due).
+
+  La regola che sceglie si riduce a una domanda: il `cross` è la candidata, o un insieme che un altro usa?
+- **Che cosa comporta.**
+  - **SL2 si risolve da sé.** Le colonne di un componente `floating`, le condizioni che mescolano una colonna e il testo intero, `sep` e `tail`
+    valgono ovunque come nella candidata. Farlo prima, nel motore vecchio, vuol dire scrivere codice che CD1 poi toglie. L'ho provato per `sep`:
+    ammettere la parola nelle condizioni di un insieme non basta, perché il motore vecchio dà un risultato sbagliato. Con `[c] cross(a, b)`,
+    `sep {"", "-"}` e `where sep = "-" or a = "x"`, mancano `y-1` e `y-2`.
+  - **EF2 viene con lo stesso lavoro:** un `cross` che è solo un pezzo si genera al volo, su tutti i core.
+  - **Un nuovo `SG_MODEL`:** una ricerca salvata con la versione di prima riparte da capo.
+  - **L'ordine può cambiare:** l'ordine degli elementi di un `cross` usato da un altro insieme, e con lui l'ordine delle candidate che lo usano. Gli
+    elementi restano gli stessi.
+  - **È il lavoro più grande e più rischioso dell'elenco,** perché tocca il cuore del modulo. Si verifica in tre modi:
+    - il corpus di 7805 file, con le stesse candidate prima e dopo (ordine a parte);
+    - le prove casuali;
+    - le misure di velocità prima e dopo, sui file grandi.
+- **Che cosa si perde.**
+  - Nessuna funzione del linguaggio.
+  - I doppioni restano come decidi per SL1: un insieme in memoria continua a fondere le stringhe uguali, perché è una proprietà dell'insieme, non
+    del motore.
+  - Il rischio è sulla velocità di un caso solo. Un `cross` piccolo usato da un altro insieme oggi è costruito da un ciclo semplice; con il
+    compositore passa per un codice più generale. Lo misuro prima di cominciare: se rallenta, te lo dico e quel caso non cambia.
+- **Il codice.** Da 350 a 450 istruzioni in meno.
+- **Raccomando:** sì, come ultimo passo grande, da solo, dopo le voci del linguaggio. Le differenze 2, 3 e 4 di SL2 le farei insieme a CD1.
+
+**CD2 · Gli strumenti delle prove fuori dalla libreria (fatto il 2026-12-21)**
+- **Che cos'era.** `mosaic_pdump.h` (779 istruzioni) serve solo alle prove:
+  - stampa le strutture interne (`--parse-dump`, `--parse-ast`);
+  - raccoglie il corpus.
+
+  Stava dentro la libreria che ogni programma include.
+- **Che cosa è cambiato.**
+  - Si compila solo con `MOSAIC_TESTING`. Lo strumento `stringmosaic` lo ha: Makefile e CMake lo compilano con una sua copia del modulo.
+  - La libreria non lo ha, e il suo codice è più piccolo del 5,5% (31 KB).
+  - Con `make -j` le due compilazioni vanno in parallelo, quindi il tempo non cambia.
+- **Per il programma che usa il modulo,** quando lo aggiorni: se le sue prove usano `--parse-dump`, `--parse-ast` o il corpus attraverso il modulo,
+  la sua compilazione per le prove aggiunge `-DMOSAIC_TESTING`. Il programma normale non cambia.
+- **Che cosa si perde.** Niente.
 
 **CD3 · I passi delle funzioni**
-- **Oggi.** Ogni passo della catena delle funzioni porta i campi di tutte le funzioni, e l'espansione chiama a ogni passo sia il percorso vecchio sia il
-  nuovo.
-- **Proposta.** Un codice di operazione e una scelta sola.
-- **Guadagno.** Da 100 a 150 istruzioni.
-- **Raccomando:** sì.
+- **Che cos'è.** Le funzioni scritte dopo un insieme (`[a] {abc} uppercase left(2)`) sono una catena di passi. L'espansione li applica uno dopo
+  l'altro a ogni elemento.
+- **Oggi.**
+  - Ogni passo è una struttura con i campi di tutte le funzioni (`remove`, `swap`, `change`, `case`, `substring`, `repeat`, `insert`, `rotate`…,
+    circa 25 campi), e ne usa uno o due.
+  - L'espansione, a ogni passo, guarda tutti i campi in un ordine fisso. Per le funzioni che danno una stringa sola passa anche per un secondo
+    percorso, quello di `[@renders]`.
+- **La proposta.** Ogni passo dice quale funzione è (un codice) e porta solo i suoi argomenti; l'espansione sceglie con uno `switch`.
+- **Che cosa comporta.**
+  - Riscrivere la parte dei passi in tre file: l'intestazione, i passi e l'espansione.
+  - Le uscite restano identiche, e si verifica sul corpus: stessi elementi, nello stesso ordine.
+  - Una funzione nuova si aggiunge in un posto invece che in tre.
+- **Che cosa si perde.** Niente. La velocità si misura prima e dopo.
+- **Il codice.** Da 100 a 150 istruzioni in meno.
+- **Raccomando:** sì, dopo le voci del linguaggio che toccano le funzioni (SL4, SL17), così si riscrive una volta sola.
 
 **CD4 · Una tabella delle parole**
-- **Oggi.** Le parole stanno in sei tabelle (lessico, intestazione, funzioni a una stringa, condizioni, funzioni numeriche, posizioni). Una funzione
-  nuova tocca da 3 a 7 punti.
-- **Proposta.** Una tabella sola.
-- **Guadagno.** Da 50 a 80 istruzioni.
-- **Raccomando:** sì, dopo la riduzione delle parole.
+- **Che cos'è.** Le parole del linguaggio (`uppercase`, `count`, `len`, `max_words`…) e quello che il modulo sa di ognuna: dove vale, quanti
+  argomenti prende, quale codice la esegue.
+- **Oggi.** Queste informazioni stanno in cinque tabelle:
+  - il lessico;
+  - le funzioni dell'intestazione;
+  - le funzioni a una stringa;
+  - le funzioni delle condizioni;
+  - le misure.
+
+  Togliere o aggiungere una parola tocca da 3 a 7 punti.
+- **La proposta.** Una tabella sola, con una riga per parola.
+- **Che cosa comporta.** Riscrivere il modo in cui i lettori consultano le parole. I messaggi d'errore restano gli stessi.
+- **Che cosa si perde.** Niente.
+- **Il codice.** Da 50 a 80 istruzioni in meno.
+- **Raccomando:** sì, dopo aver deciso quali parole togliere, così la tabella si scrive una volta, con le parole che restano.
 
 **CD5 · Gli argomenti letti una volta**
-- **Oggi.** L'albero sintattico ridà a ogni argomento il suo testo, che sei funzioni rileggono.
-- **Proposta.** Un albero con gli argomenti già tipizzati.
-- **Guadagno.** Circa 150 istruzioni.
-- **Raccomando:** sì.
+- **Che cos'è.** Gli argomenti delle funzioni dell'intestazione: `left(3)`, `text(f.txt, max = 8)`, `replace({a => 4})`.
+- **Oggi.** Gli argomenti sono letti due volte:
+  - il lettore della sintassi li legge e ne fa un albero, in cui ogni argomento ha già il suo tipo (un numero, un testo, una lista);
+  - poi il costruttore dell'intestazione riprende il testo di ogni argomento e lo rilegge da capo con sei funzioni sue (un numero, un testo senza
+    virgolette, `all`, un nome, una lista, un percorso).
+- **La proposta.** Il costruttore legge direttamente l'albero.
+- **Che cosa comporta.** Riscrivere la lettura degli argomenti in `mosaic_header.h`. Qualche messaggio d'errore può indicare una colonna diversa.
+- **Che cosa si perde.** Niente.
+- **Il codice.** Circa 150 istruzioni in meno.
+- **Raccomando:** sì, insieme a CD4.
 
 **CD6 · `left`, `right`, `repeat`, `replace` scritte due volte**
-- **Oggi.** Una versione per gli insiemi, una per `[@renders]`.
-- **Proposta.** Una sola.
-- **Guadagno.** Circa 30 istruzioni.
+- **Che cos'è.** Queste quattro funzioni hanno due versioni:
+  - quella degli insiemi, che accetta anche un intervallo (`left(1..3)` dà tre varianti);
+  - quella a una stringa, per `[@renders]`.
+
+  Oggi `left(3)` di un insieme passa per la prima, e `[@renders]` deve tradurre il passo nella seconda.
+- **La proposta.** Con un numero solo, l'intestazione scrive la funzione direttamente nella versione a una stringa, come fa già per `replace`.
+  La versione degli insiemi resta per gli intervalli, e la traduzione di `[@renders]` sparisce.
+- **Che cosa comporta.** Un cambio piccolo nell'intestazione e in `[@renders]`. Le uscite restano identiche.
+- **Che cosa si perde.** Niente.
+- **Il codice.** Circa 30 istruzioni in meno.
 - **Raccomando:** sì.
 
 **CD7 · Resti mai usati**
-- **Che cosa:** `PE_WORDCH`, `PK_COMBINE`, `PK_SEP`, `CV_RPOS`.
+- **Che cosa sono.** `PE_WORDCH`, `PK_COMBINE` e `PK_SEP`: nomi definiti che nessuna parte del codice usa. `CV_RPOS`, che avevo messo nella lista,
+  invece serve: è la posizione contata dalla fine di `last(…)`.
+- **Che cosa comporta.** Toglierli. Le uscite restano identiche.
+- **Che cosa si perde.** Niente.
 - **Raccomando:** toglierli.
 
 **CD8 · Codice che le prove rapide non eseguono mai**
@@ -730,6 +828,8 @@ Le misure sono state fatte su 4 core virtuali condivisi: i rapporti valgono, i t
   - la traccia degli hash;
   - la pila grande per un elemento lungo;
   - `sep … at` oltre 64 pezzi.
+- **Che cosa comporta.** Solo prove nuove: il codice non cambia. Un errore in queste funzioni oggi si scoprirebbe solo usandole.
+- **Che cosa si perde.** Niente: le prove rapide durano qualche secondo in più.
 - **Raccomando:** aggiungere le prove.
 
 ---
@@ -738,7 +838,7 @@ Le misure sono state fatte su 4 core virtuali condivisi: i rapporti valgono, i t
 
 1. **Le correzioni che non toccano il linguaggio** (i bug sono fatti):
    - EF1, EF3 ed EF7, che sono veloci;
-   - CD2, CD6 e CD7.
+   - CD6 e CD7 (CD2 è fatta).
 2. **Il linguaggio, in una sola versione:** le voci di § 2 che approvi, con un solo `SG_MODEL` nuovo, la guida e lo strumento di conversione.
 3. **I pezzi interi** di § 2.4 come li decidi, e CD3, CD4 e CD5.
-4. **Il motore:** CD1 con EF2, poi EF4, EF8, EF9, EF5 ed EF6.
+4. **Il motore:** CD1 con le differenze 2, 3 e 4 di SL2 ed EF2, poi EF4, EF8, EF9, EF5 ed EF6.
