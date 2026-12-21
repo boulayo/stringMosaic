@@ -16,7 +16,7 @@ text = open(DOC, encoding='utf-8').read()
 blocks = re.findall(r'```(where)\n(.*?)```', text, re.S)                 # (the ```sets blocks of the guide are checked by t_examples.py)
 ok = bad = 0
 def run(path, extra=()):
-    return subprocess.run([TOOL, '--sets', path, '--quiet', '--pick-strict'] + list(extra), capture_output=True, text=True, errors='replace', timeout=300)
+    return subprocess.run([TOOL, '--sets', path, '--pick-strict'] + list(extra), capture_output=True, text=True, errors='replace', timeout=300)
 def run_case(i, kind, src, empty):
     global ok, bad
     p = os.path.join(W, 'b%s.txt' % i); open(p, 'w').write(src)

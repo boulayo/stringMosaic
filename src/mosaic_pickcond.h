@@ -112,8 +112,8 @@ static long long pe_xobj(const XN *n, const XEnv *e) {
     case X_KEY: { int t = n->who == 1 ? e->A : (n->who == 2 ? e->B : e->cur); return n->key[t]; }
     case X_CTX: { const SlotCtx *c = n->who == 1 ? e->ca : (n->who == 2 ? e->cb : e->cc); int t = n->who == 1 ? e->A : (n->who == 2 ? e->B : e->cur); return pe_ctxval((int)n->num, c, t); }
     case X_SET: { int t = n->who == 1 ? e->A : (n->who == 2 ? e->B : e->cur); return ts_has(n->set, t); }
-    case X_ADD: case X_SUB: case X_MUL: case X_DIV: case X_MOD: case X_POW: case X_GREATEST: case X_LEAST: return pe_arith(n->kind, pe_xobj(n->a, e), pe_xobj(n->b, e));
-    case X_ABS: case X_SIGN: case X_SQRT: return pe_arith(n->kind, pe_xobj(n->a, e), 0);
+    case X_ADD: case X_SUB: case X_MUL: case X_DIV: case X_MOD: case X_POW: return pe_arith(n->kind, pe_xobj(n->a, e), pe_xobj(n->b, e));
+    case X_ABS: case X_SQRT: return pe_arith(n->kind, pe_xobj(n->a, e), 0);
     case X_NEG: return -pe_xobj(n->a, e);
     case X_CMP: { long long x = pe_xobj(n->a, e), y = pe_xobj(n->b, e);
                   if ((x == LLONG_MIN && n->a->kind == X_SPROP && n->a->attr == SP_NUMV) || (y == LLONG_MIN && n->b->kind == X_SPROP && n->b->attr == SP_NUMV)) return 0;   /* not a number */

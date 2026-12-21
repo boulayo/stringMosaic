@@ -117,7 +117,7 @@ for case in range(N):
     seed = SEED * 100000 + case
     text, ref = make(seed)
     p = os.path.join(WORK, 'c%d.txt' % case); open(p, 'w').write(text)
-    r = subprocess.run([TOOL, '--sets', p, '--list', '100000000', '--quiet'], capture_output=True, text=True, errors='replace', timeout=600)
+    r = subprocess.run([TOOL, '--sets', p, '--list', '100000000'], capture_output=True, text=True, errors='replace', timeout=600)
     got = collections.Counter(r.stdout.split('\n')[:-1])
     if r.returncode != 0:
         check('seed %d: the program fails' % seed, False, r.stderr[-400:] + '\n--- file:\n' + text); continue

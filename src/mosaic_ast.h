@@ -96,7 +96,7 @@ static const char *ast_end(const char *src, const AstNode *n) {
 /* the text of an element of a list: a text in quotes or a bare text, its escapes decoded (the parser has checked them), in the arena of t */
 static char *ast_entry(AstTree *t, const AstNode *e) { char *o = (char *)ast_alloc(t, (size_t)e->n + 1); int bad; lx_decode(e->s, e->s + e->n, o, &bad); return o; }
 /* THE ARITHMETIC of the numbers of the expressions (SQL on the integers), the same in the folding of the constants (ast_const) and in the evaluators: an operator or a
- * numeric function (X_ADD ... X_MOD, X_POW ... X_LEAST; a, and b for two operands). A result beyond the bounds of the domain is the bound; / and % truncate toward zero, as in
+ * numeric function (X_ADD ... X_MOD, X_POW ... X_SQRT; a, and b for two operands). A result beyond the bounds of the domain is the bound; / and % truncate toward zero, as in
  * PostgreSQL (-7 / 2 = -3, -7 % 2 = -1), and by 0 they give 0; sqrt is the integer part (0 for a negative number), a negative power the integer part of 1 / x^-y */
 static long long pe_clamp(__int128 x) { return x > PE_POS ? PE_POS : (x < PE_NEG ? PE_NEG : (long long)x); }
 static long long pe_pow(long long x, long long y) {
@@ -116,16 +116,11 @@ static long long pe_arith(int k, long long a, long long b) {
     case X_MOD: return b ? a % b : 0;
     case X_POW: return pe_pow(a, b);
     case X_ABS: return a < 0 ? -a : a;
-    case X_SIGN: return (a > 0) - (a < 0);
-    case X_SQRT: return pe_sqrt(a);
-    case X_GREATEST: return a > b ? a : b;
-    default: return a < b ? a : b;                                                             /* X_LEAST */
+    default: return pe_sqrt(a);                                                                /* X_SQRT */
     }
 }
-/* the numeric functions of SQL: their node, their arguments (at least, at most); a function of one argument has no b */
-static const struct { int kw, x, lo, hi; } NUMFN[] = { { LXK_ABS, X_ABS, 1, 1 }, { LXK_SIGN, X_SIGN, 1, 1 }, { LXK_SQRT, X_SQRT, 1, 1 }, { LXK_MOD, X_MOD, 2, 2 },
-                                                       { LXK_POWER, X_POW, 2, 2 }, { LXK_GREATEST, X_GREATEST, 1, 64 }, { LXK_LEAST, X_LEAST, 1, 64 } };
-static int numfn(int kw) { for (int i = 0; i < (int)(sizeof NUMFN / sizeof NUMFN[0]); i++) if (NUMFN[i].kw == kw) return i; return -1; }
+/* the numeric functions, of one argument: the node of the word (-1: not one) */
+static int numfn(int kw) { return kw == LXK_ABS ? X_ABS : kw == LXK_SQRT ? X_SQRT : -1; }
 /* THE VALUE of a calculation made only of numbers (numbers, true and false, the operators, the numeric functions and brackets: 2 - 2, -1, (1 + 1) * 3, abs(-2)), computed
  * as the conditions compute it, when the text is read: 1 = it is one */
 static int ast_const(const AstNode *n, long long *v) {
@@ -138,13 +133,9 @@ static int ast_const(const AstNode *n, long long *v) {
     case AK_BIN:
         if (n->op < AO_ADD || n->op > AO_POW || !ast_const(n->kid, &a) || !ast_const(n->kid->next, &b)) return 0;
         *v = pe_arith(K[n->op], a, b); return 1;
-    case AK_CALL: {
-        int c = 0; if ((f = numfn(lx_kw(n->s, (size_t)n->n))) < 0) return 0;
-        for (const AstNode *k = n->kid; k; k = k->next, c++) if (!ast_const(k, &b) || c >= NUMFN[f].hi) return 0; else *v = c ? pe_arith(NUMFN[f].x, *v, b) : b;
-        if (c < NUMFN[f].lo) return 0;
-        if (NUMFN[f].hi == 1) *v = pe_arith(NUMFN[f].x, *v, 0);
-        return 1;
-    }
+    case AK_CALL:
+        if ((f = numfn(lx_kw(n->s, (size_t)n->n))) < 0 || !n->kid || n->kid->next || !ast_const(n->kid, &a)) return 0;
+        *v = pe_arith(f, a, 0); return 1;
     default: return 0;
     }
 }

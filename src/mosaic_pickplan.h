@@ -10,7 +10,7 @@ static XN *pe_spec(MosaicCtx *sx, const XN *n, const PePlan *P) {
     switch (n->kind) {
     case X_NUM: return pe_clone(sx, n);
     case X_CTX: if (n->who == 0 && n->num == CV_N) return pe_num_node(sx, P->m); if (n->who == 0 && n->num == CV_NSEG) return pe_num_node(sx, P->nseg); return pe_clone(sx, n);
-    case X_ADD: case X_SUB: case X_MUL: case X_DIV: case X_MOD: case X_POW: case X_ABS: case X_SIGN: case X_SQRT: case X_GREATEST: case X_LEAST: {
+    case X_ADD: case X_SUB: case X_MUL: case X_DIV: case X_MOD: case X_POW: case X_ABS: case X_SQRT: {
         XN *a = pe_spec(sx, n->a, P), *b = n->b ? pe_spec(sx, n->b, P) : NULL;
         if (a->kind == X_NUM && (!b || b->kind == X_NUM)) return pe_num_node(sx, pe_arith(n->kind, a->num, b ? b->num : 0));
         XN *c = pe_clone(sx, n); c->a = a; c->b = b; return c;

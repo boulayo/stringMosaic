@@ -274,7 +274,7 @@ with `[b] cross(a)`), is an error.
 * **The words of the language** (keywords, functions, properties) do not distinguish case either, also inside the conditions (`LEN > 3 AND LIKE "x%"`). Sixteen of them are
   **reserved** in the conditions, as in SQL: `and`, `or`, `not`, `in`, `like`, `matches`, `case`, `when`, `then`, `else`, `end`, `where`, `distinct`, `union`, `true`,
   `false`. A name of yours spelled like one of them is written in brackets in a condition: `[like] = 1`, `count([not] = "x")`. The functions of the conditions (`count`, `sum`,
-  `min`, `max`, `groups`, `values`, `run`, `pattern`, `ascending`, `descending`, `disjoint`, `adjacent`, `abs`, `greatest`…) are the function only when a `(` follows, also after
+  `min`, `max`, `groups`, `values`, `run`, `pattern`, `ascending`, `descending`, `disjoint`, `adjacent`, `abs`, `sqrt`…) are the function only when a `(` follows, also after
   spaces (`count (in vowels)`); otherwise they are a name: a column called `count` is compared with `count = 1`. Any other name of yours written like a word of the language
   wins, in a condition (§ 4.4), and so does an object of a pool (after `in`, an object `N` is the object, not the count `n`).
 * **Only the elements keep their case**: the strings of a set, the objects of a pool and the values of a column are compared as they are written (`in {Abc}` does not match
@@ -1381,8 +1381,8 @@ The numbers of the functions (§ 3.4) and the counts of `extract` and `drop` (§
 | | |
 |---|---|
 | numbers | `3`, `-2`; `true` and `false`, which are 1 and 0 (also as the result of a `case`) |
-| arithmetic | `+ - * / % ^`, on the integers as in SQL: `/` and `%` truncate toward zero (`-7 / 2` is `-3`, `-7 % 2` is `-1`, the remainder has the sign of the dividend) and dividing by 0 gives 0; `^` is the power (`2 ^ 3` is 8). A result beyond ±10^15 is ±10^15 (with numbers only, `*` and `^` beyond it are an error). A condition is worth 1 if true and 0 if false: `(len > 3) * 5` |
-| numeric functions | `abs(x)`, `sign(x)` (-1, 0 or 1), `mod(x, y)` (`x % y`), `power(x, y)` (`x ^ y`; a negative power is its integer part: 0, unless x is 1 or -1), `sqrt(x)` (the integer part of the square root; 0 for a negative number), `greatest(x, y, …)` and `least(x, y, …)` (the largest and the smallest: `max` and `min` are the functions of a pick, § 6.8) |
+| arithmetic | `+ - * / % ^`, on the integers as in SQL: `/` and `%` truncate toward zero (`-7 / 2` is `-3`, `-7 % 2` is `-1`, the remainder has the sign of the dividend) and dividing by 0 gives 0; `^` is the power (`2 ^ 3` is 8; a negative power is its integer part: 0, unless the base is 1 or -1). A result beyond ±10^15 is ±10^15 (with numbers only, `*` and `^` beyond it are an error). A condition is worth 1 if true and 0 if false: `(len > 3) * 5` |
+| numeric functions | `abs(x)`, `sqrt(x)` (the integer part of the square root; 0 for a negative number). The larger of two numbers is `case when x > y then x else y end` (`max` and `min` are the functions of a pick, § 6.8) |
 | comparisons | `= != < <= > >=` (the equality is written `=`: `==` is a syntax error) |
 | membership | `in {a, b, c}`, `in {range(2, 5)}`, `not in {…}`, `in NAME` (a declared set), `in vowels` (a predefined set, § 4.3), `in NAME union {a, b}`, also nested: `in b union (c union {z})`, and any set, written as everywhere (§ 2.1): `in cross({A}, {h})`, `in (a uppercase)`; after a number the same sets, whose elements are numbers: `len in {1} union {3}` is `len in {1, 3}` |
 | logic | `and`, `or`, `not` |
@@ -2309,7 +2309,7 @@ condition; `count(P)` with one argument counts the objects).
 * **C** speaks of the two objects: a property of an object is written `PROPERTY(NAME)`, as `len(name)` is the length of a column of a cross: `value(a)`, `suit(b)` (the
   columns), `pos(a)`, `seg(b)`, `idx(a)` (its positions), `len(a)` (the length of its text); the object itself is its name: `a = b` is true when the two are **the same object**
   (the same card twice: only `with replacement` or with copies in the pool, § 6.3), `a = "As"` when `a` is the ace of spades (the object is a text: in quotes), `a in {As, Kc}`.
-  `PROPERTY(NAME)` with the name of the pair is always the property, also when the column is called like a function (`count`, `sum`, `mod`, `len`…): with a column `count`,
+  `PROPERTY(NAME)` with the name of the pair is always the property, also when the column is called like a function (`count`, `sum`, `abs`, `len`…): with a column `count`,
   `count(a)` is its value (the function `count` needs a condition, `count(P)`); `len(a)` is the length of the text when no column is called `len`.
 
 ```sets
@@ -3356,7 +3356,7 @@ repeat    = '?' | '*' | '+' | '{' NUMBER [ ',' [ NUMBER ] ] '}' ;  (* e.g. R* *)
 ```
 
 One rule for every function of the conditions; which function takes which arguments is decided when the file is read (`disjoint(P, Q, Q)`: one object for each condition;
-the numeric functions `abs`, `sign`, `mod`, `power`, `sqrt`, `greatest`, `least` take numbers at the level of the call, as the operands of an operator). `pattern` has
+the numeric functions `abs` and `sqrt` take a number at the level of the call, as the operand of an operator). `pattern` has
 arguments of its own, and `range(…)` is read as a call of the header (§ A.4: `range(01, 31, 2)`, `range(a, z)`, `range(!, ~)`).
 
 ### A.3 Sets

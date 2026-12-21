@@ -278,8 +278,7 @@ static Iv pe_xpick(const XN *n, const PeSt *S) {
                   if (a.lo == a.hi) { long long r = pe_arith(X_MOD, a.lo, d); return iv(r, r); } return iv(a.lo >= 0 ? 0 : -m, a.hi <= 0 ? 0 : m); }     /* (the sign of the dividend) */
     case X_POW: { Iv a = pe_xpick(n->a, S), b = pe_xpick(n->b, S); return a.lo == a.hi && b.lo == b.hi ? iv(pe_pow(a.lo, b.lo), pe_pow(a.lo, b.lo)) : iv(PE_NEG, PE_POS); }
     case X_ABS: { Iv a = pe_xpick(n->a, S); return a.lo >= 0 ? a : a.hi <= 0 ? iv(-a.hi, -a.lo) : iv(0, -a.lo > a.hi ? -a.lo : a.hi); }
-    case X_SIGN: case X_SQRT: { Iv a = pe_xpick(n->a, S); return iv(pe_arith(n->kind, a.lo, 0), pe_arith(n->kind, a.hi, 0)); }                       /* (they never decrease) */
-    case X_GREATEST: case X_LEAST: { Iv a = pe_xpick(n->a, S), b = pe_xpick(n->b, S); return iv(pe_arith(n->kind, a.lo, b.lo), pe_arith(n->kind, a.hi, b.hi)); }
+    case X_SQRT: { Iv a = pe_xpick(n->a, S); return iv(pe_arith(n->kind, a.lo, 0), pe_arith(n->kind, a.hi, 0)); }                       /* (it never decreases) */
     case X_CMP: {
         if ((n->op == OP_EQ || n->op == OP_NE) && ((n->a->kind == X_AGG && n->b->kind == X_NUM) || (n->b->kind == X_AGG && n->a->kind == X_NUM))) {     /* sum(...) == K: K must be a reachable sum */
             const XN *an = n->a->kind == X_AGG ? n->a : n->b; const PeAgg *ag = an->agg; long long K = n->a->kind == X_AGG ? n->b->num : n->a->num;

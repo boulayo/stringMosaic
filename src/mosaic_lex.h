@@ -60,16 +60,16 @@ static int name_ncmp(const char *a, const char *b, size_t n) { for (; n; a++, b+
     X(DIRECTIONS, "directions", 0) X(DISJOINT, "disjoint", LW_C | LW_AGG) X(DISTINCT, "distinct", LW_R) X(DOUBLE, "double", 0) X(DROP, "drop", 0) \
     X(ELSE, "else", LW_R) X(END, "end", LW_R) X(EXACT, "exact", 0) X(EXTRACT, "extract", 0) X(FALSE, "false", LW_R) X(FILE, "file", 0) \
     X(FIRST, "first", LW_C | LW_AGG) X(FLOATING, "floating", 0) X(FLOW, "flow", 0) X(FLOW_ACCENTS, "flow_accents", 0) \
-    X(FROM, "from", 0) X(GREATEST, "greatest", LW_C) X(GROUPS, "groups", LW_C | LW_AGG) X(IDX, "idx", LW_C) X(IN, "in", LW_R) \
-    X(INSERT, "insert", 0) X(INTERLEAVE, "interleave", 0) X(LAST, "last", LW_C | LW_AGG) X(LEAST, "least", LW_C) X(LEET, "leet", 0) X(LEFT, "left", 0) X(LEN, "len", LW_C | LW_SPROP) \
+    X(FROM, "from", 0) X(GROUPS, "groups", LW_C | LW_AGG) X(IDX, "idx", LW_C) X(IN, "in", LW_R) \
+    X(INSERT, "insert", 0) X(INTERLEAVE, "interleave", 0) X(LAST, "last", LW_C | LW_AGG) X(LEET, "leet", 0) X(LEFT, "left", 0) X(LEN, "len", LW_C | LW_SPROP) \
     X(LIKE, "like", LW_R | LW_SQ) X(LOWERCASE, "lowercase", 0) X(MATCHES, "matches", LW_R | LW_SQ) \
-    X(MAX, "max", LW_C | LW_AGG) X(MAX_WORDS, "max_words", 0) X(MD5, "md5", 0) X(MIN, "min", LW_C | LW_AGG) X(MIRROR, "mirror", 0) X(MOD, "mod", LW_C) X(N, "n", LW_C) \
+    X(MAX, "max", LW_C | LW_AGG) X(MAX_WORDS, "max_words", 0) X(MD5, "md5", 0) X(MIN, "min", LW_C | LW_AGG) X(MIRROR, "mirror", 0) X(N, "n", LW_C) \
     X(NOT, "not", LW_R) X(NSEG, "nseg", LW_C) X(ONLY, "only", 0) \
     X(OR, "or", LW_R) X(PAD, "pad", 0) X(PATTERN, "pattern", LW_C | LW_AGG) X(PER, "per", 0) \
-    X(PERMUTE, "permute", 0) X(PICK, "pick", 0) X(POS, "pos", LW_C) X(POWER, "power", LW_C) X(RANGE, "range", LW_C) \
+    X(PERMUTE, "permute", 0) X(PICK, "pick", 0) X(POS, "pos", LW_C) X(RANGE, "range", LW_C) \
     X(RAW, "raw", 0) X(REMOVE, "remove", 0) X(RENDERS, "renders", 0) X(REPEAT, "repeat", 0) X(REPLACE, "replace", 0) X(REPLACEMENT, "replacement", 0) X(REVERSE, "reverse", 0) \
     X(RIGHT, "right", 0) X(ROTATE, "rotate", 0) X(RUN, "run", LW_C | LW_AGG) X(SEG, "seg", LW_C) X(SEGMENT, "segment", LW_C) \
-    X(SEP, "sep", 0) X(SHA1, "sha1", 0) X(SHA256, "sha256", 0) X(SHA512, "sha512", 0) X(SIGN, "sign", LW_C) \
+    X(SEP, "sep", 0) X(SHA1, "sha1", 0) X(SHA256, "sha256", 0) X(SHA512, "sha512", 0) \
     X(SN, "sn", LW_C) X(SPOS, "spos", LW_C) X(SQRT, "sqrt", LW_C) X(STRICT, "strict", LW_C) X(SUBSTRING, "substring", 0) \
     X(SUM, "sum", LW_C | LW_AGG) X(SWAP, "swap", 0) X(SWAPCASE, "swapcase", 0) X(TAIL, "tail", 0) X(TEXT, "text", 0) \
     X(THEN, "then", LW_R) X(TRIM, "trim", 0) X(TRUE, "true", LW_R) X(UNION, "union", LW_R) X(UNITS, "units", 0) X(UPPERCASE, "uppercase", 0) \

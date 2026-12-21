@@ -41,7 +41,7 @@ enum {
     BK_TCOUNT,     /* count(PIECES) of the text: bw = whose; the pieces are the last child */
     BK_SEQ,        /* two columns of a cross with the same text: bw, bv = the two */
     BK_SAMEOBJ,    /* a == b in a pair: the same object of the pool (bv = the operator) */
-    BK_ARITH,      /* + - * / % ^ and the numeric functions: bv = X_ADD ... X_MOD, X_POW ... X_LEAST, on the children in order */
+    BK_ARITH,      /* + - * / % ^ and the numeric functions: bv = X_ADD ... X_MOD, X_POW ... X_SQRT, on the children in order */
     BK_NEG, BK_CMP, BK_AND, BK_OR, BK_NOT,
     BK_CASE,       /* case ... end */
     BK_CALL,       /* a function of the table: bx = its row */
@@ -796,17 +796,14 @@ BD_DEEP int bd_tcount(BindCx *B, BCall *c, AstNode *n) {
     if (rc) return -1;
     c->cond = p; c->pd = d; n->bk = BK_TCOUNT; n->bt = T_N; return 0;
 }
-/* a numeric function (NUMFN[f]) at the level of the call: its arguments are numbers there, as the operands of an operator */
-BD_DEEP int bd_numfn(BindCx *B, AstNode *n, int f, const char *fn) {
-    int na = 0;
-    for (AstNode *a = n->kid; a; a = a->next, na++) {
-        if (na >= NUMFN[f].hi) return bd_fail(B, a->pos, "%s(): too many arguments", fn);
-        if (bd_expr(B, a)) return -1;
-        if (!bd_numeric(a) || (a->bf & BF_LABEL)) return bd_fail(B, a->pos, "%s(): a number is expected", fn);
-        bd_in(n, a);
-    }
-    if (na < NUMFN[f].lo || (na == 2 && bd_big(B, NUMFN[f].x, n->kid, n->kid->next, n->pos))) return na < NUMFN[f].lo ? bd_fail(B, bd_close(B, n), BD_NOARG, fn) : -1;
-    n->bk = BK_ARITH; n->bt = T_N; n->bv = NUMFN[f].x; return 0;
+/* a numeric function (its node x) at the level of the call: its argument is a number there, as the operand of an operator */
+BD_DEEP int bd_numfn(BindCx *B, AstNode *n, int x, const char *fn) {
+    AstNode *a = n->kid;
+    if (!a) return bd_fail(B, bd_close(B, n), BD_NOARG, fn);
+    if (bd_expr(B, a)) return -1;
+    if (!bd_numeric(a) || (a->bf & BF_LABEL)) return bd_fail(B, a->pos, "%s(): a number is expected", fn);
+    if (a->next) return bd_fail(B, a->next->pos, "%s(): too many arguments", fn);
+    bd_in(n, a); n->bk = BK_ARITH; n->bt = T_N; n->bv = x; return 0;
 }
 /* A CALL: the row of the table for its word and its level (or why it is not a function here), then its arguments: how many (the table), each by its kind, the options */
 BD_DEEP int bd_call(BindCx *B, AstNode *n) {
@@ -1025,8 +1022,7 @@ static XN *bd_lower(BindCx *B, const AstNode *n) {
     case BK_SAMEOBJ:
         a = pe_new(sx, X_CTX, T_N); a->num = CV_IDX; a->who = n->bw; b = pe_new(sx, X_CTX, T_N); b->num = CV_IDX; b->who = (int)n->bv;
         x = pe_bin(sx, X_CMP, T_B, a, b); x->op = (n->bf & BF_NEG) ? OP_NE : OP_EQ; return x;
-    case BK_ARITH: a = bd_lower(B, n->kid); for (const AstNode *k = n->kid->next; k; k = k->next) a = pe_bin(sx, (int)n->bv, T_N, a, bd_lower(B, k));          /* (greatest(x, y, z): of x and y, then of z) */
-                   return n->bv >= X_ABS && n->bv <= X_SQRT ? pe_bin(sx, (int)n->bv, T_N, a, NULL) : a;
+    case BK_ARITH: a = bd_lower(B, n->kid); return pe_bin(sx, (int)n->bv, T_N, a, n->kid->next ? bd_lower(B, n->kid->next) : NULL);       /* (abs and sqrt: one) */
     case BK_NEG: return pe_bin(sx, X_NEG, T_N, bd_lower(B, n->kid), NULL);
     case BK_CMP: a = bd_lower(B, n->kid); b = bd_lower(B, n->kid->next); x = pe_bin(sx, X_CMP, T_B, a, b); x->op = (int)n->bv; return x;
     case BK_AND: case BK_OR: a = bd_lower(B, n->kid); b = bd_lower(B, n->kid->next); return pe_bin(sx, n->bk == BK_AND ? X_AND : X_OR, T_B, a, b);
