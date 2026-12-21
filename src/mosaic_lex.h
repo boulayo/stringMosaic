@@ -52,8 +52,8 @@ static int name_ncmp(const char *a, const char *b, size_t n) { for (; n; a++, b+
 #define LW_C (LW_COND)
 #define LW_R (LW_COND | LW_RES)
 #define LX_WORDS(X) \
-    X(ABS, "abs", LW_C) X(ADJACENT, "adjacent", LW_C | LW_AGG) X(ALL, "all", LW_C) X(AND, "and", LW_R) X(ANY, "any", 0) \
-    X(ASCENDING, "ascending", LW_C | LW_AGG) X(AT, "at", 0) X(BOTH, "both", 0) X(BOUNDARIES, "boundaries", 0) \
+    X(ABS, "abs", LW_C) X(ADJACENT, "adjacent", LW_C | LW_AGG) X(ALL, "all", LW_C) X(AND, "and", LW_R) \
+    X(ASCENDING, "ascending", LW_C | LW_AGG) X(AT, "at", 0) X(BOTH, "both", 0) \
     X(BYTES, "bytes", LW_C | LW_SPROP) X(CAPITALIZE, "capitalize", 0) X(CASE, "case", LW_R) X(CHANGE, "change", 0) X(CIRCULAR, "circular", LW_C) X(CLASSES, "classes", 0) \
     X(COUNT, "count", LW_C | LW_AGG) X(CROSS, "cross", 0) \
     X(DATES, "dates", 0) X(DEACCENT, "deaccent", 0) X(DESCENDING, "descending", LW_C | LW_AGG) \
@@ -74,7 +74,7 @@ static int name_ncmp(const char *a, const char *b, size_t n) { for (; n; a++, b+
     X(SUM, "sum", LW_C | LW_AGG) X(SWAP, "swap", 0) X(SWAPCASE, "swapcase", 0) X(TAIL, "tail", 0) X(TEXT, "text", 0) \
     X(THEN, "then", LW_R) X(TRIM, "trim", 0) X(TRUE, "true", LW_R) X(UNION, "union", LW_R) X(UNITS, "units", 0) X(UPPERCASE, "uppercase", 0) \
     X(VALUES, "values", LW_C | LW_AGG) X(VIEWS, "views", 0) X(WHEN, "when", LW_R) X(WHERE, "where", LW_R) \
-    X(WITH, "with", 0) X(WORDS, "words", 0)
+    X(WITH, "with", 0)
 #define LX_WORD_ID(id, w, f) LXK_##id,
 enum { LXK_NONE, LX_WORDS(LX_WORD_ID) LXK_NWORDS };
 #undef LX_WORD_ID

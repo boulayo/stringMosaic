@@ -570,8 +570,7 @@ millions, are produced one at a time, and the functions are applied to each of t
 | `"file.txt", "other.txt"` | one or more files, in UTF-8 (bytes that are not valid UTF-8 are ignored, with a warning; a file in UTF-16, a folder or a file with a NUL byte is the error `text file not found`). At least one; the substrings of all of them are searched together. The paths are taken as written, as for `file` |
 | `max = N` | **mandatory**: the longest substring, in characters of the view (at most 1000) |
 | `min = M` | the shortest substring (default 1) |
-| `boundaries = any` / `words` | `any` (default): every substring. `words`: only those that start where a word starts and end where a word ends |
-| `max_words = K` | at most K whole words: it implies `boundaries = words` (with `boundaries = any` it is an error) |
+| `max_words = K` / `all` | only the substrings that start where a word starts and end where a word ends, of at most K whole words (`all`: any number of them). Without it, every substring |
 | `views = {…}` | in which forms the text is read: `flow` (default), `flow_accents`, `exact`; several views are searched together, and a substring that is the same in two views comes out once |
 
 | view | what it is | `Don't stop, Zoë!` becomes |
@@ -613,7 +612,7 @@ adds `Twinkletwinkle`; `starhowiwonder` would be four words.) Two views together
 comes out once, `Twinkle,` and `twinkle,` keep their comma and their capital only in `exact`:
 
 ```sets
-[key] text(examples/text_song.txt, min = 7, max = 8, boundaries = words, max_words = 1, views = {flow, exact})
+[key] text(examples/text_song.txt, min = 7, max = 8, max_words = 1, views = {flow, exact})
 
 #> order: any
 #> elements: Twinkle, | blazing | diamond | nothing | twinkle, | twinkle
@@ -621,18 +620,18 @@ comes out once, `Twinkle,` and `twinkle,` keep their comma and their capital onl
 
 **A text of playing cards.** Eight cards dealt in this order, written with the Unicode suits, `A♠ K♥ Q♠ J♥ K♠ A♥ J♠ Q♥` (`examples/text_cards_unicode.txt`), and with
 letters, `As Kh Qs Jh Ks Ah Js Qh` (`examples/text_cards_alnum.txt`). The keys are the hands of three consecutive cards: `views = exact`, because `flow` keeps only letters
-and digits (`AKQJ…`); `boundaries = words` and `max_words = 3`, because a card is a word; `min = max = 8`, three cards of two characters and two spaces.
+and digits (`AKQJ…`); `max_words = 3`, because a card is a word; `min = max = 8`, three cards of two characters and two spaces.
 `replace({♠ => s, ♥ => h}) only` writes the hands of the first file with letters, so the two blocks give the same six hands:
 
 ```sets
-[hand] text("examples/text_cards_unicode.txt", max = 8, min = 8, boundaries = words, max_words = 3, views = exact) replace({♠ => s, ♥ => h}) only
+[hand] text("examples/text_cards_unicode.txt", max = 8, min = 8, max_words = 3, views = exact) replace({♠ => s, ♥ => h}) only
 
 #> order: any
 #> elements: As Kh Qs | Kh Qs Jh | Qs Jh Ks | Jh Ks Ah | Ks Ah Js | Ah Js Qh
 ```
 
 ```sets
-[hand] text("examples/text_cards_alnum.txt", max = 8, min = 8, boundaries = words, max_words = 3, views = exact)
+[hand] text("examples/text_cards_alnum.txt", max = 8, min = 8, max_words = 3, views = exact)
 
 #> order: any
 #> elements: As Kh Qs | Kh Qs Jh | Qs Jh Ks | Jh Ks Ah | Ks Ah Js | Ah Js Qh
@@ -657,7 +656,7 @@ sets are read into memory (a `text` set cannot be). A copy of a `file` set is re
 [words] a union b union c union d
 [a] file("first.txt") capitalize
 [b] file("second.txt")
-[c] text("lyrics.txt", min = 4, max = 12, boundaries = words)
+[c] text("lyrics.txt", min = 4, max = 12, max_words = all)
 [d] {special, words}
 ```
 

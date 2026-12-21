@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Usage: python3 tests/fuzz_text.py <stringmosaic> [trials] [seed]     (stringmosaic: make, then build/stringmosaic)
-# Random trials of the text(...) source: made-up texts (letters, accents, digits, spaces, newlines, dashes, apostrophes, symbols, cards), random parameters (max, min, boundaries, max_words,
+# Random trials of the text(...) source: made-up texts (letters, accents, digits, spaces, newlines, dashes, apostrophes, symbols, cards), random parameters (max, min, max_words,
 # renders, one or two files), compared with the reference of ref_text.py. With --text-mode 2 (positional mode) it checks that the set of distinct strings is the same, with --text-mode 1 the sorted index.
 import os, random, subprocess, sys, tempfile
 CLI = os.path.abspath(sys.argv[1]); N = int(sys.argv[2]) if len(sys.argv) > 2 else 300; SEED = int(sys.argv[3]) if len(sys.argv) > 3 else 1

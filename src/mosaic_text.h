@@ -2,7 +2,7 @@
  *
  * The text is read once and turned into one or more RENDITIONS (flow, flow_accents, exact), written one after the other in a single buffer, each closed by a '\0' (no substring
  * crosses a '\0'). In the exact rendition consecutive spaces, tabs and newlines become ONE space and no substring starts with a space. The elements of the set are the DISTINCT substrings of that buffer from min to max characters long (code points), and possibly only those that start
- * at the start of a word and end at the end of a word (boundaries = words, max_words = K).
+ * at the start of a word and end at the end of a word (max_words = K or all).
  *
  * SORTED MODE (enough RAM). The starting positions are sorted as suffixes (comparison limited to 4*max bytes, ties broken by position: the order does not depend on the sorter).
  * After sorting, the distinct substrings come out suffix by suffix: suffix r carries the lengths l = min..max (only the valid ones) that have NOT already come out from the previous
@@ -20,7 +20,7 @@
 
 struct TxIdx {
     unsigned char *T; uint64_t N;        /* the renditions concatenated, each terminated by '\0'; after N there are guard zeros */
-    uint8_t *ws, *we;                    /* only with boundaries = words: one bit per byte: "a word starts here" / "a word ends here (boundary before this byte)" */
+    uint8_t *ws, *we;                    /* only with max_words: one bit per byte: "a word starts here" / "a word ends here (boundary before this byte)" */
     uint32_t *sa; uint64_t nsa;          /* sorted mode: the starting positions in suffix order; nsa = how many (also in positional mode) */
     int dedup, maxc, minc, words, maxwords, EW;
     uint64_t total;                      /* the elements (in positional mode, a maximum: with the duplicates) */

@@ -54,7 +54,6 @@ def reference(folder, files, maxc, minc=1, words=False, maxwords=0, views=('flow
 def spec(files, maxc, minc=1, words=False, maxwords=0, views=None):
     a = ', '.join('"%s"' % f for f in files) + ', max = %d' % maxc
     if minc != 1: a += ', min = %d' % minc
-    if words: a += ', boundaries = words'
-    if maxwords: a += ', max_words = %d' % maxwords
+    if words: a += ', max_words = %s' % (maxwords or 'all')
     if views: a += ', views = {%s}' % ', '.join(views)
     return 'text(' + a + ')'
