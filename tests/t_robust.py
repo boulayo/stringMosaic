@@ -65,7 +65,7 @@ for enc in ('utf-16', 'utf-16-be'):
         check('%s in %s: the error of a file that is no text' % (src, enc.upper()), r.returncode == 2 and 'text file not found: %s\n' % os.path.join(WORK, 'w16.txt') in r.stderr, 'rc=%d %s' % (r.returncode, r.stderr[-300:]))
 # ---- the bugs of the review of the language (DA_FARE.md of the branch, BG1 ... BG8): the candidates, or a clear error, never a crash or a silent cut
 def cands(text, *extra):
-    r = run(['--sets', w('s.txt', text), '--threads', '1'] + list(extra)); return r.stdout.split('\n')[:-1], r
+    r = run(['--sets', w('s.txt', text), '--list', '100000000', '--threads', '1'] + list(extra)); return r.stdout.split('\n')[:-1], r     # (--list: a host program runs this suite too)
 for name, text, want in (
         ('BG1: a piece of the candidate named by its sep line stays a piece', '[a] {x, y}\n[s] {-}\n[b] cross(a, s)\n  sep s\n', ['x--', 'y--']),
         ('BG1: ... by its tail line', '[a] {x, y}\n[s] {-}\n[b] cross(a, s)\n  tail s\n', ['x--', 'y--']),
@@ -105,6 +105,18 @@ for name, text, want in (
     r = run(['--sets', w('s.txt', text)]); check(name + ': ' + want, r.returncode == 2 and want in r.stderr and sane(r), r.stderr[-200:])
 r = run(['--sets', w('s.txt', '[a] {x}\n[b] {y} where in a\n[k] text(%s, max = 2)\n' % w('t.txt', 'abc\n')), '--count', '--quiet'])
 check('BG10e: --count --quiet writes only the result (and the warnings)', r.returncode == 0 and r.stdout == 'candidates: 0\n' and 'candidate' not in r.stderr.replace('no candidate to try', '') and 'note:' not in r.stderr and "text 'k'" not in r.stderr, repr((r.stdout, r.stderr[-300:])))
+
+# ---- CD1 (2026-12-21): a cross used by another set is composed as the candidate is; the same strings both ways (SL2), in memory and on the fly
+for name, cross, sets in (
+        ('SL2: a floating component is a column', 'cross(a, floating(b))\n  where b = "y"', '[a] {x}\n[b] {y, z}\n'),
+        ('SL2: a where line on a column and the text after the functions', 'cross(a, b) uppercase\n  where a = "x" or len > 3', '[a] {x, yy}\n[b] {1}\n'),
+        ('SL2: sep is a word of the where lines', 'cross(a, b)\n  sep {"", "-"}\n  where sep = "-" or a = "x"', '[a] {x, y}\n[b] {1, 2}\n'),
+        ('SL2: tail is a word of the where lines', 'cross(a)\n  tail {"", "!"}\n  where tail = "!" or a = "x"', '[a] {x, y}\n'),
+        ('SL2: an optional set written twice, a floating one and a text', 'cross(a, a?, floating(b)?, {.})\n  sep {"", "-"}', '[a] {x, y}\n[b] {1}\n')):
+    cand, r1 = cands(sets + '[c] ' + cross + '\n'); used, r2 = cands(sets + '[c] ' + cross + '\n[d] cross(c)\n'); fly, r3 = cands(sets + '[c] ' + cross + '\n[d] cross(c)\n', '--ram-budget', '0.0001')
+    check(name + ': the same strings as the candidate, as a set and on the fly', r1.returncode == 0 and cand and sorted(set(cand)) == sorted(used) == sorted(fly), repr((cand, used, fly, r2.stderr[-200:], r3.stderr[-200:])))
+got, r = cands('[a] {x, y}\n[b] {1, 2}\n[d] cross(a, {p, q})\n[w] d union b\n[c] cross(w, b)\n  sep {"", "-"}\n  where sep = "-" or b = "1"\n')
+check('the columns of the candidate do not move when a set in braces of a cross becomes a set of its own (before: sep read another column)', r.returncode == 0 and 'xp-2' in got and len(got) == 18, repr((got, r.stderr[-200:])))
 
 import shutil; shutil.rmtree(WORK, ignore_errors=True)
 print('\n=== %d OK, %d FAIL ===' % (ok, bad)); sys.exit(1 if bad else 0)

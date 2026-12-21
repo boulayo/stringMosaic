@@ -152,7 +152,7 @@ for path in ('e7.txt', 'u16.txt', 'dir', 'nosuch.txt'):
 open(os.path.join(WORK, 'empty.txt'), 'wb').write(b'')
 for text, want, cands in (('[t]? file(empty.txt)\n[b] {x}\n', "it is as if the set were not there", ['x']), ('[t] file(empty.txt)\n[b] {x}\n', 'there is no candidate to try', []),
                           ('[t]? {}\n[b] {x}\n', "it is as if the set were not there", ['x'])):
-    r = sh([TOOL, '--sets', w('s.txt', text)])
+    r = sh([TOOL, '--sets', w('s.txt', text), '--list', '100'])          # (--list: a host program runs this suite too)
     check('an empty set (%s): a warning' % text.split('\n')[0], r.returncode == 0 and want in r.stderr and r.stdout.split() == cands, (r.stdout, r.stderr[-300:]))
 open(os.path.join(WORK, 's.txt'), 'wb').write(b'[a] {x,\n  y\x00z}\n'); r = sh([TOOL, '--sets', os.path.join(WORK, 's.txt')])
 check('a NUL byte in the sets file, also in a header over two lines: an error with its line, before any other', r.returncode == 2 and 'line 2: the line has a NUL byte' in r.stderr and 'syntax' not in r.stderr, r.stderr[-300:])

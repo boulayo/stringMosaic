@@ -194,7 +194,7 @@ same('L47-b: the example of the decision, used by another set', '[a] {x, y}\n[b]
 same('L47-b: the same as the candidate', '[a] {x, y}\n[b] {y, z}\n[c] cross(a, b) uppercase\n  where like "x%"\n', ['xy', 'xz'])
 same('L47-b: a where(...) right after the cross holds there, a line after the functions', '[a] {x, y}\n[b] {y, z}\n[c] cross(a, b) where(a = "x") uppercase\n  where like "X%"\n[d] cross(c, {!})\n', ['XY!', 'XZ!'])
 same('L47-b: a line after the functions names a column (the piece, before them)', '[a] {x, y}\n[b] {y, z}\n[c] cross(a, b) uppercase\n  where b = "y" and n = 2\n[d] cross(c, {!})\n', ['xy!', 'yy!', 'XY!', 'YY!'])
-err('L47-b: with functions, a line that names a column and the whole text', '[a] {x}\n[b] {1}\n[c] cross(a, b) uppercase\n  where b = "1" or len > 3\n[d] cross(c, {!})\n', "'c': with functions in the header, a condition that names the column 'b' cannot also talk about the whole text")
+same('L47-b: with functions, a line that names a column and the whole text: as in the candidate (CD1)', '[a] {x}\n[b] {1}\n[c] cross(a, b) uppercase\n  where b = "1" or len > 3\n[d] cross(c, {!})\n', ['x1!', 'X1!'])
 err('L47-b: the same in a where(...) of the candidate before its functions', '[a] {x}\n[b] {1}\n[c] cross(a, b) where(b = "1" or len > 3) uppercase\n', "with functions in the header, a condition that names the column 'b' cannot also talk about the whole text")
 err('L57: a line that starts with sep under a list is a clause, which a list does not take', '[x] {ab}\n  sep {-}\n', 'line 2, column 3: syntax error')
 err('L46: after sep a text in quotes is no set', '[a] {x}\n[t] cross(a, a)\n  sep "-"\n', 'line 3, column 7: syntax error')
@@ -596,12 +596,12 @@ same('N13: two columns in the same condition', '[a] {x, y}\n[b] {1, 2}\n[c] cros
 same('N13: two compared columns', '[name] {anna, bob, carol}\n[surname] {bob, smith, anna}\n[c] cross(name, {"-"}, surname) where name != surname and surname != "smith"\n',
      ['anna-bob', 'bob-anna', 'carol-bob', 'carol-anna'])
 err('columns: repeated name', '[a] {x, y}\n[c] cross(a, a) where a = "x"\n', "'a' is written more than once in the cross: it cannot be a column")
-err('columns: a floating component', '[a] {x, y}\n[b] {1}\n[c] cross(b, floating(a)) where a = "x"\n[d] {z}\n', "'a' is floating: it cannot be a column")     # (with d c is a set: L44)
+same('columns: a floating component, also when another set uses the cross (CD1)', '[a] {x, y}\n[b] {1}\n[c] cross(b, floating(a)) where a = "x"\n[d] {z}\n', ['x1z', '1xz'])     # (with d c is a set: L44)
 same('columns: a floating component of the candidate written as a cross is a piece', '[a] {x, y}\n[b] {1}\n[c] cross(b, floating(a)) where a = "x"\n', ['1x', 'x1'])
 # E18: the same checks on the right of a comparison of two columns (before, the last of the components with that name)
 err('E18: a repeated name on the right', '[a] {x, y}\n[b] {x, y}\n[c] cross(a, b, a)\n  where b = a\n', "'a' is written more than once in the cross: it cannot be a column")
 err('E18: a repeated name on the left, the same message', '[a] {x, y}\n[b] {x, y}\n[c] cross(a, b, a)\n  where a = b\n', "'a' is written more than once in the cross: it cannot be a column")
-err('E18: a floating component on the right', '[a] {x, y}\n[b] {1}\n[c] cross(b, floating(a)) where b != a\n[d] {z}\n', "'a' is floating: it cannot be a column")
+same('E18: a floating component on the right, the cross a set (CD1)', '[a] {x, y}\n[b] {1}\n[c] cross(b, floating(a)) where b != a\n[d] {z}\n', ['x1z', '1xz', 'y1z', '1yz'])
 same('E18: a floating component of the candidate written as a cross on the right', '[a] {x, y}\n[b] {1}\n[c] cross(b, floating(a)) where b != a\n', ['1x', 'x1', '1y', 'y1'])
 same('L44: the lines of the candidate written as a cross (sep, tail, directions, an optional component)', '[a] {x}\n[b] {1}\n[c] cross(a, b?)\n  sep {"", "-"}\n  tail {"", "!"}\n  directions both\n',
      ['1-x', '1-x!', '1x', '1x!', 'x', 'x!', 'x-1', 'x-1!', 'x1', 'x1!'])

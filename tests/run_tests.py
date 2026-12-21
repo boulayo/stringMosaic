@@ -65,6 +65,7 @@ CATALOG = [
     ('t_picks_random',   'full',  'lang', []),
     ('t_pick_words',     'full',  'lang', []),
     ('fuzz_pickrules',   'full',  'lang', []),
+    ('fuzz_cross',       'full',  'lang', []),
     ('t_picks_doc',      'full',  'lang', []),
     ('t_estimate_seeds', 'slow',  'tool', []),
     ('mut_sets',         'mut',   'none', []),

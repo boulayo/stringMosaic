@@ -217,19 +217,20 @@ static int bd_cite(BindCx *B, int pos, const char *w, int j) {
     const char *why = set_cited(sx, j, owner);
     return !why ? 0 : *why ? bd_fail(B, pos, "'%s' %s", w, why) : (B->bad = 1, -1);
 }
-/* the column w (the word kw of the language, 0: not one) of the cross: its index (the first with this name), *nk how many are called so; -1 if none. In the where lines of the
- * candidate the words sep and tail are its separator and its tail (the columns after its sets) */
+/* the column w (the word kw of the language, 0: not one) of the cross: its index (the first with this name), *nk how many are called so; -1 if none. Where cs->colsep says so
+ * the words sep and tail are its separator and its tail */
 static int bd_column(const BindCx *B, const char *w, int kw, int *nk) {
     const CombSpec *cs = B->colcs; int k0 = -1; *nk = 0;
     if (!cs || !B->D || !B->D->strmode || B->lvl == LVL_PIECE) return -1;
-    if (!B->owner1 && (kw == LXK_SEP || kw == LXK_TAIL)) { *nk = 1; return cs->nit - 2 + (kw == LXK_TAIL); }
+    if (cs->colsep && (kw == LXK_SEP || kw == LXK_TAIL)) { *nk = 1; return cs->colsep - 1 + (kw == LXK_TAIL); }
     for (int k = 0; k < cs->nit; k++) if (cs->it[k].tok && name_eq(cs->it[k].tok, w)) { if (k0 < 0) k0 = k; (*nk)++; }
     return k0;
 }
-/* a component written once is a column, also with '?' (its text is "" when it is absent); written more than once or floating it is not one piece */
+/* a component written once is a column, also with '?' (its text is "" when it is absent) or floating; written more than once it is not one piece (nor floating in a pool) */
 static int bd_column_ok(BindCx *B, int pos, const char *w, int k0, int nk) {
-    const CItem *it = &B->colcs->it[k0];
-    if (nk > 1 || it->hi > 1 || it->fl) return bd_fail(B, pos, it->fl ? "'%s' is floating: it cannot be a column" : "'%s' is written more than once in the cross: it cannot be a column", w);
+    const CombSpec *cs = B->colcs; if (cs->colsep && (k0 == cs->colsep - 1 || k0 == cs->colsep)) return 0;     /* sep, tail */
+    const CItem *it = &cs->it[k0];
+    if (nk > 1 || it->hi > 1 || (it->fl && !cs->colsep)) return bd_fail(B, pos, it->fl ? "'%s' is floating: it cannot be a column" : "'%s' is written more than once in the cross: it cannot be a column", w);
     return 0;
 }
 

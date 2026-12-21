@@ -551,7 +551,9 @@ check('--count with the spaced render and two separators: equal to the list', mc
 
 # ------------------------------------------------------------------------------------------------ final audit on the specification
 r = run(['--sets', w('s.txt', '[a] max(0) {x}\n'), '--count']); check('max(0): unknown function', r.returncode == 2 and 'syntax error' in r.stderr, r.stderr[-200:])
-r = run(['--sets', w('s.txt', '[a] {x}\n[candidate] cross(a)\n  where len <= 0\n'), '--count']); check('the candidate: len <= 0: a clear error', r.returncode == 2 and 'no candidate can be that short' in r.stderr, r.stderr[-200:])
+r = run(['--sets', w('s.txt', '[a] {x}\n[candidate] cross(a)\n  where len <= 0\n'), '--count']); check('the candidate: len <= 0 gives no candidate, as under a cross', r.returncode == 0 and 'candidates: 0' in r.stdout, r.stdout[-200:] + r.stderr[-200:])
+r = run(['--sets', w('s.txt', '[a] {x}\n[candidate] cross(a)\n  where len >= 5 and len <= 3\n'), '--count']); check('the candidate: min greater than max gives no candidate, as under a cross', r.returncode == 0 and 'candidates: 0' in r.stdout, r.stdout[-200:] + r.stderr[-200:])
+r = run(['--sets', w('s.txt', '[a] {x}\n[candidate] cross(a?)\n  where len <= 0 or len > 3 and len < 2\n'), '--count']); check('the candidate: len <= 0 keeps the empty candidate', r.returncode == 0 and 'candidates: 1' in r.stdout, r.stdout[-200:] + r.stderr[-200:])
 r = run(['--sets', w('s.txt', '[a] leet {abc}\n\n[s] {-}\n\n[b] {x}\n\n[c] cross(a, b)\n\n[candidate] cross(c?)\n  sep {""}\n  sep [s]\n'), '--count', '--explain'])
 check('--explain on the sets: memory plan, ingredients, directions', r.returncode == 0 and 'memory budget' in r.stderr and 'variants after the functions' in r.stderr and re.search(r'^\s*a\s+2\s+ingredient of c$', r.stderr, re.M) and re.search(r'^\s*s\s+1\s+off$', r.stderr, re.M) and 'directions: 1' in r.stderr, r.stderr[-500:])
 
@@ -579,7 +581,6 @@ for name, txt, frag in (
                         ('swap(0)', '[a] swap(0) {x}\n', 'the maximum number of changes must be at least 1'),
                         ('change(0, ..)', '[a] change(0, {"1"}) {x}\n', 'the maximum number of changes must be at least 1'),
                         ('number beyond long', '[a] remove(99999999999999999999) {x}\n', "'remove': the number 99999999999999999999 is too large"),
-                        ('the candidate: min greater than max', '[a] {x}\n[candidate] cross(a)\n  where len >= 5 and len <= 3\n', "cannot be at least 5 and at most 3"),
                         ('the candidate: beyond int', '[a] {x}\n[candidate] cross(a)\n  where len <= 99999999999\n', 'length too large'),
                         ('permute with too many orders: an error at once', '[a] {x}\n[p] permute(a, a, a, a, a, a, a, a, a, a, a, a)\n', 'too many different shapes'),
                         ('[@rules] no longer exists: line', '[@rules zz]\nwhere len > 1\n\n[a] {x}\n', 'line 1, column 2: syntax error'),

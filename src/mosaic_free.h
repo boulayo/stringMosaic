@@ -88,7 +88,7 @@ static void rel_comb(PtrSet *s, CombSpec *c) {
     for (int k = 0; k < c->nit; k++) { CItem *it = &c->it[k]; rel_free(s, it->lit); rel_free(s, it->tok); rel_free(s, it->txt); rel_strs(s, it->inl, it->ninl); }
     for (int k = 0; k < c->nsl + c->ntl; k++) { SepLine *l = k < c->nsl ? &c->sl[k] : &c->tl[k - c->nsl]; rel_strs(s, l->v, l->n); rel_free(s, l->name); }
     rel_free(s, c->sl); rel_free(s, c->tl);
-    rel_free(s, c->it); rel_strs(s, c->sep, c->nsep); rel_strs(s, c->tail, c->ntail); rel_free(s, c->wu); rel_strs(s, c->atsep, c->natsep); rel_free(s, c->atu); rel_free(s, c->atx); rel_stepfns(s, c->wstep); rel_stepfns(s, c->wcols); free(c);
+    rel_free(s, c->it); rel_strs(s, c->sep, c->nsep); rel_strs(s, c->tail, c->ntail); rel_free(s, c->wu); rel_strs(s, c->atsep, c->natsep); rel_free(s, c->atu); rel_free(s, c->atx); rel_stepfns(s, c->wstep); rel_stepfns(s, c->wcols); rel_stepfns(s, c->wmix); free(c);
 }
 static void rel_partdef(PtrSet *s, PartDef *d) {
     if (!d || !ps_new(s, d)) return;

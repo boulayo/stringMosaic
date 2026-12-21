@@ -32,9 +32,9 @@ static void comb_ix_free(CombIx *ix) { free(ix->lay); free(ix->narr); free(ix->c
 static void comb_gen_init(CombGen *g, const CombIx *ix) {                                         /* the work arrays of a shape and of a template */
     memset(g, 0, sizeof *g); g->ix = ix; g->cs = ix->cs; size_t n = (size_t)ix->mp + (size_t)ix->cs->nit + 1;
     g->cp = (int *)xcalloc(n, sizeof(int)); g->bs = (int *)xcalloc(n, sizeof(int)); g->ps = (int *)xcalloc(n, sizeof(int)); g->bfl = (unsigned char *)xcalloc(n, 2); g->used = g->bfl + n;
-    g->bl = (const char **)xcalloc(n, sizeof(char *)); g->pl = (const char **)xcalloc(n, sizeof(char *)); g->cap = 256; g->buf = (char *)xmalloc(g->cap);
+    g->bl = (const char **)xcalloc(n, sizeof(char *)); g->pl = (const char **)xcalloc(n, sizeof(char *));
 }
-static void comb_gen_free(CombGen *g) { free(g->cp); free(g->bs); free(g->ps); free(g->bfl); free((void *)g->bl); free((void *)g->pl); free(g->buf); }
+static void comb_gen_free(CombGen *g) { free(g->cp); free(g->bs); free(g->ps); free(g->bfl); free((void *)g->bl); free((void *)g->pl); }
 /* the shape sh: the copies of each component (cp), its pieces in the written order (bs, bl, bfl: npc pieces, nf of them floating), the concatenations of each of its templates (pe:
  * the product of the sizes of the sets) and the number of its templates (none when its where on n fails; a shape without pieces is the empty concatenation, with its tails, as in the
  * candidate) */
@@ -70,9 +70,9 @@ static void comb_tpl(CombGen *g, uint64_t tp) {
         g->ps[pos] = g->bs[q]; g->pl[pos] = g->bl[q];
     }
 }
-/* every template of the cross, shape after shape: fn(g, u) for each (a shape without concatenations is skipped; a full context stops) */
+/* every template of the cross, shape after shape: fn(g, u) for each (a shape without concatenations is skipped) */
 static void comb_each(MosaicCtx *sx, CombGen *g, void (*fn)(CombGen *, void *), void *u) {
-    for (long sh = 0; sh < g->ix->nsh; sh++) { long double nt = comb_shape(sx, g, sh); for (uint64_t t = 0; g->pe && t < nt && !(g->ctx && g->ctx->ovf); t++) { comb_tpl(g, t); fn(g, u); } }
+    for (long sh = 0; sh < g->ix->nsh; sh++) { long double nt = comb_shape(sx, g, sh); for (uint64_t t = 0; g->pe && t < nt; t++) { comb_tpl(g, t); fn(g, u); } }
 }
 /* the k-th element of the on-the-fly composite, in a buffer of the caller: the shape that holds it (cum), its template, then a digit in base NEL for each piece (the last one varies
  * fastest). The shape and the template stay in z for the next elements (k0 .. k1 - 1: the stream reads them one after the other) */
@@ -99,45 +99,94 @@ static const char *lz_seed(MosaicCtx *sx, const StreamSrc *S, uint64_t k, LzCtx 
         memcpy(z->buf + m, pc, pl); m += pl;
     }
     z->buf[m] = 0;
-    if (g->cs->wcols) {                                                                            /* a condition on two or more columns: NULL = this concatenation does not pass */
-        const char *cv[64] = { 0 }; int ni = g->cs->nit < 64 ? g->cs->nit : 64;
-        for (int q = 0; q < n; q++) { int j = g->ps[q]; if (j >= 0) for (int c = 0; c < ni; c++) if (g->cs->it[c].set == j) cv[c] = SET[j][z->idx[q]]; }
-        if (!fx_where_cols(sx, g->cs->wcols, z->buf, cv)) return NULL;
+    if (g->cs->wcols) {                                                                            /* a condition on columns (those of a walk: filt_colspec): NULL = this concatenation does not pass */
+        if (!z->cv) z->cv = (const char **)xcalloc((size_t)NSETS + 2, sizeof(char *));
+        for (int c = 0; c < g->cs->nit; c++) if (g->cs->it[c].set >= 0) z->cv[2 + g->cs->it[c].set] = "";     /* (an optional component that is absent) */
+        for (int q = 0; q < n; q++) { int j = g->ps[q]; if (j >= 0) z->cv[2 + j] = SET[j][z->idx[q]]; }
+        z->cv[0] = n > 1 && sep ? sep : ""; z->cv[1] = g->tail ? g->tail : "";
+        if (!fx_where_cols(sx, g->cs->wcols, z->buf, z->cv)) return NULL;
     }
     return z->buf;
 }
 /* the seed k of the source S: from its list, or rebuilt from the index (composite, text) */
 static inline const char *src_seed(MosaicCtx *sx, const StreamSrc *S, long long k, LzCtx *z) { return S->gen ? lz_seed(sx, S, (uint64_t)k, z) : S->seeds[k]; }
-static void lz_ctx_free(LzCtx *z) { free(z->buf); free(z->idx); free(z->tc); comb_gen_free(&z->g); memset(z, 0, sizeof *z); }
-static void comb_ensure(CombGen *g, size_t need) { if (need + 1 > g->cap) { g->cap = g->cap * 2 + need + 64; g->buf = (char *)xrealloc(g->buf, g->cap); } }
-static void comb_rec(MosaicCtx *sx, CombGen *g, int pi, size_t m);
-static void comb_piece(MosaicCtx *sx, CombGen *g, int pi, size_t m) {
-    int j = g->ps[pi]; const char *sep = pi == 0 ? NULL : (pi < 64 && ((g->amask >> pi) & 1u) ? g->asep : (g->sidx >= 0 ? g->cs->sep[g->sidx] : NULL));      /* the separator before this piece */
-    if (j < 0) { size_t l = strlen(g->pl[pi]); comb_ensure(g, m + l); memcpy(g->buf + m, g->pl[pi], l);
-                 if (g->pr && !comb_prune_step(g->pr, g->buf, m + l, pi, -1, 0, g->pl[pi], sep)) return;
-                 comb_rec(sx, g, pi + 1, m + l); return; }
-    for (int e = 0; e < NEL[j]; e++) {
-        if (g->pr && g->pr->abort) return;
-        size_t l = strlen(SET[j][e]); comb_ensure(g, m + l); memcpy(g->buf + m, SET[j][e], l);
-        if (g->cv) for (int k = 0; k < g->cs->nit; k++) if (g->cs->it[k].set == j) g->cv[k] = SET[j][e];      /* the piece of this column */
-        if (g->pr && !comb_prune_step(g->pr, g->buf, m + l, pi, j, e, NULL, sep)) continue;              /* no completion of this prefix can pass the where */
-        comb_rec(sx, g, pi + 1, m + l); }
+static void lz_ctx_free(LzCtx *z) { free(z->buf); free(z->idx); free(z->tc); free(z->cv); comb_gen_free(&z->g); memset(z, 0, sizeof *z); }
+/* ---- A CROSS IN MEMORY is composed as the candidate is (mosaic_compose.h: one engine). While it is built the plan of the candidate in the context is the cross's (cm_state_swap),
+ * and its concatenations go into the set (an element that comes again is kept once). The columns of its conditions are those of a walk (filt_colspec) ---- */
+#define CM_STATE(X) X(int *, backbone) X(int, mbk) X(int *, floating) X(int, nfloating) X(const char **, seps) X(int, nseps) X(const char **, tails) X(int, ntails) \
+    X(char **, aat) X(int, naat) X(void **, acut) X(int, nacut) X(int, nosep) X(int, lmin) X(int, lmax) X(void *, filt_x) X(void *, filt_n) X(int, filt_gen) \
+    X(FiltPc *, fpc) X(int, nfpc) X(int, streamset) X(int, cfn) X(CombSpec *, lw_cs) X(int *, required) X(MosaicCompPlan, cplan)
+#define CM_FIELD(t, f) t f;
+typedef struct { CM_STATE(CM_FIELD) } CmState;
+#undef CM_FIELD
+static void cm_state_swap(MosaicCtx *sx, CmState *s) {
+#define CM_SWAP(t, f) { t v = sx->f; sx->f = s->f; s->f = v; }
+    CM_STATE(CM_SWAP)
+#undef CM_SWAP
 }
-static void comb_rec(MosaicCtx *sx, CombGen *g, int pi, size_t m) {
-    if (pi == g->npc) {
-        if (g->tail) { size_t tl = strlen(g->tail); comb_ensure(g, m + tl); memcpy(g->buf + m, g->tail, tl); m += tl; }      /* the tail: no separator before it */
-        comb_ensure(g, m); g->buf[m] = 0;
-        if (g->ctx && (g->pr ? comb_prune_leaf(sx, g->pr, g->buf, m) : (!g->cs->wstep || fx_where_ok(sx, g->cs->wstep, g->buf))) && (!g->cs->wcols || fx_where_cols(sx, g->cs->wcols, g->buf, g->cv))) exp_add_pf(g->ctx, g->buf, m);      /* the 'where' lines under the header */
-        return;
+/* the columns of the conditions of the cross, from its components (k) to those of a walk (2 + the set of k; 0 and 1: sep and tail), once its sets are known. Each node once */
+static void comb_walkcols(XN *n, const CombSpec *cs, XN ***seen, int *ns, int *cap) {
+    if (!n) return;
+    for (int i = 0; i < *ns; i++) if ((*seen)[i] == n) return;
+    if (*ns == *cap) { *cap = *cap ? 2 * *cap : 64; *seen = (XN **)xrealloc(*seen, sizeof(XN *) * (size_t)*cap); }
+    (*seen)[(*ns)++] = n;
+    if (n->who >= PE_COLW) { int k = n->who - PE_COLW; n->who = PE_COLW + (cs->colsep && k >= cs->colsep - 1 ? k - cs->colsep + 1 : 2 + cs->it[k].set); }
+    comb_walkcols(n->a, cs, seen, ns, cap); comb_walkcols(n->b, cs, seen, ns, cap); comb_walkcols(n->c, cs, seen, ns, cap);
+}
+/* a hidden set with the n elements el (off: only the cross being built uses it) */
+static int comb_hidden(MosaicCtx *sx, char *const *el, int n) {
+    int h = new_set_slot(sx, "<inline>"); OFF[h] = 1; SetIdx ix; si_init(sx, &ix, h);
+    for (int e = 0; e < n; e++) si_add(sx, &ix, h, el[e], 0);
+    si_free(&ix); return h;
+}
+typedef struct { ExpCtx *ctx; MosaicComposer *k; double cap, work, maxbytes; int over; } CombRun;     /* a build; cap > 0: a try that stops after cap steps or beyond maxbytes */
+static void comb_work(CombRun *r) { if (r->cap && (++r->work > r->cap || (double)r->ctx->bytes > r->maxbytes)) { r->over = 1; mosaic_composer_stop(r->k); } }
+static void comb_add(void *u, const char *s, int len) { CombRun *r = (CombRun *)u; exp_add_pf(r->ctx, s, (size_t)len); comb_work(r); }
+static void comb_skip(void *u, uint64_t n) { (void)n; comb_work((CombRun *)u); }
+/* the concatenations of the cross x into ctx: its components are the pieces (x?: optional, floating(x) and permute: floating; a set required in one piece and optional in another:
+ * a hidden copy for the optional one; a text: a hidden set), its lines those of the candidate (sep, tail, directions, sep ... at, where). With a where line that reads a column and
+ * the text after the functions (wmix) its functions are applied here, to each concatenation, as those of the candidate: the elements are then final. 1 = the try stopped */
+static int comb_compose(MosaicCtx *sx, int x, const CombSpec *cs, ExpCtx *ctx, double cap) {
+    int np = 0; for (int k = 0; k < cs->nit; k++) np += cs->it[k].hi;
+    int *slot = (int *)xmalloc(sizeof(int) * (size_t)(3 * np + 2)), *orig = slot + np + 1, *hid = orig + np + 1, nh = 0, n = 0; unsigned char *req = (unsigned char *)xmalloc((size_t)(2 * np + 2)), *fl = req + np + 1;
+    for (int k = 0; k < cs->nit; k++) for (int r = 0; r < cs->it[k].hi; r++, n++) {
+        const CItem *it = &cs->it[k]; int j = it->set;
+        if (j < 0) { char *one[1] = { it->lit }; j = hid[nh++] = comb_hidden(sx, one, 1); }      /* (comb_resolve: a set in braces with more elements already is one) */
+        orig[n] = slot[n] = j; req[n] = r < it->lo; fl[n] = it->fl || cs->perm;
+        for (int b = 0; b < n; b++) if (orig[b] == j && req[b] != req[n]) {                          /* required in one piece, optional in another: a copy for this one */
+            int c = -1; for (int q = 0; q < n && c < 0; q++) if (orig[q] == j && req[q] == req[n] && slot[q] != j) c = slot[q];
+            slot[n] = c >= 0 ? c : (hid[nh++] = comb_hidden(sx, SET[j], NEL[j])); break;
+        }
     }
-    if (pi > 0) { const char *js = pi < 64 && ((g->amask >> pi) & 1u) ? g->asep : (g->sidx >= 0 ? g->cs->sep[g->sidx] : NULL);       /* the separator of this joint */
-                  if (js) { size_t l = strlen(js); comb_ensure(g, m + l); memcpy(g->buf + m, js, l); m += l; } }
-    comb_piece(sx, g, pi, m);
-}
-static void comb_tpl_add(CombGen *g, void *u) {                                                  /* the concatenations of a template, into the set (the where checked on every prefix with pr) */
-    MosaicCtx *sx = (MosaicCtx *)u; for (int k = 0; g->cv && k < g->cs->nit; k++) if (!g->cp[k]) g->cv[k] = NULL;                 /* the column of an optional component that is absent is "" */
-    if (g->pr) comb_prune_arr(sx, g->pr, &g->pr->a, g->ps, g->pl, NULL, g->npc, g->sidx >= 0 ? g->cs->sep[g->sidx] : NULL, g->amask, g->asep);
-    comb_rec(sx, g, 0, 0);
+    CmState p; memset(&p, 0, sizeof p); const char *none[1] = { "" };
+    p.backbone = (int *)xmalloc(sizeof(int) * (size_t)(np + 1)); p.floating = (int *)xmalloc(sizeof(int) * (size_t)(np + 1));
+    p.required = (int *)xmalloc(sizeof(int) * (size_t)NSETS); memcpy(p.required, REQUIRED, sizeof(int) * (size_t)NSETS);
+    for (int q = 0; q < n; q++) { if (fl[q]) p.floating[p.nfloating++] = slot[q]; else p.backbone[p.mbk++] = slot[q]; p.required[slot[q]] = req[q]; }
+    p.seps = cs->nsep ? (const char **)cs->sep : none; p.nseps = cs->nsep ? cs->nsep : 1; p.nosep = cs->sepexact && !cs->nsep;
+    p.tails = cs->ntail ? (const char **)cs->tail : none; p.ntails = cs->ntail ? cs->ntail : !cs->tailexact;
+    p.aat = cs->atsep; p.naat = cs->natsep; p.acut = cs->atx; p.nacut = cs->ncut; p.filt_n = cs->wn; p.streamset = -1; p.lw_cs = (CombSpec *)cs;
+    const Step *f0 = STEPS[x]; const StepFns *front = f0 && f0->fns && f0->fns->wx && fns_only_where(f0->fns) && !f0->rl && !f0->npops ? f0->fns : NULL;   /* where(...) right after the cross: it cuts the prefixes too */
+    Step s0; memset(&s0, 0, sizeof s0); s0.fns = cs->wstep; s0.next = STEPS[x];
+    if (cs->wmix) { p.cfn = x + 1; if (cs->wstep) STEPS[x] = &s0; }                                   /* the functions here, after the where lines on the concatenation */
+    else { p.filt_x = (void *)(cs->wstep ? cs->wstep : front); p.filt_gen = p.filt_x != NULL; }
+    for (int m = 0; m < 2; m++) if (m ? cs->wmix != NULL : cs->wcols != NULL) {                       /* the conditions on the columns: as those of the candidate on its pieces */
+        XN **c = NULL; int nc = 0, cc = 0, w = NSETS + 2; comb_conj((XN *)(m ? cs->wmix : cs->wcols)->wx, &c, &nc, &cc); p.fpc = (FiltPc *)xrealloc(p.fpc, sizeof(FiltPc) * (size_t)(p.nfpc + nc + 1));
+        unsigned char *u = (unsigned char *)xmalloc((size_t)w);
+        for (int q = 0; q < nc; q++) {
+            FiltPc *f = &p.fpc[p.nfpc++]; memset(f, 0, sizeof *f); f->x = c[q]; f->sets = (int *)xmalloc(sizeof(int) * (size_t)w); memset(u, 0, (size_t)w); comb_cols(c[q], u, &f->whole);
+            for (int i = 0; i < w; i++) if (u[i]) f->sets[f->nsets++] = i;
+        }
+        free(u); free(c);
+    }
+    cm_state_swap(sx, &p); cm_plan(sx, 1);
+    CombRun r = { ctx, NULL, cap, 0, RAM_BUDGET ? (double)ram_room(sx) / 2.0 : 4e9, 0 };
+    r.k = mosaic_composer_new(sx, comb_add, cap ? comb_skip : NULL, &r, 0);
+    cm_all_cells(r.k);                                                                               /* (the units of work are for the threads of the candidate: here one walk, cut from its first piece) */
+    mosaic_composer_free(r.k); cm_plan_free(&sx->cplan); cm_state_swap(sx, &p); STEPS[x] = (Step *)s0.next;
+    for (int q = 0; q < p.nfpc; q++) free(p.fpc[q].sets);
+    free(p.fpc); free(p.backbone); free(p.floating); free(p.required);
+    for (int q = 0; q < nh; q++) set_clear(sx, hid[q]);                                               /* (their elements are in the concatenations now) */
+    free(slot); free(req); return r.over;
 }
 /* a union whose parts do not fit in the memory limit can be read part after part, each part generated on the fly from its elements, as a 'file' set. It must be a piece
  * of the candidates (not an ingredient, not floating), without 'distinct' and idx, the only streamed set; its parts are plain sets that no other set uses (set_user), or
@@ -216,9 +265,9 @@ static int comb_resolve(MosaicCtx *sx, int i) {
 }
 /* the concatenations of g (in its arena) are the elements of the composite x: the set takes the arena as it is (one copy, lying together in memory); then the functions of
  * the header are applied to them */
-static int comb_built(MosaicCtx *sx, int x, CombGen *g, CombIx *ix, const char *what) {
-    RAM_USED += g->ctx->bytes + 49ull * (uint64_t)g->ctx->n; set_take_arena(sx, x, g->ctx);
-    exp_ctx_free(g->ctx); comb_gen_free(g); comb_ix_free(ix);
+static int comb_built(MosaicCtx *sx, int x, ExpCtx *c, CombIx *ix, const char *what) {
+    exp_flush(c); RAM_USED += c->bytes + 49ull * (uint64_t)c->n; set_take_arena(sx, x, c);
+    exp_ctx_free(c); comb_ix_free(ix);
     if (NEL[x] == 0 && !REQUIRED[x]) mosaic_msg(sx, "WARNING: '%s' (cross/permute) produced no concatenation%s\n"
                                                     "  it is as if the set were not there\n", set_lbl(sx, x), what);
     expand_warn(sx, x); CBSTATE[x] = BUILD_DONE; return 0;
@@ -271,8 +320,8 @@ static int comb_finish(MosaicCtx *sx, int x) {                                  
     double shapes = 1;
     for (int k = 0; k < cs->nit; k++) shapes *= (double)(cs->it[k].hi - cs->it[k].lo + 1);
     if (shapes > 1e6) { mosaic_msg(sx, "sets: line %d: '%s': too many different shapes (%.3g combinations of repetitions)\n", cs->lineno, set_lbl(sx, x), shapes); return -2; }
-    const char *cvarr[64] = { 0 }; CombIx ix; comb_ix_init(sx, &ix, cs);
-    CombGen g; comb_gen_init(&g, &ix); g.cv = cs->wcols ? cvarr : NULL;
+    CombIx ix; comb_ix_init(sx, &ix, cs);
+    CombGen g; comb_gen_init(&g, &ix);
     double *ml = (double *)xcalloc((size_t)NSETS + 1, sizeof(double)), tot = 0, bytes = 0, models = 0, ntpl = 0; int ovf = 0;      /* ml[j] = the mean length of the elements of set j */
     for (int k = 0; k < cs->nit; k++) { int j = cs->it[k].set; if (j >= 0 && !ml[j] && NEL[j] > 0) { double s = 0; for (int e = 0; e < NEL[j]; e++) s += (double)strlen(SET[j][e]); ml[j] = s / NEL[j]; } }
     for (long sh = 0; sh < ix.nsh; sh++) {                                                           /* the estimate (the concatenations of each shape, their memory, the templates) and the elements before each shape */
@@ -281,23 +330,24 @@ static int comb_finish(MosaicCtx *sx, int x) {                                  
         tot += (double)c; bytes += (double)c * (sl + 49.0); models += (double)t; ntpl += g.pe ? (double)t : 0;
         ovf |= c > (long double)(INT64_MAX - ix.cum[sh]); ix.cum[sh + 1] = ovf ? ix.cum[sh] : ix.cum[sh] + (uint64_t)c;
     }
-    free(ml);
+    free(ml); comb_gen_free(&g);
+    XN **seen = NULL; int nsn = 0, cap = 0;                                                         /* the columns of a walk (its sets are known now) */
+    if (cs->wcols) comb_walkcols((XN *)cs->wcols->wx, cs, &seen, &nsn, &cap);
+    if (cs->wmix) { comb_walkcols((XN *)cs->wmix->wx, cs, &seen, &nsn, &cap); fx_resolve_change(sx, x); }    /* (its functions are applied while it is composed) */
+    free(seen);
     size_t arena = bytes < 65536.0 ? 65536 : bytes > (double)EXP_LINE_ARENA ? EXP_LINE_ARENA : (size_t)bytes;   /* the set keeps the arena: sized on the estimate (a small composite does not hold 16 MB) */
-    if (!(PLAN_FORCE == PLAN_LAZY_SET && PLAN_FORCE_SET == x)) {                                   /* where(...) right after cross(...): the concatenations generated with the where checked on every prefix */
-        struct CombPrune *pr = cs->ntail ? NULL : comb_prune_new(sx, x, cs);           /* (a tail after the pieces: the bounds of a prefix do not hold) */
-        if (pr) {
-            g.pr = pr; g.ctx = exp_ctx_new_arena(arena); if (!g.ctx) oom();
-            exp_reset(g.ctx); comb_each(sx, &g, comb_tpl_add, sx); exp_flush(g.ctx); g.pr = NULL;
-            int stopped = pr->abort; comb_prune_done(pr);
-            if (!stopped) return comb_built(sx, x, &g, &ix, " that passes its where(...)");   /* all of them, already filtered: the set is built and its count is exact */
-            exp_ctx_free(g.ctx); g.ctx = NULL;                                         /* the bounds did not prune enough (or the result does not fit): the usual plan */
-        }
+    int too_big = (RAM_BUDGET && !PLAN_FORCE && bytes > (double)ram_room(sx)) || tot > 2e9, forced = PLAN_FORCE == PLAN_LAZY_SET && PLAN_FORCE_SET == x;
+    const StepFns *wh = cs->wstep ? cs->wstep : STEPS[x] && STEPS[x]->fns && fns_only_where(STEPS[x]->fns) ? STEPS[x]->fns : NULL; CombPrune tb;
+    int cut = wh && comb_prune_bounds(&tb, (const XN *)wh->wx, 1, NULL);                             /* its where cuts the prefixes: the estimate says little about the set */
+    if (too_big && !forced && cut) {                                                                 /* too big as a whole, but its where cuts the prefixes: a try, which stops when it would not fit */
+        ExpCtx *c = exp_ctx_new_arena(arena); if (!c) oom();
+        exp_reset(c); if (!comb_compose(sx, x, cs, c, 5e7)) { if (cs->wmix) EXPDONE[x] = BUILD_DONE; return comb_built(sx, x, c, &ix, " that passes its where(...)"); }
+        exp_ctx_free(c);
     }
-    int too_big = (RAM_BUDGET && !PLAN_FORCE && bytes > (double)ram_room(sx)) || tot > 2e9;
-    int lazy_ok = !STREAM_ACTIVE && !ISFLOATING[x] && !OFF[x] && UNION_GROUP[x] < 0 && !PARENT_COMPOSITE[x] && !PICK_NAME[x] && (PLAN_FORCE != PLAN_LAZY_SET || PLAN_FORCE_SET == x);       /* as for the other on-the-fly sets: in the backbone, not an ingredient, only one */
-    if (PLAN_FORCE == PLAN_LAZY_SET && PLAN_FORCE_SET == x && lazy_ok) too_big = 1;                                       /* the saved state said: this set on the fly */
+    int lazy_ok = !STREAM_ACTIVE && !ISFLOATING[x] && !OFF[x] && UNION_GROUP[x] < 0 && !PARENT_COMPOSITE[x] && !PICK_NAME[x] && (PLAN_FORCE != PLAN_LAZY_SET || PLAN_FORCE_SET == x)
+                  && !cs->wmix;       /* as for the other on-the-fly sets: in the backbone, not an ingredient, only one; not with its functions applied while it is composed */
+    if (forced && lazy_ok) too_big = 1;                                                                                   /* the saved state said: this set on the fly */
     if (too_big && lazy_ok && !(PLAN_FORCE == PLAN_ALL_RAM)) {
-        comb_gen_free(&g);
         if (models > 2e7) { mosaic_msg(sx, "sets: line %d: '%s' (cross/permute): too many different shapes (%.3g among orders, repetitions and separators)\n"
                                            "  even to generate them on the fly\n", cs->lineno, set_lbl(sx, x), models); comb_ix_free(&ix); return -2; }
         if (ovf) { mosaic_msg(sx, "sets: line %d: '%s' (cross/permute): too many concatenations even to generate them on the fly (over 9e18)\n", cs->lineno, set_lbl(sx, x)); comb_ix_free(&ix); return -2; }
@@ -322,14 +372,14 @@ static int comb_finish(MosaicCtx *sx, int x) {                                  
         mosaic_msg(sx, ";\n"
                         "  it cannot be generated on the fly (%s).\n",
                 PLAN_FORCE == PLAN_ALL_RAM ? "the saved memory plan says 'all in RAM'" : (STREAM_ACTIVE ? "another set is already streamed or generated on the fly" : (PARENT_COMPOSITE[x] ? "it is an ingredient of another set" : (ISFLOATING[x] ? "it is floating" : (UNION_GROUP[x] >= 0 ? "it is a part of a union read part after part" : "it is off or it is a pick")))));
-        comb_gen_free(&g); comb_ix_free(&ix); return -2;
+        comb_ix_free(&ix); return -2;
     }
     if (tot > 5e7) mosaic_msg(sx, "WARNING: '%s' (cross/permute) generates about %.3g concatenations\n"
                                    "  (the header functions then multiply them): it may take a lot of memory and time\n", set_lbl(sx, x), tot);
-    g.ctx = exp_ctx_new_arena(arena); if (!g.ctx) oom();
-    exp_reset(g.ctx); exp_reserve(g.ctx, tot < 3e7 ? (long)tot : 30000000L);                   /* (the first exp_reset starts the generation of the hash); tables sized once (tot is an estimate: beyond 30 M they grow as usual) */
-    comb_each(sx, &g, comb_tpl_add, sx); exp_flush(g.ctx);
-    return comb_built(sx, x, &g, &ix, "");
+    ExpCtx *c = exp_ctx_new_arena(arena); if (!c) oom();
+    exp_reset(c); if (!cut) exp_reserve(c, tot < 3e7 ? (long)tot : 30000000L);                    /* (the first exp_reset starts the generation of the hash); tables sized once (tot is an estimate: beyond 30 M they grow as usual) */
+    comb_compose(sx, x, cs, c, 0); if (cs->wmix) EXPDONE[x] = BUILD_DONE;                           /* (its elements are final) */
+    return comb_built(sx, x, c, &ix, wh || cs->wcols || cs->wmix ? " that passes its where(...)" : "");
 }
 static int comb_prepare(MosaicCtx *sx) {
     int any = 0; for (int i = 0; i < NSETS; i++) if (COMPOSITE[i]) any = 1;
