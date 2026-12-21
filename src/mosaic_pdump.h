@@ -205,7 +205,7 @@ static void pd_rlist(FILE *o, const ReplaceList *L, int ind) {
     }
 }
 static int pd_def_set(MosaicCtx *sx, const PartDef *d) { for (int i = 0; i < NSETS; i++) if (PART_DEF && PART_DEF[i] == d) return i; return -1; }
-static const char *const PD_PK[] = { "?", "classes", "units", "combine", "sep", "extract", "drop" };
+static const char *const PD_PK[] = { "?", "classes", "units", "extract", "drop" };
 static void pd_partop(MosaicCtx *sx, FILE *o, const PartOp *p, int ind, int k) {
     pd_ind(o, ind); fprintf(o, "partop %d: %s def=set %d ncon=%d\n", k, PD_NAME(PD_PK, p->kind), pd_def_set(sx, p->def), p->ncon);
     for (int c = 0; c < p->ncon; c++) { pd_ind(o, ind + 1); fprintf(o, "class=%d lo=%ld hi=%ld all=%d\n", p->cls ? p->cls[c] : 0, p->lo ? p->lo[c] : 0, p->hi ? p->hi[c] : 0, p->all ? p->all[c] : 0); }

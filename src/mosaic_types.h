@@ -13,7 +13,7 @@ typedef struct { int kind; AstUnit u; SepLine sep; } PkClause;                  
 enum { PKC_WHERE, PKC_SEP };                                                                     /* the kind of a PkClause */
 typedef struct { int set, line, repl; char *from; unsigned __int128 mask; PkClause *cl; int ncl, capl; } PkSet;   /* a set whose elements are the picks of a pool (mask: its sizes) */
 typedef struct PartDef { int ncls; char **name; struct XN **cx; char *sep; int seplen; int ntok; char **tok; int *ix; } PartDef;   /* the classes: their names and their conditions on a piece (cx); units("-"): sep; the pieces of several characters that the classes name: tok (by their first byte in ix: px_index) */
-enum { PK_CLASSES = 1, PK_UNITS, PK_COMBINE, PK_SEP, PK_EXTRACT, PK_DROP };      /* the first four are not functions: they are definitions (classes, units) or the source of a composite set (cross, sep) */
+enum { PK_CLASSES = 1, PK_UNITS, PK_EXTRACT, PK_DROP };      /* the first two are not functions: they are definitions */
 /* how far the elements of a set have been built (EXPDONE): not yet; done (or a streamed set: its sentinel); in progress (a cycle if met again); the elements as written, kept for a union read part after part */
 enum { BUILD_TODO = 0, BUILD_DONE = 1, BUILD_IN_PROGRESS = 2, BUILD_RAW_PART = 3 };
 /* the memory plan a saved state imposes (PLAN_FORCE): none; everything in RAM; the set PLAN_FORCE_SET generated on the fly */

@@ -10,7 +10,6 @@ static const int PE_CTXKW[] = { LXK_POS, 0, LXK_N, LXK_SEG, LXK_SPOS, LXK_NSEG, 
 static const int PE_SPKW[] = { LXK_LEN, LXK_BYTES };
 #define PE_ERR(...) do { mosaic_msg(sx, "sets: line %d: ", lineno); mosaic_msg(sx, __VA_ARGS__); mosaic_msg(sx, "\n"); return -2; } while (0)
 /* the fingerprint of the pools and the picks (part of the signature of the sets: mosaic_sig.h): the texts that define them, one after the other */
-#define PE_WORDCH(c) name_ch(c)
 static int pe_find_attr(const PePool *D, const char *n) { for (int a = 0; a < D->na; a++) if (name_eq(D->at[a].name, n)) return a; return -1; }     /* a column: a name, in any case */
 static int pe_find_val(const PeAttr *A, const char *v) { for (int i = 0; i < A->nv; i++) if (!strcmp(A->val[i], v)) return i; return -1; }         /* a value: an element, its case counts */
 static int pe_find_ctx(const char *w) { int k = lx_kw_exact(w); for (int i = 0; k && i < (int)(sizeof PE_CTXKW / sizeof PE_CTXKW[0]); i++) if (PE_CTXKW[i] == k) return i; return -1; }
