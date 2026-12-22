@@ -432,8 +432,7 @@ path is taken **as it is**, with or without quotes: the Windows backslashes, `fi
 escapes (quotes are needed only if the path contains a comma or a parenthesis).
 
 **Several files.** Only one set is read as a stream: the last set of the file, or, when it is a `cross`, one of its components: the one with a `text` set (§ 2.5), if there is one; otherwise, of the components in their place
-(not `floating(…)`) that read a file (a `file` set, or a union of them, § 2.6), the one with **the most bytes** (the first of them, when two are as big); it is the outer loop
-of the candidates (§ 9.1). Every other `file` set is read **into memory**, as a list written in the file: the components that read fewer bytes or are floating, and the `file` sets
+(not `floating(…)`) that read a file (a `file` set, or a union of them, § 2.6), the one with **the most bytes** (the first of them, when two are as big). Every other `file` set is read **into memory**, as a list written in the file: the components that read fewer bytes or are floating, and the `file` sets
 that an ingredient uses, as a component of its `cross` or `permute` (§ 5), the pool of a pick (§ 6.3), the set of
 `sep NAME`, `change(K, NAME)` or `insert(K, NAME)`, a set named in a condition (§ 3.5). In memory a file is a list: a line written twice is one element (two copies, for a pool), the functions are applied
 to all its lines together (§ 3.1), and its lines count in the memory limit (§ 9.2): a file that does not fit is an error, `sets: 'name': the file names.txt does not fit in the memory
@@ -445,7 +444,7 @@ limit (N MB)`. A `file` set switched off (`!`) is not opened. Here the years (10
 
 [candidate] cross(name, year)
 
-#> elements: one1990 | two1990 | One1990 | Two1990 | one2001 | two2001 | One2001 | Two2001
+#> elements: one1990 | one2001 | two1990 | two2001 | One1990 | One2001 | Two1990 | Two2001
 ```
 
 The same file twice: one of the two is read into memory:
@@ -543,7 +542,7 @@ and `min` count characters of the view, so 30 characters of `flow` are more word
 #> count: 112
 ```
 
-A `file` set next to the text is read into memory (§ 2.4), and the text is the outer loop of the candidates:
+A `file` set next to the text is read into memory (§ 2.4), and the text is the stream:
 
 ```sets
 [key] text(examples/text_song.txt, max = 14, min = 8, max_words = 3)
@@ -2590,7 +2589,7 @@ built in memory: the module composes its strings one by one, also when they are 
 ```
 
 **The order** of the candidates is not part of the language: `--list` prints them in the order of a walk with one thread, which varies the last component first, like an odometer
-(`diana1990 | diana2000 | paul1990 …` above; a piece read as a stream is the outer loop wherever it is, § 2.4). **The duplicates** stay: the last `cross` keeps every way of making
+(`diana1990 | diana2000 | paul1990 …` above; a set read as a stream goes by blocks of 64 elements, § 9.1). **The duplicates** stay: the last `cross` keeps every way of making
 a string, so a text that two of them give is tried twice (`cross(floating(s1), floating(s2)?) sep {"", "-"}`, with `[s1] {ab}` and `[s2] {ab, Oste}`, gives `abab` and `ab-ab` twice),
 while a cross that another set uses has each text once. A set written in it more than once floating, or optional more than once, would give **every** candidate more times: such
 a cross is built as every other set.
@@ -2901,9 +2900,10 @@ pad(count(in v) + 4, 0)
   (`before the conditions: --count tells how many pass`; with functions of the candidate `before the functions and the conditions: …`). It
   does not apply the renders (§ 8). The UTF-8 characters are written as they are (`A♥`); a backslash, `\n \r \t`, the other control characters and
   the bytes that are not UTF-8 are written with escapes: `\\ \n \r \t` and `\xHH`. The order is that of a walk with one
-  thread, the units of work one after the other: it is how the module works, not a rule of the language. The set that is streamed from a file (§ 2.4; or generated on the fly, or a union read part by part) is read **once**, piece by piece, and the candidates of
-  each piece (with every direction, separator and combination of the other sets) come out before those of the next piece; the candidates without an optional streamed set come
-  last. For `cross(a?, f)` with the elements `x`, `y` in `a` and `[f] file(…)` with the lines `p1`, `p2`: `p1 xp1 yp1 p2 xp2 yp2`, not `p1 p2 xp1 xp2 …`.
+  thread, the units of work one after the other: it is how the module works, not a rule of the language. The set that is streamed from a file (§ 2.4; or generated on the fly, or a union read part by part) is read **once**, 64 elements at a time:
+  the candidates of each block (its elements walked as those of a set in memory, with every direction, separator and combination of the other sets) come out before those of the next one, and the
+  candidates without an optional streamed set come last. For `cross(a?, f)` with the elements `x`, `y` in `a` and `[f] file(…)` with the lines `p1`, `p2`: `p1 p2 xp1 xp2 yp1 yp2`; if `f` is
+  optional too, the empty text, `x` and `y` come after them.
 * **The sets file** is the one on the command line (`stringmosaic … FILE`, or `--sets FILE`). Without `--list`, `--count`, `--out` and `--dump` the tool writes every
   candidate on the standard output, one per line as `--list` writes them, with all the cores (`--threads 1`: in the order of `--list`).
 

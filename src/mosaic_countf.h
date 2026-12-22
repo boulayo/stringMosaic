@@ -2,33 +2,32 @@
  * when there are too many to compose, by a sample of units of work.
  *
  * mosaic_count_candidates counts what the sets compose BEFORE the window and the filters (a closed form, no enumeration). This file answers the question "how many of them will the host
- * really try": the number a person wants to know. Both ways walk the units of work exactly as a host does (mosaic_compose_unit; the chunks of a streamed set; the unit without
- * the stream if it is optional), with the module's own composer, so the window, the conditions on the whole string and the conditions on pieces are applied by the same code.
+ * really try": the number a person wants to know. Both ways walk the units of work exactly as a host does (mosaic_compose_unit), with the module's own composer, so the window, the conditions on the whole string and the conditions on pieces are applied by the same code.
  * The estimate takes a sample of the units, spread over all of them by a fixed seed (one unit at a random place of each stratum, the strata visited in a random order), composes each unit
  * (only the beginning of it, when it is long; of a set generated on the fly, seeds spread over all of the unit) and keeps what the composer decided: the candidates it handed out (they
  * passed) and those it counted as left out (skip). The fraction that passed, times the count before the filters, is the estimate (with functions of the candidate: the variants that
  * passed per candidate, which counts once however many variants it gave); its error comes from how much that fraction changes from unit to unit; when none passed, the answer is an
  * upper bound. When the sample covers every unit entirely the answer is exact. Included by stringmosaic.c, after mosaic_compose.h. */
 
-typedef struct { CmRun run; uint64_t pass, skip, work, cap, *gwork; long *next, n; int *over; } CfRun;    /* one thread (the composer's callbacks get it: run comes first); gwork, over: a count with a budget */
-static void cf_cap(CfRun *r) { if (r->cap && r->work >= r->cap) mosaic_composer_stop(r->run.k); }   /* the sample of a unit is full (the stream ends it too) */
+typedef struct { MosaicCtx *sx; MosaicComposer *k; uint64_t pass, skip, work, cap, *gwork; long *next, n; int *over; } CfRun;    /* one thread; gwork, over: a count with a budget */
+static void cf_cap(CfRun *r) { if (r->cap && r->work >= r->cap) mosaic_composer_stop(r->k); }   /* the sample of a unit is full (the stream ends it too) */
 static void cf_cand(void *u, const char *s, int len) { (void)s; (void)len; CfRun *r = (CfRun *)u; r->pass++; r->work++; cf_cap(r); }
 static void cf_skip(void *u, uint64_t n) { CfRun *r = (CfRun *)u; r->skip += n; r->work++; cf_cap(r); }
 static void *cf_worker(void *a) {
-    CfRun r = *(CfRun *)a; MosaicCtx *sx = r.run.sx; MOSAIC_CUR(sx);     /* the counters on the stack of the thread, not side by side with the other workers' */
-    if (!cm_run_open(sx, &r.run, cf_cand, cf_skip)) return NULL;
+    CfRun r = *(CfRun *)a; MosaicCtx *sx = r.sx; MOSAIC_CUR(sx);     /* the counters on the stack of the thread, not side by side with the other workers' */
+    r.k = mosaic_composer_new(sx, cf_cand, cf_skip, &r, 0);
     for (long u; !STOP && !__atomic_load_n(r.over, __ATOMIC_RELAXED) && (u = __atomic_fetch_add(r.next, 1, __ATOMIC_RELAXED)) < r.n; ) {
-        uint64_t w0 = r.work; cm_run_unit(&r.run, u);
+        uint64_t w0 = r.work; r.k->stop = 0; mosaic_compose_unit(r.k, u);
         if (r.cap && (r.work >= r.cap || __atomic_add_fetch(r.gwork, r.work - w0, __ATOMIC_RELAXED) >= r.cap)) __atomic_store_n(r.over, 1, __ATOMIC_RELAXED);   /* the budget is spent */
     }
-    cm_run_close(&r.run); ((CfRun *)a)->pass = r.pass; ((CfRun *)a)->skip = r.skip;
+    mosaic_composer_free(r.k); ((CfRun *)a)->pass = r.pass; ((CfRun *)a)->skip = r.skip;
     return NULL;
 }
 /* every unit, in parallel: the candidates that pass. With a budget (the decisions of the composer: a candidate, or a part left out whole) the count stops when it is spent, and
  * *over says so */
 static long double cf_exact(MosaicCtx *sx, uint64_t *skipped, uint64_t budget, int *over) {
     long n = sx->cplan.nunits, next = 0; int nth = cm_threads(THREADS, n), ov = 0; uint64_t gw = 0; CfRun W[64]; memset(W, 0, sizeof W);
-    for (int t = 0; t < nth; t++) { W[t].run.sx = sx; W[t].next = &next; W[t].n = n; W[t].cap = budget; W[t].gwork = &gw; W[t].over = &ov; }
+    for (int t = 0; t < nth; t++) { W[t].sx = sx; W[t].next = &next; W[t].n = n; W[t].cap = budget; W[t].gwork = &gw; W[t].over = &ov; }
     cm_par_run(sx, nth, cf_worker, W, sizeof *W);
     uint64_t pass = 0, skip = 0; for (int t = 0; t < nth; t++) { pass += W[t].pass; skip += W[t].skip; }
     if (skipped) *skipped = skip;
@@ -46,18 +45,18 @@ static int cf_sample(MosaicCtx *sx, const MosaicCountOptions *o, MosaicCountResu
     uint64_t rs = o->seed; for (long i = S - 1; i > 0; i--) { rs = mix64(rs); long j = (long)(rs % (uint64_t)(i + 1)); long t = ord[i]; ord[i] = ord[j]; ord[j] = t; }
     double *y = (double *)xcalloc((size_t)S, sizeof(double)), *m = (double *)xcalloc((size_t)S, sizeof(double));
     CfRun run; memset(&run, 0, sizeof run); int exact = 0;
-    if (!cm_run_open(sx, &run.run, cf_cand, cf_skip)) { free(ord); free(y); free(m); return 0; }
-    uint64_t target = o->sample ? o->sample : 1000000; long cuts = S < 32 || run.run.st ? S : 32; uint64_t cap = target / (uint64_t)cuts; if (cap < 1000) cap = 1000;   /* a streamed set: a little of every unit */
-    if (run.run.st) { long double per = STREAM_LINES > 0 ? r->before / (long double)STREAM_LINES : 1; run.run.st->samp = per > 1 ? (long long)(cap / per) + 1 : (long long)cap; }   /* the seeds of a unit on the fly that fill cap, over all of it */
+    run.k = mosaic_composer_new(sx, cf_cand, cf_skip, &run, 0); MosaicStream *st = cm_stream(run.k);
+    uint64_t target = o->sample ? o->sample : 1000000; long cuts = S < 32 || st ? S : 32; uint64_t cap = target / (uint64_t)cuts; if (cap < 1000) cap = 1000;   /* a streamed set: a little of every unit */
+    if (st) { long double per = STREAM_LINES > 0 ? r->before / (long double)STREAM_LINES : 1; st->samp = per > 1 ? (long long)(cap / per) + 1 : (long long)cap; }   /* the seeds of a unit on the fly that fill cap, over all of it */
     uint64_t work = 0, cut = 0, cutpass = 0; long used = 0; double sv = 0;      /* sv: what was decided with each variant of the functions of the candidate counted */
     for (long i = 0; i < S && work < target && !STOP; i++) {
         long u = (long)strat_at(ord[i], n, S, o->seed);
-        run.pass = run.skip = run.work = 0; run.cap = cap; run.run.k->vgain = 0; cm_run_unit(&run.run, u);
-        if (run.work >= cap || (run.run.st && run.run.st->part)) { cut++; cutpass += run.pass; }   /* this unit was cut (only its beginning counts) or sampled */
-        y[used] = (double)run.pass; m[used] = (double)(run.pass + run.skip) - (double)run.run.k->vgain;   /* m: the candidates decided, each once however many variants it gave */
+        run.pass = run.skip = run.work = 0; run.cap = cap; run.k->vgain = 0; run.k->stop = 0; mosaic_compose_unit(run.k, u);
+        if (run.work >= cap || (st && st->part)) { cut++; cutpass += run.pass; }   /* this unit was cut (only its beginning counts) or sampled */
+        y[used] = (double)run.pass; m[used] = (double)(run.pass + run.skip) - (double)run.k->vgain;   /* m: the candidates decided, each once however many variants it gave */
         work += run.work; sv += (double)(run.pass + run.skip); used++;
     }
-    cm_run_close(&run.run);
+    mosaic_composer_free(run.k);
     double sy = 0, sm = 0; for (long i = 0; i < used; i++) { sy += y[i]; sm += m[i]; }
     r->sample = sm < 1.8e19 ? (uint64_t)sm : UINT64_MAX; r->sample_units = used;       /* (beyond 2^64: the largest) */
     *pruned = sm > 100.0 * (double)work;

@@ -1,12 +1,15 @@
 /* mosaic_compose.h - the candidates assembled from the sets: the backbone in every direction, the floating sets in every position, the separators, the tails,
  * the length window and the conditions of the candidate (its certain bounds cut the prefixes while they are composed). The host receives each final candidate (cand) or the
  * number of candidates left out by the window or the filters (skip), and tries it in its renders. Units of work: (direction, separator, prefix of the backbone, or of the
- * floating sets when there is no backbone) for the sets in memory, the chunks of the stream for a streamed set (the host reads the chunk and hands every piece to mosaic_compose_piece). Included by stringmosaic.c, the module. */
+ * floating sets when there is no backbone) for the sets in memory, the chunks of the stream for a streamed set, whose pieces are walked CM_LINES at a time, as the elements of a set in memory.
+ * Included by stringmosaic.c, the module. */
 
 typedef struct { const char **p; int *l; int n; } CmParts;                 /* the pieces of a candidate (l: their lengths) */
+#define CM_LINES 64                                                          /* the pieces of the streamed set walked together: with that set last, only the end of the candidate changes from one to the next */
 struct MosaicComposer {
     MosaicCtx *sx; MosaicCandFn cand; MosaicSkipFn skip; MosaicPrefixFn hook; void *user; int flags;
-    int first_cell, stream_skip, stream_own, stream_len; const char *stream_line;
+    int first_cell, own;                                                    /* own: the set the pieces of the stream come from */
+    const char *sv[CM_LINES]; int sl[CM_LINES], sn; char *sb; size_t sbn, sbcap; MosaicStream *st;   /* the pieces of the streamed set being walked (none: the candidates without it), their lengths and copies; the cursor of the stream */
     char *jb, *jb2; size_t jbcap, jb2cap;
     volatile int stop;                                                     /* mosaic_composer_stop: the walk of this composer ends */
     int rt, r0, r1;                                                        /* a unit cut into pieces: the slot rt (the backbone, then the floating sets) walks only its elements r0..r1-1 (-1: every slot all of them) */
@@ -14,7 +17,7 @@ struct MosaicComposer {
     const CmParts *ex_parts; const char *ex_el; int ex_pos, ex_tail, ex_dir, ex_sep;   /* what the candidate being handed out is made of (mosaic_explain): the pieces, one more piece at ex_pos, the tail, the direction, the separator */
     ExpCtx *fx;                                                             /* the variants of a candidate through the functions of the candidate (sx->cfn) */
     int64_t vgain;                                                         /* the variants of the functions of the candidate minus the candidates they came from (the estimate of the count wants the candidates) */
-    int pon, *po; CombArr pa; long long smv[WB_MAX];                       /* the bounds of the candidate on the prefixes (pon: on in this cell): the tables of the cell, the byte where each prefix ends (-1: not as the like starts), the measures of the streamed piece */
+    int pon, *po; CombArr pa; long long smv[(CM_LINES + 2) * WB_MAX];                       /* the bounds of the candidate on the prefixes (pon: on in this cell): the tables of the cell, the byte where each prefix ends (-1: not as the like starts), the measures of the streamed pieces, then their least and their most */
 };
 
 #define CM_UNIT_TARGET 3000                                                 /* no fewer than this many prefixes per direction */
@@ -127,7 +130,7 @@ int mosaic_prepare(MosaicCtx *sx, int quiet) { MOSAIC_CUR(sx);
 static void cm_skip_none(void *user, uint64_t n) { (void)user; (void)n; }       /* the host does not count the candidates left out (skip = NULL) */
 #define CM_SKIP_PRUNED(k, n) do { if ((k)->skip != cm_skip_none) (k)->skip((k)->user, (n)); } while (0)   /* (counted only for a host that counts them) */
 MosaicComposer *mosaic_composer_new(MosaicCtx *sx, MosaicCandFn cand, MosaicSkipFn skip, void *user, int flags) { MOSAIC_CUR(sx);
-    MosaicComposer *k = (MosaicComposer *)own_calloc(sizeof *k); k->sx = sx; k->cand = cand; k->skip = skip ? skip : cm_skip_none; k->user = user; k->flags = flags; k->stream_own = -1; k->rt = -1;
+    MosaicComposer *k = (MosaicComposer *)own_calloc(sizeof *k); k->sx = sx; k->cand = cand; k->skip = skip ? skip : cm_skip_none; k->user = user; k->flags = flags; k->own = -1; k->rt = -1;
     if (sx->nfpc && !(flags & MOSAIC_C_NOFILTER)) { k->cv = (const char **)own_calloc(((size_t)NSETS + 2) * sizeof(char *)); k->early = !(flags & MOSAIC_C_LATEPIECES) && !sx->cplan.cat && !sx->cfn; }
     else if (sx->cfn && steps_wcol(STEPS[sx->cfn - 1])) k->cv = (const char **)own_calloc(((size_t)NSETS + 2) * sizeof(char *));      /* (a where among its functions reads them) */
     if (sx->cplan.pr) k->po = (int *)own_calloc(((size_t)MBK + NFLOATING + 2) * sizeof(int));
@@ -135,7 +138,7 @@ MosaicComposer *mosaic_composer_new(MosaicCtx *sx, MosaicCandFn cand, MosaicSkip
 }
 void mosaic_composer_free(MosaicComposer *k) {
     if (!k) return;
-    own_free(k->jb); own_free(k->jb2); own_free(k->cv); own_free(k->po); comb_arr_free(&k->pa); exp_ctx_free(k->fx); own_free(k);
+    own_free(k->jb); own_free(k->jb2); own_free(k->sb); mosaic_stream_close(k->st); own_free(k->cv); own_free(k->po); comb_arr_free(&k->pa); exp_ctx_free(k->fx); own_free(k);
 }
 void mosaic_composer_hook(MosaicComposer *k, MosaicPrefixFn hook) { k->hook = hook; }
 void mosaic_composer_stop(MosaicComposer *k) { if (k) k->stop = 1; }
@@ -173,7 +176,7 @@ static __attribute__((noinline, cold)) uint64_t cm_pruned(const MosaicComposer *
     for (int t = t0; t < MBK; t++) {
         int si = B[t], lo = t == k->rt ? k->r0 : 0, hi = t == k->rt ? k->r1 : NEL[si], req = REQUIRED[si] || lo > 0;   /* a unit cut into pieces: the elements of its piece, the slot empty only with the first one */
         long double sz = hi - lo;
-        if (si == STREAMSET) { if (k->stream_skip) continue; sz = 1; req = 1; }                       /* the streamed set: one piece (none in the unit without it) */
+        if (si == STREAMSET) { if (!k->sn) continue; sz = k->sn; req = 1; }                          /* the streamed set: the pieces being walked */
         if (req) { mprod *= sz; np++; } else { top++; for (int j = top; j >= 1; j--) e[j] += e[j - 1] * sz; }
     }
     const long double *W = P->fw + (size_t)jo0 * (size_t)P->fww; long double all = 0, few = 0;     /* all the completions; few: those of fewer than two pieces, outside the first cell */
@@ -205,7 +208,7 @@ static __attribute__((noinline)) int cm_pcheck(MosaicComposer *k, int phase, int
 #define CM_NOK(k) __builtin_expect((k)->sx->cplan.nok != NULL && !((k)->flags & MOSAIC_C_NOFILTER), 0)
 static int cm_nok(const MosaicComposer *k, int t, int jo, int n) {
     MosaicCtx *sx = k->sx; const MosaicCompPlan *P = &sx->cplan; int lo = n, hi = n + MBK - t + NFLOATING - jo;
-    for (int q = t; q < MBK; q++) lo += P->dir[k->ex_dir][q] == STREAMSET ? !k->stream_skip : REQUIRED[P->dir[k->ex_dir][q]];
+    for (int q = t; q < MBK; q++) lo += P->dir[k->ex_dir][q] == STREAMSET ? k->sn > 0 : REQUIRED[P->dir[k->ex_dir][q]];
     for (int j = jo; j < NFLOATING; j++) lo += REQUIRED[FLOATING[j]];
     for (int m = lo; m <= hi; m++) if (P->nok[m]) return 1;
     return 0;
@@ -213,23 +216,27 @@ static int cm_nok(const MosaicComposer *k, int t, int jo, int n) {
 /* ---- the bounds of the candidate on the prefixes (P->pr): a prefix that no candidate can make pass is left out with all its candidates (counted as left out) ---- */
 #define CM_PRUNE(k) __builtin_expect((k)->pon, 0)
 /* the tables of the cell (direction d, separator s): the slots in the order of the walk, the backbone then the floating sets, then the tails. Off for a walk that a host watches (hook)
- * and for a streamed piece that is not whole UTF-8 (len and count would not add up) */
+ * and for streamed pieces that are not whole UTF-8 (len and count would not add up) */
 static void cm_prune_cell(MosaicComposer *k, int d, int s) {
     MosaicCtx *sx = k->sx; const MosaicCompPlan *P = &sx->cplan; const CombPrune *pr = P->pr; int np = MBK + NFLOATING;
-    k->pon = pr && !k->hook && !(k->flags & MOSAIC_C_NOFILTER) && (STREAMSET < 0 || k->stream_skip || !STREAM_NONASCII || hc_utf8_ok(k->stream_line));
+    k->pon = pr && !k->hook && !(k->flags & MOSAIC_C_NOFILTER);
+    for (int e = 0; e < k->sn && k->pon && STREAM_NONASCII; e++) k->pon = hc_utf8_ok(k->sv[e]);
     if (!k->pon) return;
-    int ps[np + 1]; const char *pl[np + 1]; unsigned char opt[np + 1];
-    for (int i = 0; i < np; i++) { int si = P->dir[d][i]; ps[i] = si == STREAMSET ? -1 : si; pl[i] = k->stream_skip ? "" : k->stream_line; opt[i] = !REQUIRED[si] || (si == STREAMSET && k->stream_skip); }
-    comb_prune_arr(sx, pr, &k->pa, ps, pl, opt, np, P->seps[s], 0, P->cat ? P->cat[s] : NULL);
-    for (int q = 0; q < pr->nb; q++) k->smv[q] = STREAMSET >= 0 && !k->stream_skip ? comb_pr_text(pr, q, k->stream_line) : 0;
+    int ps[np + 1]; unsigned char opt[np + 1]; long long *lo = k->smv + CM_LINES * WB_MAX, *hi = lo + WB_MAX;
+    for (int i = 0; i < np; i++) { int si = P->dir[d][i]; ps[i] = si == STREAMSET ? -1 : si; opt[i] = si == STREAMSET ? !k->sn : !REQUIRED[si]; }
+    for (int q = 0; q < pr->nb; q++) {
+        lo[q] = k->sn ? LLONG_MAX : 0; hi[q] = 0;
+        for (int e = 0; e < k->sn; e++) { long long v = k->smv[e * WB_MAX + q] = comb_pr_text(pr, q, k->sv[e]); if (v < lo[q]) lo[q] = v; if (v > hi[q]) hi[q] = v; }
+    }
+    comb_prune_arr(sx, pr, &k->pa, ps, lo, opt, np, P->seps[s], 0, P->cat ? P->cat[s] : NULL);
     k->po[0] = 0;
 }
-/* piece n + 1 (the element e of the set si, or the streamed piece): its measures after those of the first n pieces, and the byte where it ends (-1: the candidate no longer starts as the
+/* piece n + 1 (the element e of the set si): its measures after those of the first n pieces, and the byte where it ends (-1: the candidate no longer starts as the
  * like says) */
 static void cm_prune_add(MosaicComposer *k, int n, int si, int e) {
     MosaicCtx *sx = k->sx; const MosaicCompPlan *P = &sx->cplan; const CombPrune *pr = P->pr; int nb = pr->nb, str = si == STREAMSET; long long *c = k->pa.cur + (size_t)n * nb;
-    for (int q = 0; q < nb; q++) c[nb + q] = c[q] + (str ? k->smv[q] : pr->mv[si][(size_t)e * nb + q]) + (n ? k->pa.sepv[q] : 0);
-    const char *s = str ? k->stream_line : SET[si][e]; int o = k->po[n], sl = n ? P->seplen[k->ex_sep] : 0, l = str ? k->stream_len : P->elen[si][e];
+    for (int q = 0; q < nb; q++) c[nb + q] = c[q] + (str ? k->smv[e * WB_MAX + q] : pr->mv[si][(size_t)e * nb + q]) + (n ? k->pa.sepv[q] : 0);
+    const char *s = str ? k->sv[e] : SET[si][e]; int o = k->po[n], sl = n ? P->seplen[k->ex_sep] : 0, l = str ? k->sl[e] : P->elen[si][e];
     k->po[n + 1] = o < 0 || (sl && !wb_pre_ok(&pr->w, o, P->seps[k->ex_sep], sl)) || !wb_pre_ok(&pr->w, o + sl, s, l) ? -1 : o + sl + l;
 }
 /* n pieces placed (nat of their joints take the separator of 'at'; -1: not known yet), the slots from i on still to come (P->np: only the tails): can a candidate still pass? Not cut
@@ -313,12 +320,11 @@ static void cm_last_floating(MosaicComposer *k, const CmParts *cur, int si, int 
         }
     }
 }
-/* the last set of the backbone si, without floating sets: the prefix (pieces + separator) is written once, and for each element e0..e1-1 (the streamed piece: 0..1) only the end */
-static void cm_last_append(MosaicComposer *k, const CmParts *cur, int si, int e0, int e1, const char *sep, int seplen) {
-    MosaicCtx *sx = k->sx; const MosaicCompPlan *P = &sx->cplan; int n = cur->n, str = si == STREAMSET;
+/* the last set of the backbone si, without floating sets: the prefix (pieces + separator) is written once, and for each element el[e0..e1-1] only the end */
+static void cm_last_append(MosaicComposer *k, const CmParts *cur, int si, char *const *el, const int *ell, int e0, int e1, const char *sep, int seplen) {
+    MosaicCtx *sx = k->sx; const MosaicCompPlan *P = &sx->cplan; int n = cur->n;
     if (n == 0 && !k->first_cell) return;
     if (CM_NOK(k) && !P->nok[n + 1]) { k->skip(k->user, (uint64_t)NTAILS * (uint64_t)(e1 - e0)); return; }
-    char *const *el = str ? (char *const *)&k->stream_line : SET[si]; const int *ell = str ? &k->stream_len : P->elen[si];
     size_t pl = 0; for (int i = 0; i < n; i++) pl += (size_t)cur->l[i] + (size_t)seplen;
     size_t maxel = 0; for (int e = e0; e < e1; e++) if ((size_t)ell[e] > maxel) maxel = (size_t)ell[e];
     char *buf = own_buf(&k->jb, &k->jbcap, pl + maxel + (size_t)P->maxtaillen + 2); size_t o = 0;
@@ -361,30 +367,24 @@ static void cm_walk(MosaicComposer *k, const int *B, int t, CmParts *acc, const 
     if ((CM_PRUNE(k) && !cm_prune_ok(k, t, acc->n, -1)) || (CM_NOK(k) && !sx->cplan.cat && !cm_nok(k, t, 0, acc->n))) {     /* (with 'sep ... at' only the whole candidate: cm_join) */ CM_SKIP_PRUNED(k, cm_pruned(k, k->ex_dir, t, acc, 0)); return; }
     if (t == MBK) { if (k->hook) k->hook(k->user, acc->p, acc->l, acc->n, sep, seplen, k->first_cell); else cm_floating(k, acc, 0, sep, seplen); return; }
     int si = B[t], last = t == MBK - 1 && NFLOATING == 0 && !k->hook && !CM_PIECES(k) && !sx->cplan.cat;       /* the last slot and no floating set: the prefix is pasted once */
-    int e0 = t == k->rt ? k->r0 : 0, e1 = t == k->rt ? k->r1 : NEL[si];   /* its elements (a unit cut into pieces: those of the piece; the slot empty with the first one) */
-    if (si == STREAMSET) {                                                  /* the streamed set: the current piece (absent in the unit without the stream) */
-        if (last) { if (k->stream_skip) cm_join(k, acc, sep, seplen); else cm_last_append(k, acc, si, 0, 1, sep, seplen); return; }
-        if (!k->stream_skip) { acc->p[acc->n] = k->stream_line; acc->l[acc->n] = k->stream_len; acc->n++; if (CM_PRUNE(k)) cm_prune_add(k, acc->n - 1, si, 0); }
-        CM_CV(si, k->stream_skip ? "" : k->stream_line);
-        cm_walk(k, B, t + 1, acc, sep, seplen);
-        if (!k->stream_skip) acc->n--;
-        return;
-    }
+    int str = si == STREAMSET, e0 = t == k->rt ? k->r0 : 0, e1 = str ? k->sn : t == k->rt ? k->r1 : NEL[si];   /* its elements (the pieces of the stream being walked; a unit cut into pieces: those of the piece) */
+    int none = str ? !k->sn : !REQUIRED[si] && !e0;                         /* also the slot empty (the stream: only in the unit without it; a unit cut into pieces: with the first one) */
+    char *const *v = str ? (char *const *)k->sv : SET[si]; const int *l = str ? k->sl : sx->cplan.elen[si];
     if (last) {
-        if (!REQUIRED[si] && !e0) cm_join(k, acc, sep, seplen);
-        cm_last_append(k, acc, si, e0, e1, sep, seplen);
+        if (none) cm_join(k, acc, sep, seplen);
+        if (e0 < e1) cm_last_append(k, acc, si, v, l, e0, e1, sep, seplen);
         return;
     }
-    if (!REQUIRED[si] && !e0) { CM_CV(si, ""); cm_walk(k, B, t + 1, acc, sep, seplen); }
+    if (none) { CM_CV(si, ""); cm_walk(k, B, t + 1, acc, sep, seplen); }
     for (int e = e0; e < e1; e++) {
-        CM_CV(si, SET[si][e]);
-        acc->p[acc->n] = SET[si][e]; acc->l[acc->n] = sx->cplan.elen[si][e]; acc->n++;
+        CM_CV(si, v[e]);
+        acc->p[acc->n] = v[e]; acc->l[acc->n] = l[e]; acc->n++;
         if (CM_PRUNE(k)) cm_prune_add(k, acc->n - 1, si, e);
         cm_walk(k, B, t + 1, acc, sep, seplen);
         acc->n--;
     }
 }
-/* every direction and separator from the first slot (the stream piece already set) */
+/* every direction and separator from the first slot, with the pieces of the stream in k->sv */
 static void cm_all_cells(MosaicComposer *k) {
     MosaicCtx *sx = k->sx; const MosaicCompPlan *P = &sx->cplan;
     for (int d = 0; d < P->ndir && !STOP && !k->stop; d++)
@@ -406,7 +406,7 @@ static void cm_unit(MosaicCtx *sx, long u, int *d, int *s, int *el, int *e0, int
         el[t] = -1; if (pidx >= skip) { pidx -= skip; el[t] = (int)(pidx / each); pidx %= each; np++; }
     }
 }
-void mosaic_compose_unit(MosaicComposer *k, long u) { MOSAIC_CUR(k->sx);
+static void cm_mem_unit(MosaicComposer *k, long u) {
     MosaicCtx *sx = k->sx; const MosaicCompPlan *P = &sx->cplan; int d, s, el[P->np + 1]; cm_unit(sx, u, &d, &s, el, &k->r0, &k->r1); const int *B = P->dir[d], pk = P->pk[d];
     k->first_cell = d == 0 && s == 0; k->ex_dir = d; k->ex_sep = s; cm_prune_cell(k, d, s);   /* the first unit: here also the candidates of fewer than 2 pieces */
     const char *ab[MBK + NFLOATING + 2]; int al[MBK + NFLOATING + 2]; CmParts acc = { ab, al, 0 };
@@ -424,34 +424,31 @@ void mosaic_compose_unit(MosaicComposer *k, long u) { MOSAIC_CUR(k->sx);
     else cm_floating(k, &acc, pk, P->seps[s], P->seplen[s]);
     k->rt = -1;
 }
-void mosaic_compose_piece(MosaicComposer *k, const char *piece, int own) { MOSAIC_CUR(k->sx); k->stream_line = piece; k->stream_len = (int)strlen(piece); k->stream_own = own; cm_all_cells(k); }
-void mosaic_compose_skip(MosaicComposer *k) { MOSAIC_CUR(k->sx); k->stream_skip = 1; cm_all_cells(k); k->stream_skip = 0; }
+/* ---- the pieces of the stream, CM_LINES at a time ---- */
+void mosaic_compose_piece(MosaicComposer *k, const char *piece, int own) { MOSAIC_CUR(k->sx); k->sv[0] = piece; k->sl[0] = (int)strlen(piece); k->sn = 1; k->own = own; cm_all_cells(k); k->sn = 0; }
+void mosaic_compose_skip(MosaicComposer *k) { MOSAIC_CUR(k->sx); cm_all_cells(k); }
+static void cm_flush(MosaicComposer *k) { if (k->sn) cm_all_cells(k); k->sn = 0; k->sbn = 0; if (k->stop) mosaic_stream_stop(k->st); }
+static void cm_piece(void *u, const char *piece) {
+    MosaicComposer *k = (MosaicComposer *)u; MosaicCtx *sx = k->sx; size_t l = strlen(piece) + 1;
+    if (MBK + NFLOATING == 1 || sx->trace) { mosaic_compose_piece(k, piece, k->own); cm_flush(k); return; }   /* no other set: as it is read; a traced hash: the string it came from lasts as long as the piece */
+    if (k->sn == CM_LINES || k->sbn + l > k->sbcap) { cm_flush(k); if (k->stop) return; }
+    if (l > k->sbcap) k->sb = (char *)own_realloc(k->sb, k->sbcap = l < 4096 ? 4096 : l);
+    k->sv[k->sn] = (char *)memcpy(k->sb + k->sbn, piece, l); k->sl[k->sn++] = (int)l - 1; k->sbn += l;
+}
+static MosaicStream *cm_stream(MosaicComposer *k) { MosaicCtx *sx = k->sx; if (STREAMSET >= 0 && !k->st && !(k->st = mosaic_stream_open(sx, 1))) oom(); return k->st; }
+/* the candidates of the unit u: of the sets in memory, of a chunk of the stream, or (the last unit, if the streamed set is optional) those without it */
+void mosaic_compose_unit(MosaicComposer *k, long u) { MOSAIC_CUR(k->sx); MosaicCtx *sx = k->sx;
+    if (STREAMSET < 0) cm_mem_unit(k, u);
+    else if (u >= STREAM_NCH) mosaic_compose_skip(k);
+    else { k->own = mosaic_stream_owner(sx, u); mosaic_stream_run(cm_stream(k), u, cm_piece, k); if (!k->stop) cm_flush(k); k->sn = 0; k->sbn = 0; }
+}
 void mosaic_compose_prefix(MosaicComposer *k, const char *const *p, const int *l, int n, const char *sep, int seplen, int first_cell) {   /* the floating sets around given backbone pieces */
     MOSAIC_CUR(k->sx); k->first_cell = first_cell; k->ex_dir = -1; k->ex_sep = -1; k->pon = 0; CmParts cur = { (const char **)p, (int *)l, n }; cm_floating(k, &cur, 0, sep, seplen);
 }
-/* ---- every unit of work: one composer and one cursor of the stream per thread (mosaic_compose_all, mosaic_compose_parallel, the exact count of mosaic_countf.h) ---- */
-typedef struct { MosaicCtx *sx; MosaicComposer *k; MosaicStream *st; int own; } CmRun;
-static long cm_nunits(MosaicCtx *sx) { return STREAMSET < 0 ? sx->cplan.nunits : STREAM_NCH + STREAM_OPT; }   /* (the chunks of the stream, and the unit without it if it is optional) */
-static void cm_run_piece(void *u, const char *piece) { CmRun *r = (CmRun *)u; mosaic_compose_piece(r->k, piece, r->own); if (r->k->stop) mosaic_stream_stop(r->st); }
-static int cm_run_open(MosaicCtx *sx, CmRun *r, MosaicCandFn cand, MosaicSkipFn skip) {   /* the callbacks get r: a structure that starts with its CmRun */
-    r->sx = sx; r->k = mosaic_composer_new(sx, cand, skip, r, 0); r->st = NULL; r->own = -1;
-    if (STREAMSET >= 0 && !(r->st = mosaic_stream_open(sx, 1))) { mosaic_composer_free(r->k); r->k = NULL; return 0; }
-    return 1;
-}
-static void cm_run_close(CmRun *r) { mosaic_stream_close(r->st); mosaic_composer_free(r->k); r->k = NULL; r->st = NULL; }
-static void cm_run_unit(CmRun *r, long u) {                                /* the candidates of unit u: a unit of the sets in memory, a chunk of the stream, or the candidates without it */
-    MosaicCtx *sx = r->sx; r->k->stop = 0;
-    if (STREAMSET < 0) mosaic_compose_unit(r->k, u);
-    else if (u >= STREAM_NCH) mosaic_compose_skip(r->k);
-    else { r->own = mosaic_stream_owner(sx, u); mosaic_stream_run(r->st, u, cm_run_piece, r); }
-}
-/* every candidate (--list), in the order of a walk with one thread: the units of work in the order of their number; with a streamed set, read ONCE, each piece combined with every
- * direction, separator and combination of the other sets (the chunks of the stream in order, then the candidates without it if it is optional). The stream is never read again for a prefix and never held in memory */
+/* every candidate (--list), in the order of a walk with one thread: the units of work in the order of their number; a streamed set is read ONCE, CM_LINES pieces at a time, each combined
+ * with every direction, separator and combination of the other sets (the candidates without it, if it is optional, come last), and never held in memory */
 void mosaic_compose_all(MosaicComposer *k) { MOSAIC_CUR(k->sx); MosaicCtx *sx = k->sx;
-    CmRun r = { sx, k, STREAMSET >= 0 ? mosaic_stream_open(sx, 1) : NULL, -1 };
-    if (STREAMSET >= 0 && !r.st) return;
-    for (long u = 0; u < cm_nunits(sx) && !STOP && !k->stop; u++) cm_run_unit(&r, u);
-    mosaic_stream_close(r.st);
+    for (long u = 0; u < sx->cplan.nunits && !STOP && !k->stop; u++) mosaic_compose_unit(k, u);
 }
 /* the threads of the parallel work: nth (want, 0 = all the CPUs; at most 64 and at most n, the units) */
 static int cm_threads(int want, long n) { int nth = want > 0 ? want : sys_ncpu(); if (nth > 64) nth = 64; if (nth > n) nth = (int)n; return nth < 1 ? 1 : nth; }
@@ -467,7 +464,7 @@ static void cm_par_run(MosaicCtx *sx, int nth, void *(*fn)(void *), void *arg, s
  * it out, whole lines only, when it is full and at the end ---- */
 #define CM_BLOCK ((size_t)1 << 20)                                         /* the bytes of a block: big writes, few calls of the host */
 typedef struct { MosaicCtx *sx; MosaicBlockFn fn; void *user; long next, n; int stop; uint64_t lines; SysMutex lock; } CmPar;   /* next, stop: atomic */
-typedef struct { CmRun run; CmPar *P; char *b; size_t n, cap; uint64_t lines; } CmParT;   /* one thread: its composer and its block */
+typedef struct { MosaicComposer *k; CmPar *P; char *b; size_t n, cap; uint64_t lines; } CmParT;   /* one thread: its composer and its block */
 static void cm_par_flush(CmParT *t) {                                      /* the block to the host, one thread at a time */
     CmPar *P = t->P;
     if (!t->n) return;
@@ -479,21 +476,20 @@ static void cm_par_cand(void *u, const char *s, int len) {
     CmParT *t = (CmParT *)u; size_t need = 4 * (size_t)len + 1;
     if (t->n + need > t->cap) {
         cm_par_flush(t);
-        if (__atomic_load_n(&t->P->stop, __ATOMIC_RELAXED)) { mosaic_composer_stop(t->run.k); return; }
+        if (__atomic_load_n(&t->P->stop, __ATOMIC_RELAXED)) { mosaic_composer_stop(t->k); return; }
         if (need > t->cap) { t->cap = need; free(t->b); t->b = (char *)xmalloc(need); }   /* a line longer than a block */
     }
     t->n += u8_line(t->b + t->n, s, (size_t)len); t->b[t->n++] = '\n'; t->lines++;
 }
 static void *cm_par_thread(void *a) {
     CmParT t = *(CmParT *)a; CmPar *P = t.P; MosaicCtx *sx = P->sx; MOSAIC_CUR(sx);     /* (the block and its counters on the stack of the thread, not side by side with the others') */
-    if (!cm_run_open(sx, &t.run, cm_par_cand, NULL)) return NULL;
-    t.cap = CM_BLOCK; t.b = (char *)xmalloc(t.cap);
-    for (long u; !__atomic_load_n(&P->stop, __ATOMIC_RELAXED) && !STOP && (u = __atomic_fetch_add(&P->next, 1, __ATOMIC_RELAXED)) < P->n; ) cm_run_unit(&t.run, u);
-    cm_par_flush(&t); free(t.b); cm_run_close(&t.run);
+    t.k = mosaic_composer_new(sx, cm_par_cand, NULL, &t, 0); t.cap = CM_BLOCK; t.b = (char *)xmalloc(t.cap);
+    for (long u; !__atomic_load_n(&P->stop, __ATOMIC_RELAXED) && !STOP && (u = __atomic_fetch_add(&P->next, 1, __ATOMIC_RELAXED)) < P->n; ) mosaic_compose_unit(t.k, u);
+    cm_par_flush(&t); free(t.b); mosaic_composer_free(t.k);
     return NULL;
 }
 uint64_t mosaic_compose_parallel(MosaicCtx *sx, int threads, MosaicBlockFn fn, void *user) { MOSAIC_CUR(sx);
-    CmPar P; memset(&P, 0, sizeof P); P.sx = sx; P.fn = fn; P.user = user; P.n = cm_nunits(sx); sys_mutex_init(&P.lock);
+    CmPar P; memset(&P, 0, sizeof P); P.sx = sx; P.fn = fn; P.user = user; P.n = sx->cplan.nunits; sys_mutex_init(&P.lock);
     int nth = cm_threads(threads, P.n); CmParT T[64]; memset(T, 0, sizeof T);
     for (int t = 0; t < nth; t++) T[t].P = &P;
     cm_par_run(sx, nth, cm_par_thread, T, sizeof *T);
@@ -539,8 +535,9 @@ static const char *ex_setname(MosaicCtx *sx, int si) {                     /* (a
 /* a piece: the set it came from and, if it was produced by a hash function that was traced, the string hashed and the hash */
 static void ex_piece(const MosaicComposer *k, const MosaicStream *st, const char *piece, int len, Sb *b) {
     MosaicCtx *sx = k->sx; int si = -1; const char *in = NULL; int kind = 0;
-    if (piece == k->stream_line) {
-        si = k->stream_own >= 0 ? k->stream_own : STREAMSET;
+    int str = 0; for (int e = 0; e < k->sn; e++) str |= piece == k->sv[e];
+    if (str) {
+        si = k->own >= 0 ? k->own : STREAMSET; if (!st) st = k->st;
         if (st && st->exp && st->exp->tr_in) for (int x = 0; x < st->exp->n && x < st->exp->tr_cap; x++) if (st->exp->v[x] == piece) { in = st->exp->tr_in[x]; kind = st->exp->tr_k[x]; break; }
     }
     else for (int s = 0; s < NSETS && si < 0; s++) { if (!SET[s]) continue; for (int e = 0; e < NEL[s]; e++) if (SET[s][e] == piece) { si = s; if (TRACE_IN[s] && TRACE_IN[s][e]) { in = TRACE_IN[s][e]; kind = TRACE_K[s][e]; } break; } }

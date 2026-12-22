@@ -143,6 +143,8 @@ static void interface(const char *dir) {
     for (long u = 0; u < v->stream_nch; u++) { units.pieces = mosaic_stream_owner(m, u); mosaic_stream_run(units.st, u, piece, &units); }
     if (v->stream_opt) mosaic_compose_skip(k);
     CHECK(v->stream_opt && same(&all, &units), "mosaic_stream_open, _run, _owner, mosaic_compose_piece, mosaic_compose_skip: the candidates of mosaic_compose_all");
+    units.n = 0; for (long u = 0; u < v->nunits; u++) mosaic_compose_unit(k, u);
+    CHECK(same(&all, &units), "mosaic_compose_unit: the units of a streamed set, the one without it included");
     one.pieces = 0; one.st = units.st; mosaic_stream_run(units.st, 0, piece_stop, &one);
     CHECK(one.pieces == 1, "mosaic_stream_stop from the piece function: the unit ends at once");
     char *smp[4]; int nsm = mosaic_stream_sample(m, smp, 4), from = nsm > 0;
@@ -262,14 +264,14 @@ static void on_request(void) {
           "mosaic_candidate_ok: the length window and the where of the candidate");
     mosaic_free(m);
     o.trace = MOSAIC_TRACE_HASHES;
-    for (int fly = 0; fly < 2; fly++) {                              /* (the digests of a set in memory, and those made line by line) */
-        o.ram_budget = fly ? 1 : 0; o.sets_text = "[w] {ab, cd} uppercase md5 only where like \"%\"\n[c] cross(w, {!})\n"; m = mosaic_new(&o); static Buf b; traced[0] = 0;
+    for (int way = 0; way < 3; way++) {                              /* (the digests of a set in memory, those made line by line by a cursor of the program, and by the composer's) */
+        int fly = way > 0; o.ram_budget = fly; o.sets_text = "[w] {ab, cd} uppercase md5 only where like \"%\"\n[c] cross(w, {!})\n"; m = mosaic_new(&o); static Buf b; traced[0] = 0;
         if (m && !mosaic_build(m) && !mosaic_prepare(m, 1) && mosaic_view(m)->streaming == fly) {
-            b.k = mosaic_composer_new(m, explain_traced, NULL, &b, 0); b.st = fly ? mosaic_stream_open(m, 1) : NULL; b.pieces = -1;
-            if (fly) for (long u = 0; u < mosaic_view(m)->stream_nch; u++) mosaic_stream_run(b.st, u, piece, &b); else mosaic_compose_all(b.k);
+            b.k = mosaic_composer_new(m, explain_traced, NULL, &b, 0); b.st = way == 1 ? mosaic_stream_open(m, 1) : NULL; b.pieces = -1;
+            if (way == 1) for (long u = 0; u < mosaic_view(m)->stream_nch; u++) mosaic_stream_run(b.st, u, piece, &b); else mosaic_compose_all(b.k);
             mosaic_stream_close(b.st); mosaic_composer_free(b.k);
         }
-        CHECK(!strcmp(traced, "pieces: w = md5(\"CD\"), {!} = \"!\""), fly ? "mosaic_explain with trace, a set made while it is read" : "mosaic_explain with trace, a set in memory: the string of the digest");
+        CHECK(!strcmp(traced, "pieces: w = md5(\"CD\"), {!} = \"!\""), fly ? "mosaic_explain with trace, a set made while it is read (by the program, or by the composer)" : "mosaic_explain with trace, a set in memory: the string of the digest");
         mosaic_free(m);
     }
     o.trace = 0; uint64_t h[3];

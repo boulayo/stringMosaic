@@ -76,7 +76,7 @@ for name, text, msg in (
     r = sh([TOOL, '--sets', w('e.txt', text), '--count', '--quiet', '--ram-budget', '1'])
     check('error: ' + name, r.returncode == 2 and msg in r.stderr, (r.returncode, r.stderr[-300:]))
 
-# L30: several 'file' sets, in the order of --list (the streamed piece is the outer loop) and with the summary of --count
+# L30: several 'file' sets, in the order of --list (as in memory: the last component varies first) and with the summary of --count
 def lst(text, extra=()):
     r = sh([TOOL, '--sets', w('l.txt', text), '--list', '1000', '--quiet'] + list(extra)); return [l for l in r.stdout.split('\n') if l], r
 def summary(text, extra=()):
@@ -85,12 +85,12 @@ def summary(text, extra=()):
 w('x.txt', 'x\n')
 for name, text, want, streamed in (
     ('two files: the bigger one (one.txt) is streamed', '[a] file("one.txt")\n[b] file("three.txt")\n\n[candidate] cross(a, b)', ['onethree', 'twothree'], r'^  a +\d+  streamed from a file'),
-    ('two files: the bigger one (four.txt) is streamed, the outer loop', '[a] file("one.txt")\n[b] file("four.txt")\n\n[candidate] cross(a, b)',
-     ['onefour', 'twofour', 'onefive', 'twofive', 'onesix', 'twosix'], r'^  b +\d+  streamed from a file'),
+    ('two files: the bigger one (four.txt) is streamed', '[a] file("one.txt")\n[b] file("four.txt")\n\n[candidate] cross(a, b)',
+     ['onefour', 'onefive', 'onesix', 'twofour', 'twofive', 'twosix'], r'^  b +\d+  streamed from a file'),
     ('a union of files and a file: the union reads the most bytes, it is read part after part', '[g] a union b\n[a] file("one.txt")\n[b] file("three.txt")\n[c] file("x.txt")\n\n[candidate] cross(g, c)',
      ['onex', 'twox', 'threex'], r'^  g +\d+  streamed: 2 sources \(2 files'),
     ('a union of files and a bigger file: the file is streamed, the union read into memory', '[g] a union b\n[a] file("one.txt")\n[b] file("x.txt")\n[c] file("four.txt")\n\n[candidate] cross(g, c)',
-     ['onefour', 'twofour', 'xfour', 'onefive', 'twofive', 'xfive', 'onesix', 'twosix', 'xsix'], r'^  c +\d+  streamed from a file'),
+     ['onefour', 'onefive', 'onesix', 'twofour', 'twofive', 'twosix', 'xfour', 'xfive', 'xsix'], r'^  c +\d+  streamed from a file'),
     ('the same number of bytes: the first one is streamed', '[g] a union b\n[a] file("one.txt")\n[b] file("three.txt")\n[c] file("four.txt")\n\n[candidate] cross(g, c)',
      ['onefour', 'onefive', 'onesix', 'twofour', 'twofive', 'twosix', 'threefour', 'threefive', 'threesix'], r'^  g +\d+  streamed: 2 sources'),
     ('two unions with files: the bigger one is streamed', '[g] a union b\n[a] file("one.txt")\n[b] {x}\n[h] c union d\n[c] file("three.txt")\n[d] {y}\n\n[candidate] cross(g, h)',

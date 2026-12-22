@@ -205,10 +205,10 @@ char *mosaic_plan_save(MosaicCtx *c);
 enum { MOSAIC_C_NOFILTER = 1 };                             /* a flag of mosaic_composer_new: no window and no conditions (to measure the generation alone) */
 MosaicComposer *mosaic_composer_new(MosaicCtx *c, MosaicCandFn cand, MosaicSkipFn skip, void *user, int flags);   /* skip may be NULL; flags: 0 or MOSAIC_C_NOFILTER (stringmosaic_testing.h has one more) */
 void mosaic_composer_free(MosaicComposer *k);
-void mosaic_compose_unit(MosaicComposer *k, long u);        /* the candidates of unit u (sets in memory; 0 <= u < view.nunits) */
+void mosaic_compose_unit(MosaicComposer *k, long u);        /* the candidates of unit u, 0 <= u < view.nunits (of a streamed set: a chunk of it, or the last unit, without it) */
 void mosaic_compose_piece(MosaicComposer *k, const char *piece, int own);   /* the candidates around one piece of the streamed set (own: the set it comes from) */
 void mosaic_compose_skip(MosaicComposer *k);                /* the candidates without the streamed set (the last unit, if the set is optional) */
-void mosaic_compose_all(MosaicComposer *k);                 /* every candidate (--list): a streamed set is read once, a piece at a time, and the candidates of each piece come out before those of the next one (the order of a walk with one thread; the candidates without an optional streamed set come last); the sets in memory: the units of work in the order of their number */
+void mosaic_compose_all(MosaicComposer *k);                 /* every candidate (--list): the units of work in the order of their number; a streamed set is read once, 64 pieces at a time (the candidates without it, if it is optional, come last) */
 void mosaic_composer_stop(MosaicComposer *k);               /* the walk of this composer ends as soon as possible (also from inside its callback) */
 /* EVERY CANDIDATE WITH ALL THE CORES: the candidates as lines of text, each written as mosaic_print_text writes it and ended by '\n', composed by `threads` threads (0 = all the CPUs).
  * Each thread composes whole units of work into a block of its own (about 1 MB) and hands it to fn when it is full and at the end: fn gets whole lines only, one call at a time
@@ -220,7 +220,7 @@ uint64_t mosaic_compose_parallel(MosaicCtx *c, int threads, MosaicBlockFn fn, vo
 long long mosaic_compose_to_file(MosaicCtx *c, int threads, FILE *out);   /* the same into a file, one fwrite per block: the lines written, or -1 if a write failed */
 /* How the candidate being handed out was made: its pieces with their sets (a set in parentheses by its text, as mosaic_print_sets: "(word uppercase) = \"X\""; a list
  * in braces as it is written: "{x, y} = \"y\""; for a piece made by a traced hash function, the string hashed: "word = sha1(\"abc\")"),
- * the separator, the tail, the direction. Only inside the candidate callback of k; st = the stream cursor the piece of a streamed set came from (NULL if none).
+ * the separator, the tail, the direction. Only inside the candidate callback of k; st = the program's stream cursor, if it hands the pieces to mosaic_compose_piece itself (otherwise NULL).
  * Writes a line into out (cap bytes), returns its length (-1: nothing to explain). A host that tries the candidates in batches, or on a device, learns which candidate
  * it wanted only later: it composes that unit again with a composer whose callback compares the strings and calls this on the match (then mosaic_composer_stop, and mosaic_stream_stop). */
 int mosaic_explain(const MosaicComposer *k, const MosaicStream *st, char *out, int cap);

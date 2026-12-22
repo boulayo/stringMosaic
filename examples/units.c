@@ -8,8 +8,6 @@
 #include "stringmosaic.h"
 
 static void on_candidate(void *user, const char *s, int len) { (void)user; mosaic_print_text(stdout, s, len); fputc('\n', stdout); }
-typedef struct { MosaicComposer *k; int own; } Feed;
-static void on_piece(void *user, const char *piece) { Feed *f = (Feed *)user; mosaic_compose_piece(f->k, piece, f->own); }   /* a piece of the streamed set */
 
 int main(int argc, char **argv) {
     if (argc != 2 && argc != 4) { fprintf(stderr, "usage: %s SETS_FILE [FIRST LAST]\n", argv[0]); return 2; }
@@ -27,13 +25,7 @@ int main(int argc, char **argv) {
     long first = atol(argv[2]), last = atol(argv[3]);
     if (last > v->nunits) last = v->nunits;
     MosaicComposer *k = mosaic_composer_new(m, on_candidate, NULL, NULL, 0);
-    MosaicStream *st = v->streaming ? mosaic_stream_open(m, 1) : NULL;   /* the cursor of this thread on the streamed set */
-    for (long u = first; u < last; u++) {
-        if (!v->streaming) mosaic_compose_unit(k, u);               /* the sets in memory: a unit is a direction, a separator and a prefix */
-        else if (u < v->stream_nch) { Feed f = { k, mosaic_stream_owner(m, u) }; mosaic_stream_run(st, u, on_piece, &f); }   /* a chunk of the streamed set */
-        else mosaic_compose_skip(k);                                 /* the last unit, when the streamed set is optional: the candidates without it */
-    }
-    mosaic_stream_close(st);
+    for (long u = first; u < last; u++) mosaic_compose_unit(k, u);
     mosaic_composer_free(k);
     mosaic_free(m);
     return 0;
