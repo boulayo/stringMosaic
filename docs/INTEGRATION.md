@@ -149,25 +149,17 @@ plan, never on the threads, so another run, or another machine, cuts the work in
 For the sets in memory they are cut on the fixed components of the candidate, or on the floating ones when no component is fixed (a `permute`).
 
 - **One composer per thread.** A context is shared by the threads that compose (after `mosaic_prepare` it is only read); each thread has its own
-  composer, and its own cursor of the stream when a set is not in memory. `mosaic_build` and `mosaic_prepare` must not run on the same context at the same time
+  composer. `mosaic_build` and `mosaic_prepare` must not run on the same context at the same time
   as anything else.
 - **The stack.** The walk is recursive, one level per piece of a candidate: a thread that composes needs `mosaic_compose_stack_bytes(m)` bytes of stack (about
   8 MB). `mosaic_compose_parallel` and the exact count make their threads with it; a program that makes its own threads gives them that stack (the main thread of
   Linux has 8 MB, that of Windows 1 MB).
-- **A unit by hand.** For the sets in memory `mosaic_compose_unit(k, u)` gives the candidates of unit `u`. When a set is not in memory its units are its chunks:
-  `mosaic_stream_run(st, u, piece, user)` reads the chunk and calls `piece(user, p)` for each of its pieces, and the program hands each piece to
-  `mosaic_compose_piece(k, p, owner)`, with `owner = mosaic_stream_owner(m, u)`; when the set is optional the last unit, `u == view->stream_nch`, is the
-  candidates without it, `mosaic_compose_skip(k)`. `examples/units.c` composes a range of units, as one of several machines would:
+- **A unit by hand.** `mosaic_compose_unit(k, u)` gives the candidates of unit `u`, also when a set is not in memory (the composer has its own cursor on it, § 6).
+  `examples/units.c` composes a range of units, as one of several machines would:
 
 ```c
     MosaicComposer *k = mosaic_composer_new(m, on_candidate, NULL, NULL, 0);
-    MosaicStream *st = v->streaming ? mosaic_stream_open(m, 1) : NULL;   /* the cursor of this thread on the streamed set */
-    for (long u = first; u < last; u++) {
-        if (!v->streaming) mosaic_compose_unit(k, u);               /* the sets in memory: a unit is a direction, a separator and a prefix */
-        else if (u < v->stream_nch) { Feed f = { k, mosaic_stream_owner(m, u) }; mosaic_stream_run(st, u, on_piece, &f); }   /* a chunk of the streamed set */
-        else mosaic_compose_skip(k);                                 /* the last unit, when the streamed set is optional: the candidates without it */
-    }
-    mosaic_stream_close(st);
+    for (long u = first; u < last; u++) mosaic_compose_unit(k, u);
 ```
 
 - **Several machines.** Each machine reads the same sets file with the same `ram_budget` (a number, not 0: 80% of the free memory differs from machine to
@@ -179,11 +171,14 @@ For the sets in memory they are cut on the fixed components of the candidate, or
 
 At most one set is not kept in memory: a `file(…)` of any size (of several, the one that reads the most bytes; the other `file` sets are read into memory), a
 set whose variants do not fit in the budget, a `cross` or `permute` too big to be materialized, a `text(…)`, big picks, or one union of them read part after
-part. The view says `streaming`. Its elements are generated or read **a piece at a time**, never held in memory, and its chunks are the units of work:
+part. The view says `streaming`. Its elements are generated or read a few at a time, never held in memory, and its chunks are the units of work; when it is optional
+one more unit, the last, is the candidates without it. The composer walks all of them with `mosaic_compose_unit`. A program that wants the elements themselves (to load them on a device) reads them:
 
 - `mosaic_prepare(m, quiet)` counts it, cuts it into `view->stream_nch` chunks and estimates its variants per element (`quiet` = 1: no report).
-- `mosaic_stream_open(m, 1)` makes the cursor of one thread (1: the pieces are the variants after the functions of the set); `mosaic_stream_run` walks a chunk,
+- `mosaic_stream_open(m, 1)` makes the cursor of one thread (1: the pieces are the variants after the functions of the set); `mosaic_stream_run(st, u, piece, user)` walks the chunk `u`
+  and calls `piece(user, p)` for each of its pieces,
   `mosaic_stream_stop(st)` ends it from inside the piece function (when the composer it feeds has stopped), `mosaic_stream_close` frees the cursor.
+- `mosaic_compose_piece(k, p, owner)`, with `owner = mosaic_stream_owner(m, u)`, gives the candidates around one piece, and `mosaic_compose_skip(k)` those without the set.
 - `mosaic_stream_sample(m, out, max)` gives pieces spread over the whole set (tests and measures).
 
 `mosaic_compose_all`, `mosaic_compose_parallel` and the counts do all of this by themselves.

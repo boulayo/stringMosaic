@@ -197,7 +197,14 @@ MUT = [
  ('d10e_the_exponent_with_its_sign', 'mosaic_countf.h', "if (t) snprintf(t, sizeof h", "if (0) snprintf(t, sizeof h", ['t_count_filters']),
  ('e24c_a_mean_of_one_exact', 'mosaic_stream.h', "if (S->vest || (S->gen == SRC_PICKS", "if ((S->vest && S->varmean != 1.0L) || (S->gen == SRC_PICKS", ['t_count_filters']),
  # RV-a: the estimate of --count with functions of the candidate: the variants that passed per candidate, not per variant
- ('rva_the_share_of_the_variants', 'mosaic_countf.h', "(double)(run.pass + run.skip) - (double)run.run.k->vgain;", "(double)(run.pass + run.skip);", ['t_count_filters']),
+ ('rva_the_share_of_the_variants', 'mosaic_countf.h', "(double)(run.pass + run.skip) - (double)run.k->vgain;", "(double)(run.pass + run.skip);", ['t_count_filters']),
+ # the streamed pieces walked CM_LINES at a time (mosaic_compose.h: cm_piece, cm_prune_cell, cm_pruned)
+ ('lines_the_last_block_lost', 'mosaic_compose.h', "if (!k->stop) cm_flush(k); k->sn = 0; k->sbn = 0; }", "k->sn = 0; k->sbn = 0; }", ['t_list_stream']),
+ ('lines_the_buffer_not_checked', 'mosaic_compose.h', "if (k->sn == CM_LINES || k->sbn + l > k->sbcap) {", "if (k->sn == CM_LINES) {", ['t_list_stream']),
+ ('lines_the_empty_slot_with_the_lines', 'mosaic_compose.h', "int none = str ? !k->sn : ", "int none = str ? !REQUIRED[si] : ", ['t_list_stream']),
+ ('lines_bounds_of_the_first_only', 'mosaic_compose.h', "if (v < lo[q]) lo[q] = v; if (v > hi[q]) hi[q] = v; }\n    }\n    comb_prune_arr", "if (!e) lo[q] = hi[q] = v; }\n    }\n    comb_prune_arr", ['t_list_stream', 't_filters_pieces']),
+ ('lines_left_out_as_one', 'mosaic_compose.h', "continue; sz = k->sn; req = 1; }", "continue; sz = 1; req = 1; }", ['t_list_stream']),
+ ('lines_measures_of_the_first', 'mosaic_compose.h', "(str ? k->smv[e * WB_MAX + q] :", "(str ? k->smv[q] :", ['t_list_stream', 't_filters_pieces']),
 ]
 ARGS = {'t_list': ['1', '80'], 't_partitions': ['3', '60', 'quick']}
 import mutlib

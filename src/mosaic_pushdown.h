@@ -144,9 +144,9 @@ static void comb_prune_done(CombPrune *pr) {
     if (pr->mv) for (int j = 0; j < pr->nsets; j++) free(pr->mv[j]);
     free(pr->mv); free(pr);
 }
-/* the tables of an arrangement of npc pieces (piece i: an element of the set ps[i], or the text pl[i] when ps[i] < 0; opt[i]: it may be missing, NULL: none may), with the separator sep
+/* the tables of an arrangement of npc pieces (piece i: an element of the set ps[i], or one of the streamed pieces when ps[i] < 0 (str: the least and, WB_MAX further, the most that they measure); opt[i]: it may be missing, NULL: none may), with the separator sep
  * between them (amask: the joints that take asep instead): the least and the most that the pieces from i on, their separators and the end add */
-static void comb_prune_arr(MosaicCtx *sx, const CombPrune *pr, CombArr *a, const int *ps, const char *const *pl, const unsigned char *opt, int npc, const char *sep, uint64_t amask, const char *asep) {
+static void comb_prune_arr(MosaicCtx *sx, const CombPrune *pr, CombArr *a, const int *ps, const long long *str, const unsigned char *opt, int npc, const char *sep, uint64_t amask, const char *asep) {
     int nb = pr->nb > 0 ? pr->nb : 1;
     if (npc + 1 > a->cap) {
         a->cap = npc + 1; size_t sz = sizeof(long long) * (size_t)a->cap * (size_t)nb;
@@ -156,7 +156,7 @@ static void comb_prune_arr(MosaicCtx *sx, const CombPrune *pr, CombArr *a, const
     for (int k = 0; k < pr->nb; k++) { a->smin[(size_t)npc * nb + k] = pr->end[k]; a->smax[(size_t)npc * nb + k] = pr->end[WB_MAX + k]; a->cur[k] = 0; a->sepv[k] = sep ? comb_pr_text(pr, k, sep) : 0; a->atv[k] = asep ? comb_pr_text(pr, k, asep) : 0; }
     for (int i = npc - 1; i >= 0; i--) for (int k = 0; k < pr->nb; k++) {
         long long mn, mx;
-        if (ps[i] < 0) mn = mx = comb_pr_text(pr, k, pl[i]);
+        if (ps[i] < 0) { mn = str[k]; mx = str[WB_MAX + k]; }
         else { const long long *v = pr->mv[ps[i]] + (size_t)NEL[ps[i]] * pr->nb; mn = v[k]; mx = v[pr->nb + k]; }
         if (i > 0) { long long sv = i < 64 && ((amask >> i) & 1u) ? a->atv[k] : a->sepv[k]; mn += sv; mx += sv; }      /* the separator of joint i */
         if (opt && opt[i]) mn = 0;

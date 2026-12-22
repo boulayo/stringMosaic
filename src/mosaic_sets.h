@@ -4,7 +4,7 @@
 
 /* --- STREAMING (huge files) --- a set with 'text', or the piece that reads the most bytes from 'file' sets (a set or one union of them: check_sets), is NOT loaded into
  *     RAM: it is read "as a stream" from the disk, one line = one seed, its functions applied line by line (mosaic_stream.h). ONE such set, in the backbone, without elements
- *     listed under it (the other 'file' sets are read into memory). It is the outer loop: for each line the other sets (in RAM) are enumerated around it. Constant memory. */
+ *     listed under it (the other 'file' sets are read into memory). Its lines are read a few at a time and the other sets (in RAM) are enumerated around them. Constant memory. */
 
 /* --- ORDER --- backbone = non-floating sets in file order; floating = those with the flag 'floating' (they slide) --- */
 

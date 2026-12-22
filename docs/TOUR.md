@@ -74,10 +74,10 @@ The elements can come from a text file, one per line; the path starts from the f
 [year] file(examples/years.txt)          # the lines 1990 and 2001
 [candidate] cross(name, year)
 
-#> elements: anna1990 | marco1990 | anna2001 | marco2001
+#> elements: anna1990 | anna2001 | marco1990 | marco2001
 ```
 
-The file is read once, so its lines are the outer loop of the candidates. More: [guide § 2.4](LANGUAGE.md#24-filepath-the-lines-of-a-file).
+More: [guide § 2.4](LANGUAGE.md#24-filepath-the-lines-of-a-file).
 
 ## 6. Generated elements: `range` and `dates`
 
