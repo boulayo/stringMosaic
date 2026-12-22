@@ -48,10 +48,7 @@ static int pe_build_pool(MosaicCtx *sx, PePool *D, int lineno) {
         }
         D->nt = w; pkh_free(&h);
     }
-    for (int t = 0; t < D->nt; t++) {                                                          /* two objects with the same name would make the conditions ambiguous */
-        if (pkh_get(&h, D->name0[t]) >= 0) { char dup[64]; snprintf(dup, sizeof dup, "%.60s", D->name0[t]); pkh_free(&h); PE_ERR("pool '%s': the cross gives two objects with the same name '%s'", D->label, dup); }
-        pkh_put(&h, D->name0[t], t);
-    }
+    for (int t = 0; t < D->nt; t++) pkh_put(&h, D->name0[t], t);                               /* (a cross that gives the same string twice has no columns: its strings are ext) */
     for (int e = 0; e < D->next; e++) {
         int t = pkh_get(&h, D->ext[e].name), c = D->ext[e].mul;
         if (t < 0) { t = D->nt++; for (int a = 0; a < PE_MAXA; a++) D->av[t][a] = -1; D->name0[t] = D->ext[e].name; pkh_put(&h, D->name0[t], t); }
@@ -105,7 +102,7 @@ static int pe_finish_pool(MosaicCtx *sx, PePool *D, int lineno) {
         free(nn); free(from); free(nav); free(nem);
     }
     D->nalive = 0; for (int t = 0; t < D->nt; t++) if (ts_has(&D->all, t)) D->nalive++;
-    if (D->nalive == 0) PE_ERR("pool '%s' has no objects left (its where or its functions removed all of them)", D->label);
+    if (D->nalive == 0) PE_ERR("pool '%s' has no elements", D->label);
     if (D->hasmul) {                                                       /* items written more than once: how many items can come out in all */
         long cap = 0; for (int t = 0; t < D->nt; t++) if (ts_has(&D->all, t)) cap += D->emul[t];
         D->capacity = cap;
@@ -299,6 +296,7 @@ static Iv pe_xpick(const XN *n, const PeSt *S) {
     case X_NOT: { Iv a = pe_xpick(n->a, S); return iv(1 - a.hi, 1 - a.lo); }
     case X_IF: { Iv c = pe_xpick(n->a, S); if (c.lo >= 1) return pe_xpick(n->b, S); if (c.hi <= 0) return pe_xpick(n->c, S); Iv x = pe_xpick(n->b, S), y = pe_xpick(n->c, S); return iv(ll_min(x.lo, y.lo), ll_max(x.hi, y.hi)); }
     case X_AGG: return pe_agg_iv(n->agg, S);
+    case X_SPROP: case X_SPRED: case X_STRIN: { if (!S->text) return n->type == T_B ? iv(0, 1) : iv(0, PE_POS); long long v = pe_xtext(S->P->D, n, S->text, 0, NULL, 0); return iv(v, v); }   /* of the whole string */
     default: return iv(PE_NEG, PE_POS);
     }
 }

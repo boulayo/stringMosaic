@@ -6,8 +6,8 @@ tests check every one of them. Each example ends with the section of the guide, 
 
 ## 1. A set and its functions
 
-A set is a name in brackets and its elements in braces. The functions after them add **variants**: `capitalize` adds `Anna` and `Marco`. With a single set the
-candidates are its variants.
+A set is a name in brackets and its elements in braces. The functions after them, applied in the written order, add **variants**: `capitalize` adds `Anna` and
+`Marco`. The candidates are the strings of the last set of the file, here the only one.
 
 ```sets
 [name] {anna, marco} capitalize
@@ -20,8 +20,8 @@ candidates are its variants.
 
 ## 2. Several sets: `cross` and `sep`
 
-`cross(…)` glues one element of each set, in the written order. The line `sep` under it lists the separators to put between the pieces: here none (`""`) or a
-hyphen.
+`cross(…)` glues one element of each set, in the written order. `sep`, right after it, lists the separators to put between the pieces: here none (`""`) or a
+hyphen. A set can go on over many lines: it ends where the next `[name]` begins.
 
 ```sets
 [name] {anna, marco}
@@ -32,7 +32,7 @@ hyphen.
 #> elements: anna1990 | anna-1990 | anna2024 | anna-2024 | marco1990 | marco-1990 | marco2024 | marco-2024
 ```
 
-The cross that no other set uses is **the candidate**: its name does not matter. More: [guide § 5.1](LANGUAGE.md#51-cross-product-in-the-written-order) and
+The last set gives **the candidates**: its name does not matter. More: [guide § 5.1](LANGUAGE.md#51-cross-product-in-the-written-order) and
 [guide § 7.1](LANGUAGE.md#71-assembly-separators-tails-directions-functions).
 
 ## 3. A piece that may be missing: `?`
@@ -45,24 +45,24 @@ The cross that no other set uses is **the candidate**: its name does not matter.
 #> elements: anna | anna1990 | marco | marco1990
 ```
 
-`year?` gives the candidates with a year and those without. More: [guide § 1.5](LANGUAGE.md#15-the-signs--and-).
+`year?` gives the candidates with a year and those without. More: [guide § 5.1](LANGUAGE.md#51-cross-product-in-the-written-order).
 
 ## 4. Conditions: `where`
 
-A `where` line keeps the candidates that satisfy it: `len` is the length of the whole candidate, and the name of a component is the piece it gave. Several
-`where` lines must all hold.
+`where` keeps the strings that satisfy the condition: `len` is the length of the whole string, and the name of a component is the piece it gave. It is a step like
+the functions, so it takes what precedes it; several `where` must all hold.
 
 ```sets
 [name] {anna, marco}
 [year] {1990, 2024}
 [candidate] cross(name, year)
   where len <= 8
-  where name = "anna" or year = "2024"
+  where name = "anna" or year > 2000
 
 #> elements: anna1990 | anna2024
 ```
 
-`like "A%"`, `matches("…")`, `in SET`, `count(in vowels)` and the rest of the language of the conditions are in [guide § 4](LANGUAGE.md#4-conditions) and
+`like "A%"`, `matches "…"`, `in SET`, `count(in vowels)` and the rest of the language of the conditions are in [guide § 4](LANGUAGE.md#4-conditions) and
 [guide § 7.2](LANGUAGE.md#72-where-conditions-on-the-whole-candidate-and-on-its-pieces).
 
 ## 5. The lines of a file: `file(PATH)`
@@ -124,7 +124,7 @@ Repetitions (`with replacement`), the order (`where ascending(…)`), the separa
 
 ## 9. The end of the candidate: `tail`
 
-The line `tail` lists what can come after the last piece: here nothing or a `!`.
+`tail` lists what can come after the last piece: here nothing or a `!`.
 
 ```sets
 [name] {anna}

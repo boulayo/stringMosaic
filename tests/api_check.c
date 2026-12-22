@@ -156,7 +156,7 @@ static void interface(const char *dir) {
     uint64_t sg[3][2];
     for (int i = 0; i < 3; i++) {
         FILE *af = fopen(wp, "w"); if (af) { fputs(i == 1 ? "x\nw\n" : "x\ny\n", af); fclose(af); }
-        o.sets_text = i == 2 ? "[a] file(\"words.txt\") uppercase\n[b] {1, 22}\n" : "[a] file(\"words.txt\")\n[b] {1, 22}\n";
+        o.sets_text = i == 2 ? "[a] file(\"words.txt\") uppercase\n[b] cross(a, {1, 22})\n" : "[a] file(\"words.txt\")\n[b] cross(a, {1, 22})\n";
         m = mosaic_new(&o); sg[i][0] = sg[i][1] = 0;
         if (m && !mosaic_build(m) && !mosaic_prepare(m, 1)) { sg[i][0] = mosaic_signature(m); sg[i][1] = mosaic_content_signature(m); }
         mosaic_free(m);
@@ -237,6 +237,33 @@ static void parallel(void) {
     CHECK(stop.calls == 2 && ns == stop.lines && ns < all.lines && stop.whole, "mosaic_compose_parallel: fn returns 1 and no block comes after it");
     free(all.s); free(one.s); free(four.s); free(stop.s); mosaic_free(m);
 }
+/* what a host asks more rarely: a string of its own against the conditions, the string a digest came from, the content of a cross generated on the fly */
+static char traced[200];
+static void explain_traced(void *u, const char *s, int len) { Buf *b = (Buf *)u; (void)s; if (len == 33) mosaic_explain(b->k, b->st, traced, sizeof traced); }
+static void on_request(void) {
+    MosaicOptions o; mosaic_options_init(&o); o.sets_text = "[a] {x, yy}\n[c] cross(a, {1, 2})\n  where len = 3 and not like \"%2\"\n";
+    MosaicCtx *m = mosaic_new(&o);
+    CHECK(m && !mosaic_build(m) && !mosaic_prepare(m, 1) && mosaic_candidate_ok(m, "yy1", 3) && !mosaic_candidate_ok(m, "yy2", 3) && !mosaic_candidate_ok(m, "x1", 2),
+          "mosaic_candidate_ok: the length window and the where of the candidate");
+    mosaic_free(m);
+    o.trace = MOSAIC_TRACE_HASHES;
+    for (int fly = 0; fly < 2; fly++) {                              /* (the digests of a set in memory, and those made line by line) */
+        o.ram_budget = fly ? 1 : 0; o.sets_text = "[w] {ab, cd} uppercase md5 only where like \"%\"\n[c] cross(w, {!})\n"; m = mosaic_new(&o); static Buf b; traced[0] = 0;
+        if (m && !mosaic_build(m) && !mosaic_prepare(m, 1) && mosaic_view(m)->streaming == fly) {
+            b.k = mosaic_composer_new(m, explain_traced, NULL, &b, 0); b.st = fly ? mosaic_stream_open(m, 1) : NULL; b.pieces = -1;
+            if (fly) for (long u = 0; u < mosaic_view(m)->stream_nch; u++) mosaic_stream_run(b.st, u, piece, &b); else mosaic_compose_all(b.k);
+            mosaic_stream_close(b.st); mosaic_composer_free(b.k);
+        }
+        CHECK(!strcmp(traced, "pieces: w = md5(\"CD\"), {!} = \"!\""), fly ? "mosaic_explain with trace, a set made while it is read" : "mosaic_explain with trace, a set in memory: the string of the digest");
+        mosaic_free(m);
+    }
+    o.trace = 0; uint64_t h[3];
+    for (int i = 0; i < 3; i++) {
+        o.ram_budget = 1; o.sets_text = i == 1 ? "[a] {x, y}\n[b] {1, 2}\n[c] cross(a, b, a?) uppercase\n[d] cross(c, {z})\n" : "[a] {x, y}\n[b] {1, 2}\n[c] cross(a, b) uppercase\n[d] cross(c, {z})\n";
+        m = mosaic_new(&o); h[i] = m && !mosaic_build(m) && !mosaic_prepare(m, 1) && mosaic_view(m)->streaming ? mosaic_content_signature(m) : 0; mosaic_free(m);
+    }
+    CHECK(h[0] && h[0] == h[2] && h[1] && h[1] != h[0], "mosaic_content_signature of a cross generated on the fly: the same for the same cross, another for another");
+}
 /* the hash library: the digests of "abc\" against FIPS 180-4 and RFC 1321, the portable compressions and those of the CPU (mh_cpu) the same on 1000 bytes */
 static void hashes(void) {
     static const char *const want[5] = { "", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "900150983cd24fb0d6963f7d28e17f72", "a9993e364706816aba3e25717850c26c9cd0d89d",
@@ -286,12 +313,12 @@ int main(int argc, char **argv) {
       CHECK(x && mosaic_build(x) != 0 && m.code == MOSAIC_MSG_CANNOT_OPEN, "a sets file that cannot be opened: an error with its code"); mosaic_free(x); }
     { Msgs m = { 0 }; MosaicCtx *x = ctx("[a] {x}\n\n[b] bogus_function {y}\n", NULL, &m, NULL);
       CHECK(x && mosaic_build(x) != 0 && m.level == MOSAIC_LEVEL_ERROR && m.line == 3, "a syntax error: level error, line 3"); printf("     (%s)\n", m.first); mosaic_free(x); }
-    { Msgs m = { 0 }; MosaicCtx *x = ctx("[a]? where(len > 5) {ab}\n[b] {c}\n", NULL, &m, NULL);
+    { Msgs m = { 0 }; MosaicCtx *x = ctx("[a] {ab} where len > 5\n[b] cross(a?, {c})\n", NULL, &m, NULL);
       CHECK(x && mosaic_build(x) == 0 && m.level == MOSAIC_LEVEL_WARNING, "a set that loses every element: a warning"); mosaic_free(x); }
     { MosaicOptions o; memset(&o, 0, sizeof o); o.sets_text = "[a] {x}\n";
       CHECK(mosaic_new(&o) == NULL, "options not prepared by mosaic_options_init are refused"); }
     CHECK(oom_in_a(0) == 40, "out of memory in mosaic_candidate_ok on A, B made after it: the message and on_oom of A");
     CHECK(oom_in_a(1) == 40, "out of memory in mosaic_render on A, B made after it: the message and on_oom of A");
-    interface(argc > 1 ? argv[1] : "."); explain_and_renders(); left_out(); parallel(); hashes();
+    interface(argc > 1 ? argv[1] : "."); explain_and_renders(); left_out(); parallel(); on_request(); hashes();
     return bad;
 }

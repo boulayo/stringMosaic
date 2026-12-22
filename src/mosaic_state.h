@@ -28,7 +28,6 @@
 #define STEPS (sx->stg)
 #define OFF (sx->off)
 #define UNION_GROUP (sx->union_group)
-#define UNION_WHERE (sx->union_where)
 #define ISFLOATING (sx->isfloating)
 #define MERGED_INTO (sx->merged_into)
 #define STREAMSET (sx->streamset)

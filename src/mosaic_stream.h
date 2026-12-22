@@ -30,13 +30,12 @@ static int stream_expand(MosaicCtx *sx, const StreamSrc *S, ExpCtx *c, const cha
     if (S->gen == SRC_COMPOSITE && COMPOSITE[S->set] && COMPOSITE[S->set]->wstep && !fx_where_ok(sx, COMPOSITE[S->set]->wstep, el)) { exp_reset(c); return 0; }    /* a concatenation that the 'where' lines under cross(...) reject */
     char *seed[1] = { (char *)el };
     if (!S->nstage) { exp_pipeline(sx, c, S->set, seed, 1); return c->n; }
-    /* a part of a union: the pieces of the part (its own functions), then for each union above it its 'where' and its functions; two work contexts take turns */
+    /* a part of a union: the pieces of the part (its own functions), then the steps of each union above it; two work contexts take turns */
     ExpCtx *pp[2] = { ctx_post(c), ctx_post(ctx_post(c)) }; char **v = seed; int n = 1, cur = 0;
     if (!S->ord && has_transform(sx, S->set)) { exp_pipeline(sx, pp[0], S->set, seed, 1); v = pp[0]->v; n = pp[0]->n; cur = 1; }
     for (int k = 0; k < S->nstage; k++) {
-        if (S->swhere[k]) { int m = 0; for (int x = 0; x < n; x++) if (fx_where_ok(sx, S->swhere[k], v[x])) v[m++] = v[x]; n = m; }
         if (k == S->nstage - 1) { exp_pipeline(sx, c, S->sset[k], v, n); break; }
-        if (has_transform(sx, S->sset[k])) { ExpCtx *o = pp[cur]; exp_pipeline(sx, o, S->sset[k], v, n); v = o->v; n = o->n; cur ^= 1; }
+        { ExpCtx *o = pp[cur]; exp_pipeline(sx, o, S->sset[k], v, n); v = o->v; n = o->n; cur ^= 1; }
     }
     return c->n;
 }

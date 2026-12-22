@@ -26,7 +26,7 @@ extern "C" {
 #define STRINGMOSAIC_VERSION_MAJOR 0
 #define STRINGMOSAIC_VERSION_MINOR 17
 #define STRINGMOSAIC_VERSION_PATCH 1
-#define STRINGMOSAIC_VERSION "0.17.1"
+#define STRINGMOSAIC_VERSION "0.18.0"
 const char *mosaic_version(void);                 /* the version of the library, "MAJOR.MINOR.PATCH" */
 
 typedef struct MosaicCtx MosaicCtx;               /* opaque: everything the module keeps */
@@ -67,8 +67,7 @@ typedef struct MosaicOptions {
     void       *on_oom_user;      /* passed to on_oom */
     int         threads;          /* threads the module may use for its own parallel work (the index of a text, the picks, the exact count); 0 = all the CPUs */
     int         trace;            /* MOSAIC_TRACE_HASHES: the variants made by the hash functions of the sets (md5, sha1, ...) keep the string they were computed from, so that mosaic_explain can say it (memory: one more string per such variant) */
-    const char *only_set;         /* the name of a set (NULL: none): the candidates are its elements alone, after its functions, without the other sets and without the lines and
-                                     the functions of the candidate (stringmosaic --set NAME); the name of the candidate written as a cross: the candidates */
+    const char *only_set;         /* the name of a set (NULL: none): the candidates are its elements, as if it were the last set of the file (stringmosaic --set NAME) */
     int         cpu_portable;     /* 1: the hash functions use no special instruction of the CPU (for a CPU or a virtual machine that stops with "illegal instruction"); 0: the SHA instructions when the CPU has them (checked once, by mosaic_new) */
 } MosaicOptions;
 enum { MOSAIC_TRACE_HASHES = 1 };
@@ -89,17 +88,17 @@ void   mosaic_print_assembly(MosaicCtx *c, FILE *out);    /* directions, separat
 enum { MOSAIC_HASH_SHA256 = 1, MOSAIC_HASH_MD5 = 2, MOSAIC_HASH_SHA1 = 3, MOSAIC_HASH_SHA512 = 4 };
 enum { MOSAIC_RS_HASH = 1,          /* a = MOSAIC_HASH_*: the hexadecimal digest, lowercase */
        MOSAIC_RS_UPPER, MOSAIC_RS_LOWER, MOSAIC_RS_REVERSE,   /* on whole characters */
-       MOSAIC_RS_INTERLEAVE,        /* text after every a characters (never at the end) */
+       MOSAIC_RS_INTERLEAVE,        /* text after every a characters (never at the end); a = 0: the string as it is */
        /* the other functions of the list shared by [@renders] and the sets (each gives ONE string, the same as the function of the sets): */
        MOSAIC_RS_CAPITALIZE, MOSAIC_RS_SWAPCASE, MOSAIC_RS_DEACCENT, MOSAIC_RS_MIRROR, MOSAIC_RS_DOUBLE,
-       MOSAIC_RS_ROTATE,            /* a = K: K > 0 to the left, K < 0 to the right (K is never 0) */
-       MOSAIC_RS_PAD,               /* a = N: up to |N| characters with the character in text; N > 0 on the right, N < 0 on the left */
-       MOSAIC_RS_LEFT, MOSAIC_RS_RIGHT,     /* a = n: the first / the last n characters (a string with fewer stays as it is) */
-       MOSAIC_RS_REPEAT,            /* a = n: the string n times (from 2 to 100) */
-       MOSAIC_RS_TRIM,              /* no space at the ends, one between the words */
+       MOSAIC_RS_ROTATE,            /* a = K: K > 0 to the left, K < 0 to the right, 0 the string as it is; beyond the length it goes on round */
+       MOSAIC_RS_PAD,               /* a = N: up to |N| characters with the character in text; N > 0 on the right, N < 0 on the left (0: the string as it is) */
+       MOSAIC_RS_LEFT, MOSAIC_RS_RIGHT,     /* a = n: the first / the last n characters (a string with fewer stays as it is; 0: the empty text); n < 0: all but the last / the first -n */
+       MOSAIC_RS_REPEAT,            /* a = n: the string n times, from 0 (the empty text) to 100 */
+       MOSAIC_RS_TRIM,              /* no space or tab at the ends, one space between the words */
        MOSAIC_RS_REPLACE };         /* text = the table, as {"a" => "4", ...}: every occurrence replaced in one pass (the longest left side wins) */
 /* a: the number of the step; expr / code: if expr is not NULL, the number is a calculation on the string the step is applied to (len, bytes, count(...); the text of the calculation, and its compiled form for the module) instead of a
- * (rotate, pad, interleave, left, right, repeat); a value outside the field of the function leaves the string as it is. code of a replace: its table compiled for the module */
+ * (rotate, pad, interleave, left, right, repeat), with the same meaning. code of a replace: its table compiled for the module */
 typedef struct MosaicRenderStep { int op, a; const char *text; const char *expr; const void *code; } MosaicRenderStep;
 int mosaic_render_count(const MosaicCtx *c);                                    /* after mosaic_build: at least 1 */
 const char *mosaic_render_name(const MosaicCtx *c, int id);                     /* the canonical text of render id (0 <= id < count): "raw", "sha256 uppercase", ... */

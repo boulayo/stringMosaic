@@ -44,20 +44,20 @@ r = run(fn, '--list', '1'); check('LT-a: --list with functions of the candidate:
 n, r = count('[a] {range(1, 30000)}\n[b] {x, y}\n[c] cross(a, b) uppercase\n  where len >= 3\n', '--count-limit', '10', '--count-sample', '100')
 check('LT-a: an estimate with functions of the candidate says so too', '(after the functions and the conditions, estimated on a sample of ' in r.stderr, r.stderr[-300:])
 # RV-a: the estimate counts how many variants each candidate of the sample gives (it took the share of the variants that passed: about 60000 here, the number before the functions)
-A = '[a] {range(1, 30000)}\n[b] {sat, tea, xy, ok}\n'
+A = '[a] {range(1, 30000)}\n[b] {sat, tea, xy, ok}\n\n[candidate] cross(a, b)'
 for nm, text in (('uppercase', '[a] {range(1, 30000)}\n[b] {x, y}\n[c] cross(a, b) uppercase\n  where len >= 3\n'), ('capitalize', A + '[c] cross(b, a) capitalize\n  where len >= 4\n'),
-                 ('leet (up to 8 variants)', A + '[c] cross(a, b) leet\n  where len >= 4\n'), ('leet(1, 1) only (none for xy)', A + '[c] cross(a, b) leet(1, 1) only\n  where len >= 4\n'),
-                 ('conditions that only some variants pass', A + '[c] cross(a, b) leet uppercase\n  where like "%4%" and len >= 5\n')):
+                 ('leet (up to 8 variants)', A + '[c] cross(a, b) leet(0, 1000)\n  where len >= 4\n'), ('leet(1, 1) only (none for xy)', A + '[c] cross(a, b) leet(1, 1) only\n  where len >= 4\n'),
+                 ('conditions that only some variants pass', A + '[c] cross(a, b) leet(0, 1000) uppercase\n  where like "%4%" and len >= 5\n')):
     ne, _ = count(text, '--count-exact'); n, r = count(text, '--count-limit', '10', '--count-sample', '20000')
     m = re.search(r'estimated on a sample of \S+ candidates \((\d+) before\), error about (\d+)%', r.stderr); err = int(m.group(2)) / 100 if m else 0
     check('RV-a: the estimate with %s in the candidate is inside 3 times its error of the exact count, and close' % nm,
           m and ne and n is not None and abs(n - ne) <= 3 * err * ne and abs(n - ne) <= 0.1 * ne, (n, ne, r.stderr[-300:]))
-n, r = count(A + '[c] cross(a, b) leet\n  where len < 4 and like "1%"\n', '--count-limit', '10', '--count-sample', '20000')
+n, r = count(A + '[c] cross(a, b) leet(0, 1000)\n  where len < 4 and like "1%"\n', '--count-limit', '10', '--count-sample', '20000')
 check('RV-a: none of the sample passes: an upper bound, with the variants per candidate, that contains the number (3)', n is not None and n >= 3 and 'none passed in a sample of' in r.stderr
       and 'fewer than' in r.stderr, r.stderr[-300:])
 
 # without the conditions of the candidate nothing changes
-plain = '[a] {x, y, z}\n[b] {x, y, w}\n'
+plain = '[a] {x, y, z}\n[b] {x, y, w}\n\n[candidate] cross(a, b)'
 n, r = count(plain); check('no filters: the same number and no note', n == 9 and nlist(plain) == 9 and 'after the conditions' not in r.stderr and 'estimated on a sample' not in r.stderr, r.stderr[-200:])
 r = run(plain, '--list', '1'); check('no filters: --list has no note either', '9 candidates' in r.stderr and 'conditions' not in r.stderr, r.stderr[-200:])
 n, r = count(plain, '--count-exact'); check('no filters, --count-exact: the same', n == 9 and 'after the conditions' not in r.stderr, r.stderr[-200:])
@@ -106,12 +106,12 @@ check('--list 1 on 10^12 candidates generated on the fly: the first one at once'
 # ---- B3: the estimates look at the whole of a set generated on the fly, and say an error that contains the number
 c = re.search(r'about ([\d.e+]+) candidates.*error about (\d+)%', r4.stderr if r4 else '', re.S); n4 = int(re.search(r'^candidates: (?:about |fewer than )?(\d+)$', r4.stdout, re.M).group(1)) if r4 else 0
 check('B3: the estimate of the 10^12 on the fly, with its error, contains the exact number (1561600000; before: 310000000, error about 6%)', c is not None and abs(n4 - 1561600000) <= n4 * int(c.group(2)) / 100, (r4.stderr[-300:] if r4 else None))
-Z1 = '[a] {' + ', '.join('a%d' % i for i in range(1, 61)) + '}\n[b] {' + ', '.join('b%d' % i for i in range(1, 61)) + '}\n[c] cross(a, b)\n  where len < 6 and a != "a1"\n  sep {"", "-"}\n'
+Z1 = '[a] {' + ', '.join('a%d' % i for i in range(1, 61)) + '}\n[b] {' + ', '.join('b%d' % i for i in range(1, 61)) + '}\n[c] cross(a, b)\n  sep {"", "-"}\n  where len < 6 and a != "a1"\n'
 nz = nlist(Z1 + '[candidate] cross(c)\n  where len >= 0\n')
 cz, rz = count(Z1, '--ram-budget', '20k'); ez, rez = count(Z1, '--ram-budget', '20k', '--count-exact')
 check('B3: a cross on the fly measured on all its elements: about the number of the list (1011; before: 1789)', nz == 1011 and cz is not None and abs(cz - 1011) <= 1011 * 0.05, (nz, cz, rz.stderr[-300:]))
 check('B3: --count-exact composes the cross on the fly: exactly the number of the list', ez == 1011 and re.search(r'^1011 candidates', rez.stderr, re.M) is not None, (ez, rez.stderr[-300:]))
-r = run('[a] {range(1, 300)}\n[y] {range(1, 300)}\n[c] cross(a, y)\n[e] {!}\n', '--count', '--ram-budget', '20k')
+r = run('[a] {range(1, 300)}\n[y] {range(1, 300)}\n[c] cross(a, y)\n[e] {!}\n\n[candidate] cross(c, e)', '--count', '--ram-budget', '20k')
 check('D10-b: --ram-budget 20k is 20 KB (a number of MB with its unit, as 512k and 2g): the cross does not fit and is generated on the fly', r.returncode == 0 and 'generated on the fly' in r.stderr, r.stderr[-300:])
 c8, r8 = count('[a] {range(0, 99)}\n[b] {range(0, 99)}\n[s] {range(0, 249999)}\n\n[candidate] cross(a, b)\n  sep {""}\n  sep [s]\n  where len < 5\n')
 check('B3: no candidate of the sample passes: an upper bound that contains the number (38000; before: about 0, error about 100%)', c8 is not None and c8 >= 38000 and 'fewer than' in r8.stderr, (c8, r8.stderr[-300:]))
@@ -125,7 +125,7 @@ e1 = re.search(r'error about (\d+)%', r1.stderr); err = int(e1.group(1)) / 100 i
 check('E24: a sorted file, after the conditions of the candidate: the estimate contains the exact number in the error it says (99000; before: about 4.95e6, error about 1%)', e1 is not None and n1 is not None and abs(n1 - 99000) <= 99000 * err, r1.stderr[-300:])
 n2, r2 = count('[w] file(big.txt) where len < 4\n')
 check('E24: the same file without the conditions of the candidate: about the exact number, inside the same error (99; before: about 4950)', n2 is not None and ('about %d candidates' % n2) in r2.stderr and abs(n2 - 99) <= 99 * err, (n2, r2.stderr[-300:]))
-n3, r3 = count('[w] file(big.txt) where len < 4\n[n] file(names.txt)\n[y] file(years.txt)\n')
+n3, r3 = count('[w] file(big.txt) where len < 4\n[n] file(names.txt)\n[y] file(years.txt)\n\n[candidate] cross(w, n, y)')
 check('E24: with two files in memory beside it: about the exact number (396; before: about 19800)', n3 is not None and abs(n3 - 396) <= 396 * err, (n3, r3.stderr[-300:]))
 open(os.path.join(WORK, 'crlf.txt'), 'wb').write(b'\xef\xbb\xbf' + b'abc\r\n' * 99999 + b'abc')
 n4, r4 = count('[w] file(crlf.txt) where len = 3\n')

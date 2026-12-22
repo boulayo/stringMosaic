@@ -129,8 +129,8 @@ def rand_case(k):
     text += '[candidate] cross(%s)\n' % ', '.join([comp(s) for s in sets if not s['flt']] + [comp(s) for s in sets if s['flt']])
     if len(seps) > 1: text += '  sep {%s}\n' % ', '.join(q(s) for s in seps)
     if len(tails) > 1: text += '  tail {%s}\n' % ', '.join(q(s) for s in tails)
-    text += ''.join('  where %s\n' % l for l in lines)
     if not one_dir: text += '  directions both\n'
+    text += ''.join('  where %s\n' % l for l in lines)
     keep = lambda a, w: all(f(a) for f in fns) and len(w) >= whole
     return text, sets, seps, tails, one_dir, keep
 bad_cases = 0
@@ -151,10 +151,11 @@ def hand(name, text, expected, *args):
     g, r = listed(text, *args); check(name, g is not None and Counter(g) == Counter(expected), (r.returncode, r.stderr[-300:], g[:30] if g else g))
 def error(name, text, words):
     r = run(text, mode='--count'); check(name, r.returncode == 2 and all(w in r.stderr for w in words), (r.returncode, r.stderr[-400:]))
+hand('sep of a candidate of no piece or of one is the empty text', '[a] {x}\n[b] {y}\n[c] cross(a?, b?)\n  sep {-}\n  where sep = "-"\n', ['x-y'])
 hand('the example of the guide: name != surname, name optional', '[name] {anna, bob}\n[surname] {anna, smith}\n[candidate] cross(name?, surname)\n  where name != surname\n', ['annasmith', 'bobanna', 'bobsmith', 'anna', 'smith'])
 hand('an absent optional set is the empty text: name != "" means it is there', '[name] {anna, bob}\n[surname] {anna, smith}\n[candidate] cross(name?, surname)\n  where name != ""\n', ['annaanna', 'annasmith', 'bobanna', 'bobsmith'])
 hand('the pieces of two sets with the same text are told apart by the name', '[a] {x}\n[b] {x}\n[candidate] cross(a?, b?)\n  where a != ""\n', ['x', 'xx'])
-hand('directions both: the piece stays the one of its set', '[a] {x, y}\n[b] {x, z}\n[candidate] cross(a, b)\n  where a != b and len(b) = 1\n  directions both\n', ['yx', 'xz', 'yz', 'xy', 'zx', 'zy'])
+hand('directions both: the piece stays the one of its set', '[a] {x, y}\n[b] {x, z}\n[candidate] cross(a, b)\n  directions both\n  where a != b and len(b) = 1\n', ['yx', 'xz', 'yz', 'xy', 'zx', 'zy'])
 hand('a floating set: its piece wherever it is', '[a] {x, y}\n[j] {x, q}\n[candidate] cross(a, floating(j))\n  where j != a\n', ['qx', 'xq', 'xy', 'yx', 'qy', 'yq'])
 # L11: the separator and the tail are lines of the candidate: the set that a sep or tail line names is not a piece, and a condition cannot name it (before, the role set could)
 error('L11: the set of the separators is not a piece (the rule of a cross: not a component, not a column)', '[a] {x}\n[b] {y}\n[s] {"", -}\n[candidate] cross(a?, b?)\n  sep s\n  where s != ""\n', ["line 6, column 9: 's' is not a value"])
@@ -170,7 +171,7 @@ hand('M3-a: with sep ... at, sep is the separator of the sep lines; "" when ever
 hand('M3-a: with sep ... at, sep is the separator of the joints that do not take that of at', '[a] {x}\n[b] {1}\n[c] {2}\n[candidate] cross(a, b, c)\n  sep {"-", "+"}\n  sep {"/"} at pos = 1\n  where sep = "-"\n', ['x/1-2'])
 hand('M3-a: sep compared with a piece, len(sep), count(sep, P)', '[a] {x, -, ab}\n[b] {1}\n[candidate] cross(a, b)\n  sep {"", "-", "--"}\n  where a = sep or len(sep) = 2 and count(sep, in {"-"}) = 2\n', ['--1', 'x--1', '---1', 'ab--1'])
 hand('M3-a: the words, also when a component is called sep ([sep] is the set)', '[sep] {a, b}\n[x] {1}\n[candidate] cross([sep], x)\n  sep {"", "-"}\n  where [sep] = "a" and sep = "-"\n', ['a-1'])
-hand('the piece is the element after the functions of its set', '[a] uppercase {ab}\n[b] {x}\n[candidate] cross(a, b)\n  where a = "AB"\n', ['ABx'])
+hand('the piece is the element after the functions of its set', '[a] {ab} uppercase\n[b] {x}\n[candidate] cross(a, b)\n  where a = "AB"\n', ['ABx'])
 hand('an alternative: a union gives the element it chose', '[a] {x}\n[u] {p, q} union {r}\n[candidate] cross(a, u)\n  where u != "q"\n', ['xp', 'xr'])
 hand('a generated set: range(1, 4) gives the number', '[a] {x}\n[n] range(1, 4)\n[candidate] cross(a, [n])\n  where n >= 2\n', ['x2', 'x3', 'x4'])
 hand('a column compared with a number: a text that is not an integer is false', '[n] {5, ab, 12}\n[candidate] cross([n])\n  where n > 6\n', ['12'])
@@ -211,11 +212,11 @@ error('a set that is off is not a piece', '[a] {x}\n[b]! {y}\n[candidate] cross(
 error('an unknown name', '[a] {x}\n[candidate] cross(a)\n  where nothing = a\n', ["unknown name 'nothing'"])
 error('a name that is not a condition: where a', '[a] {x}\n[candidate] cross(a)\n  where a\n', ['expected a condition'])
 # ---- --count and the information for a device
-c0 = count_of('[a] ? {x, y}\n[b] {z}\n'); c1 = count_of('[a] {x, y}\n[b] {z}\n[candidate] cross(a?, b)\n  where a != "x"\n')
+c0 = count_of('[a] {x, y}\n[b] {z}\n\n[candidate] cross(a?, b)'); c1 = count_of('[a] {x, y}\n[b] {z}\n[candidate] cross(a?, b)\n  where a != "x"\n')
 l1 = listed('[a] {x, y}\n[b] {z}\n[candidate] cross(a?, b)\n  where a != "x"\n')[0]; l2 = listed('[a] {x, y}\n[b] {z}\n[candidate] cross(a?, b)\n  where len >= 3 and count(in digits) = 0\n')[0]
 check('--count counts the candidates that pass a condition on pieces, and on the whole string: the number of the list, less than without them', c0 is not None and c1 == len(l1) and c1 < c0 and count_of('[a] {x, y}\n[b] {z}\n[candidate] cross(a?, b)\n  where len >= 3 and count(in digits) = 0\n') == len(l2) < c0, (c0, c1, l1, l2))
 # E20: a set written in parentheses in a chain of [@renders] is not a piece of the candidates (before, it entered them on its own)
-for name, text, want in (('[@renders]', '[a] {ab}\n[@renders]\npad(count(in {a} union {b}) + 3, 0)\n', ['ab']), ('[@renders], in parentheses', '[a] {ab}\n[@renders]\npad(count(in ({a} uppercase)) + 3, 0)\n', ['ab'])):
+for name, text, want in (('[@renders]', '[a] {ab}\n[@renders]\npad(count(in ({a} union {b})) + 3, 0)\n', ['ab']), ('[@renders], in parentheses', '[a] {ab}\n[@renders]\npad(count(in ({a} uppercase)) + 3, 0)\n', ['ab'])):
     got, r = listed(text); c = count_of(text)
     check('E20: a set in parentheses in a chain of %s is not a piece' % name, got == want and c == len(want), (got, c, r.stderr[-300:]))
 # ---- the candidate with in NAME on the whole string: the set NAME is read (before, the list was empty: 'in' dropped everything and 'not in' kept everything)

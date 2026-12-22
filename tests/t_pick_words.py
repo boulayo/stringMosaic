@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Usage: python3 tests/t_pick_words.py <stringmosaic> [seed] [number_of_cases]
 # Random test of the picks from pools of WORDS (not cards): the pool is a union of 1-3 blocks (plain sets) with functions in its header
-# (uppercase, lowercase, capitalize, reverse, remove(1)): its elements after them are the objects (a set like the others); the pick has a size (number, range or list), with or without
+# (uppercase, lowercase, capitalize, reverse, remove(0, 1)): its elements after them are the objects (a set like the others); the pick has a size (number, range or list), with or without
 # replacement, 'where ascending(idx)' or not, one or two separators, and 'where' lines with conditions on the TEXT of the objects
 # (len, like, matches, count(in vowels), in BLOCK, in {..}, not/and/or) inside count / sum / max / first / last / adjacent.
 # Each case is compared with a brute-force Python reference: the candidates of --list (each string once, as in every set) and the count must coincide.
@@ -20,7 +20,7 @@ def upper(s): return ''.join(c.upper() if 'a' <= c <= 'z' else c for c in s)
 def lower(s): return ''.join(c.lower() if 'A' <= c <= 'Z' else c for c in s)
 FUNCS = {'uppercase': lambda s: {s, upper(s)}, 'lowercase': lambda s: {s, lower(s)}, 'reverse': lambda s: {s, s[::-1]},
          'capitalize': lambda s: {s, (upper(s[0]) + lower(s[1:])) if s else s},
-         'remove(1)': lambda s: {s} | {s[:i] + s[i + 1:] for i in range(len(s))}}
+         'remove(0, 1)': lambda s: {s} | {s[:i] + s[i + 1:] for i in range(len(s))}}
 def spellings(name, funcs):
     cur = [name]
     for f in funcs:                                                   # in the written order, each adds its variants
@@ -29,7 +29,7 @@ def spellings(name, funcs):
             for v in sorted(FUNCS[f](s)):
                 if v not in nxt: nxt.append(v)
         cur = nxt
-    return cur                                                       # (B4b-6: the empty text that remove(1) gives is an object like the others)
+    return cur                                                       # (B4b-6: the empty text that remove(0, 1) gives is an object like the others)
 
 def vowels(s, caps): return sum(c in ('aeiouAEIOU' if caps else 'aeiou') for c in s)     # the predefined set vowels is lower case (G6); with its capitals: (vowels uppercase)
 def like(s, pat):
@@ -89,8 +89,8 @@ def make(seed):
     L = ['[%s] {%s}' % (b, ', '.join('"%s"' % w for w in ws)) for b, ws in C.blocks]
     L.append('[pool] %s%s' % (' union '.join(b for b, _ in C.blocks), (' ' + ' '.join(C.funcs)) if C.funcs else ''))
     L.append('[hand] pick %s from pool%s' % (sz, ' with replacement' if repl else ''))
-    for t, _ in wh: L.append('  where ' + t)
     L.append('  sep {%s}' % ', '.join('"%s"' % x for x in seps))
+    for t, _ in wh: L.append('  where ' + t)
     if ordered: L.append('  where ascending(idx)')
     # the reference: the objects in the order of the set (the content must be the model's)
     order = set_order(C); model = [o[0] for o in C.objs]

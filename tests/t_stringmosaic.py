@@ -28,16 +28,19 @@ def parse(text):
         elif k == 'error': d['error'] = v.strip()
         elif k == 'options': d['options'] = True
     return d
+def temp_sets(text, folder):                                    # a sets file with a name of its own in the folder (its file(...) are read from there)
+    with tempfile.NamedTemporaryFile('w', suffix='.txt', dir=folder, delete=False, encoding='utf-8') as t: t.write(text)
+    return t.name
 def run(name, text, cwd):
     d = parse(text)
     if '#>' not in text: return                                  # a data file (word list), not an example
     if d['options']: return                                    # an example with options of its own is t_examples.py's
-    tmp = tempfile.NamedTemporaryFile('w', suffix='.txt', dir=cwd, delete=False, encoding='utf-8'); tmp.write(text); tmp.close()
+    tmp = temp_sets(text, cwd)
     try:
         env = dict(os.environ, ASAN_OPTIONS='detect_leaks=1', UBSAN_OPTIONS='print_stacktrace=1')
-        r = subprocess.run([CLI, '--dump', tmp.name], capture_output=True, text=True, errors='replace', cwd=cwd, timeout=300, env=env)
-        r2 = subprocess.run([CLI, '--dump', '--contexts', '4', tmp.name], capture_output=True, text=True, errors='replace', cwd=cwd, timeout=300, env=env) if r.returncode == 0 else None
-    finally: os.unlink(tmp.name)
+        r = subprocess.run([CLI, '--dump', tmp], capture_output=True, text=True, errors='replace', cwd=cwd, timeout=300, env=env)
+        r2 = subprocess.run([CLI, '--dump', '--contexts', '4', tmp], capture_output=True, text=True, errors='replace', cwd=cwd, timeout=300, env=env) if r.returncode == 0 else None
+    finally: os.unlink(tmp)
     sane = r.returncode >= 0 and 'FATAL ERROR' not in r.stderr and 'Sanitizer' not in r.stderr and 'runtime error' not in r.stderr
     if d['error'] is not None:
         check(name + ': expected error', sane and r.returncode != 0 and d['error'] in r.stderr, 'rc=%d %s' % (r.returncode, r.stderr[-300:])); return
@@ -74,9 +77,22 @@ SETS = '[name] {anna, bob}\n[year] {1990}\n[word] {x} uppercase\n[candidate] cro
 r = tool(SETS, '--set', 'word', '--list', '10', '--quiet'); check('L17: --set word --list 10: the set alone, after its functions', r.returncode == 0 and r.stdout.split() == ['x', 'X'], (r.returncode, r.stdout, r.stderr[-200:]))
 r = tool(SETS, '--set', 'WORD', '--count'); check('L17: --set with --count (a name in any case)', r.returncode == 0 and 'candidates: 2' in r.stdout, (r.stdout, r.stderr[-200:]))
 r = tool(SETS, '--set', 'nothing', '--list', '10'); check('L17: --set with a name that is no set: the error', r.returncode == 2 and 'there is no set named "nothing"' in r.stderr, (r.returncode, r.stderr[-200:]))
-r = tool('[c] {a, b}\n[w] pick 2 from c\n  sep {-}\n[x] {z}\n', '--set', 'w', '--list', '10', '--quiet'); check('L17: --set on a pick: its picks', r.returncode == 0 and sorted(r.stdout.split()) == ['a-b', 'b-a'], (r.stdout, r.stderr[-200:]))
-r = tool('[n] file(names.txt) uppercase\n[x] {z}\n', '--set', 'n', '--list', '10', '--quiet'); check('L17: --set on a set read from a file: its lines after its functions', r.returncode == 0 and r.stdout.split() == ['anna', 'ANNA', 'bob', 'BOB'], (r.stdout, r.stderr[-200:]))
+r = tool('[c] {a, b}\n[w] pick 2 from c\n  sep {-}\n[x] {z}\n\n[candidate] cross(w, x)', '--set', 'w', '--list', '10', '--quiet'); check('L17: --set on a pick: its picks', r.returncode == 0 and sorted(r.stdout.split()) == ['a-b', 'b-a'], (r.stdout, r.stderr[-200:]))
+r = tool('[n] file(names.txt) uppercase\n[x] {z}\n\n[candidate] cross(n, x)', '--set', 'n', '--list', '10', '--quiet'); check('L17: --set on a set read from a file: its lines after its functions', r.returncode == 0 and r.stdout.split() == ['anna', 'ANNA', 'bob', 'BOB'], (r.stdout, r.stderr[-200:]))
 r = tool('[a]! {p, q}\n[c] cross(a, {1})\n', '--set', 'a', '--list', '10', '--quiet'); check('L17: --set on a set switched off and used as an ingredient', r.returncode == 0 and r.stdout.split() == ['p', 'q'], (r.stdout, r.stderr[-200:]))
+r = tool('[a]! pick 2 from {p, q}\n[c] {1}\n', '--set', 'a', '--list', '10', '--quiet'); check('L17: --set on a pick switched off: its picks', r.returncode == 0 and sorted(r.stdout.split()) == ['pq', 'qp'], (r.stdout, r.stderr[-200:]))
+PICK = '[p] {a, b, c, d}\n[h] pick 3 from p\n  sep {"", -} \n  sep {+} at pos = 1\n  where count(in {a}) <= 1\n  uppercase\n'
+r = tool(PICK, '--explain', '--quiet'); r2 = tool(PICK, '--explain'); check('--explain: the picks and their plans', r2.returncode == 0 and 'pick h' in r2.stderr and 'pool p (4 items), size 3' in r2.stderr and 'plan 1 [h]: 3 items, 2 segments (cut after items 1)' in r2.stderr, r2.stderr[-600:])
+f = tool(PICK, '--ram-budget', '0.000001'); check('a pick with functions generated on the fly: the strings of the one in memory', 'on-the-fly generation' in f.stderr and len(r.stdout) > 0 and sorted(f.stdout.split()) == sorted(r.stdout.split()), (len(f.stdout), len(r.stdout), f.stderr[-300:]))
+f = tool('[a] {x, yy}\n[b] {1, 22}\n[c] cross(a, b) uppercase where a = "x" or len > 3\n[d] cross(c, {!})\n', '--ram-budget', '0.000001')
+check('a cross whose functions are applied while it is composed is not generated on the fly: the reason', f.returncode == 2 and 'a where after its functions names its components' in f.stderr, f.stderr[-300:])
+import random
+rnd = random.Random(5); T = ''.join(rnd.choice('abcdefgh') for _ in range(1200000)); open(os.path.join(W, 'big.txt'), 'w').write(T)         # (from 2^20 characters on, the suffixes are sorted by several threads)
+r = tool('[t] text(big.txt, max = 4, min = 2)\n', '--threads', '4', '--quiet'); check('text(…) of a big file, 4 threads: its substrings, each once', sorted(r.stdout.split()) == sorted({T[i:i + k] for k in (2, 3, 4) for i in range(len(T) - k + 1)}), (r.returncode, len(r.stdout), r.stderr[-300:]))
+for last in ('c', 'd'):                                                                                                              # as the candidate, and as a set of it
+    far = '[a] {x}\n[c] cross(' + ', '.join(['a'] * 70) + ')\n  sep {-} at pos = %d\n' + ('[d] cross(c)\n' if last == 'd' else '')
+    r = tool(far % 63, '--quiet'); check("'sep ... at' at the joint 63 of 70 pieces (%s)" % last, r.stdout == 'x' * 63 + '-' + 'x' * 7 + '\n', (r.stdout, r.stderr[-300:]))
+    r = tool(far % 64, '--quiet'); check("'sep ... at' at the joint 64: an error, not nothing (%s)" % last, r.returncode == 2 and "'c': 'sep ... at' holds at the joint after piece 64 of 70" in r.stderr, (r.stdout, r.stderr[-300:]))
 r = tool('[a] {p}\n[b] {q}\n\n[candidate] cross(b, floating(a?))\n', '--set', 'a', '--list', '10', '--quiet'); check('L17: --set on an optional floating set: its elements', r.returncode == 0 and r.stdout.split() == ['p'], (r.stdout, r.stderr[-200:]))
 # E33: the candidate written as a cross with functions: --set on one of its components is that set alone (not after the functions of the candidate), --set with its name the candidates
 E33 = '[l] {a, b}\n[m] {1}\n[c] cross(l, m) uppercase\n'
@@ -109,7 +125,7 @@ check('SM-i: the sets file alone, --threads 1: every candidate on stdout, the li
 check('SM-i: the sets file alone, --threads 4: the same lines', r4.returncode == 0 and sorted(r4.stdout.split(b'\n')) == sorted(want.split(b'\n')), r4.stdout[:200])
 check('SM-i: the summary of the sets on stderr; --quiet leaves only the candidates (no summary, no count, no notes)', re.search(rb'(?m)^  name +4\b', r1.stderr) and b'20 candidates' in r1.stderr and rq.returncode == 0
       and sorted(rq.stdout.split(b'\n')) == sorted(want.split(b'\n')) and rq.stderr == b'', (r1.stderr[-300:], rq.stderr[-300:]))
-r = tool('[c] {a, b}\n[w] pick 2 from c\n  sep {-}\n[x] {z}\n', '--set', 'w', '--quiet'); check('SM-i: --set alone: the elements of the set on stdout', r.returncode == 0 and sorted(r.stdout.split()) == ['a-b', 'b-a'], (r.stdout, r.stderr[-200:]))
+r = tool('[c] {a, b}\n[w] pick 2 from c\n  sep {-}\n[x] {z}\n\n[candidate] cross(w, x)', '--set', 'w', '--quiet'); check('SM-i: --set alone: the elements of the set on stdout', r.returncode == 0 and sorted(r.stdout.split()) == ['a-b', 'b-a'], (r.stdout, r.stderr[-200:]))
 r = subprocess.run([CLI], capture_output=True, text=True); check('SM-i: no sets file: a short message, the usage, exit code 2', r.returncode == 2 and 'no sets file' in r.stderr and 'usage: stringmosaic' in r.stderr and not r.stdout, (r.returncode, r.stderr))
 r = subprocess.run([CLI, '--quiet', '--threads', '2'], capture_output=True, text=True); check('SM-i: options without a sets file: the same message', r.returncode == 2 and 'no sets file' in r.stderr, (r.returncode, r.stderr))
 r = subprocess.run([CLI, '--contexts', '2', hello], capture_output=True, text=True); check('SM-i: --contexts compares --list, --count or --dump: without them exit code 2', r.returncode == 2 and '--list, --count or --dump' in r.stderr, (r.returncode, r.stderr))
@@ -139,7 +155,7 @@ def out_same(name, path, cwd=W):
 blocks = [m.group(1) for m in re.finditer(r'```sets\n(.*?)```', md, flags=re.S) if '#>' in m.group(1) and '#> options' not in m.group(1)]
 bad0 = bad
 for k, text in enumerate(blocks):                                 # every block of the guide (quietly: one line at the end)
-    p = os.path.join(MOD, 'out_block.txt'); open(p, 'w', encoding='utf-8').write(text)
+    p = temp_sets(text, MOD)
     try:
         want = listed('--list', '1000000000000000000', p, cwd=MOD); r1, one = out_lines(p, '--threads', '1', cwd=MOD); r4, four = out_lines(p, '--threads', '3', cwd=MOD)
     finally: os.unlink(p)

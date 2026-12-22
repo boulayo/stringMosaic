@@ -124,6 +124,7 @@ static void cm_skip_none(void *user, uint64_t n) { (void)user; (void)n; }       
 MosaicComposer *mosaic_composer_new(MosaicCtx *sx, MosaicCandFn cand, MosaicSkipFn skip, void *user, int flags) { MOSAIC_CUR(sx);
     MosaicComposer *k = (MosaicComposer *)own_calloc(sizeof *k); k->sx = sx; k->cand = cand; k->skip = skip ? skip : cm_skip_none; k->user = user; k->flags = flags; k->stream_own = -1; k->rt = -1;
     if (sx->nfpc && !(flags & MOSAIC_C_NOFILTER)) { k->cv = (const char **)own_calloc(((size_t)NSETS + 2) * sizeof(char *)); k->early = !(flags & MOSAIC_C_LATEPIECES) && !sx->cplan.cat && !sx->cfn; }
+    else if (sx->cfn && steps_wcol(STEPS[sx->cfn - 1])) k->cv = (const char **)own_calloc(((size_t)NSETS + 2) * sizeof(char *));      /* (a where among its functions reads them) */
     if (sx->cplan.pr) k->po = (int *)own_calloc(((size_t)MBK + NFLOATING + 2) * sizeof(int));
     return k;
 }
@@ -140,17 +141,21 @@ static int cm_chars(const char *s, int len) { int n = 0; for (int i = 0; i < len
 /* ---- the conditions of the candidate on pieces: the conditions that name sets (see LANGUAGE.md § 7.2). cv[set] is the piece of that set in the candidate being composed (the empty text for an optional set that is absent) ---- */
 #define CM_PIECES(k) __builtin_expect((k)->cv != NULL, 0)                   /* the conditions on pieces are rare: the path without them stays as short as it was */
 #define CM_CV(si, v) do { if (CM_PIECES(k)) k->cv[2 + (si)] = (v); } while (0)       /* (the columns of a walk: filt_colspec) */
-static __attribute__((noinline)) int cm_peval(const MosaicComposer *k, const FiltPc *f, const char *s) {     /* s: the finished candidate ("" before it is) */
-    MosaicCtx *sx = k->sx; SlotCtx z; memset(&z, 0, sizeof z); XEnv e = { FXW_D, 0, 0, 0, &z, &z, &z, s, k->cv };
+static __attribute__((noinline)) int cm_peval(const MosaicComposer *k, const FiltPc *f, const char *s, int np) {     /* s, np: the finished candidate and its pieces ("" and 0 before it is) */
+    MosaicCtx *sx = k->sx; SlotCtx z; memset(&z, 0, sizeof z); z.n = np; XEnv e = { FXW_D, 0, 0, 0, &z, &z, &z, s, k->cv };
     return pe_xobj((const XN *)f->x, &e) != 0;
 }
-/* the conditions that still have to be checked on the finished candidate s: the late ones (they name the separator or the tail, or read the whole text too) or all of them if
- * the early check is off. The separator of the candidate (the plain one of its cell; none with fewer than two pieces) and its tail are its first two columns */
-static __attribute__((noinline)) int cm_plate(const MosaicComposer *k, const char *s) {
+/* the first two columns of the finished candidate: its separator (the plain one of its cell; none with fewer than two pieces) and its tail; returns the number of its pieces */
+static __attribute__((noinline)) int cm_ends(const MosaicComposer *k) {
     const MosaicCtx *sx = k->sx; const MosaicCompPlan *P = &sx->cplan; int np = k->ex_parts->n + (k->ex_el != NULL);
     uint64_t am = P->cat && k->ex_sep >= 0 && np > 1 ? P->cmask[(size_t)k->ex_sep * (size_t)(P->np + 1) + (size_t)np] : 0;   /* the joints that take the separator of 'at' (all: no plain one) */
-    k->cv[0] = np > 1 && k->ex_sep >= 0 && !(np < 64 && am == ((uint64_t)1 << np) - 2) ? P->seps[k->ex_sep] : ""; k->cv[1] = TAILS[k->ex_tail];
-    for (int c = 0; c < sx->nfpc; c++) { const FiltPc *f = &sx->fpc[c]; if ((f->late || !k->early) && !cm_peval(k, f, s)) return 0; }
+    k->cv[0] = np > 1 && k->ex_sep >= 0 && !(np < 64 && am == ((uint64_t)1 << np) - 2) ? P->seps[k->ex_sep] : ""; k->cv[1] = TAILS[k->ex_tail]; return np;
+}
+/* the conditions that still have to be checked on the finished candidate s: the late ones (they name the separator or the tail, or read the whole text or n too) or all of them if
+ * the early check is off */
+static __attribute__((noinline)) int cm_plate(const MosaicComposer *k, const char *s) {
+    const MosaicCtx *sx = k->sx; int np = cm_ends(k);
+    for (int c = 0; c < sx->nfpc; c++) { const FiltPc *f = &sx->fpc[c]; if ((f->late || !k->early) && !cm_peval(k, f, s, np)) return 0; }
     return 1;
 }
 /* what a failed check leaves out: the candidates that the walk would have composed from here (the pieces R chosen, the backbone from slot t0 and the floating sets from jo0 still
@@ -185,7 +190,7 @@ static __attribute__((noinline)) int cm_pcheck(MosaicComposer *k, int phase, int
         const FiltPc *f = &sx->fpc[c]; if (f->late) continue;
         int st = phase ? f->fstage : (f->fstage ? 0 : f->stage[d]);
         if (st < lo || st > hi || st == 0) continue;
-        if (!cm_peval(k, f, "")) { CM_SKIP_PRUNED(k, cm_pruned(k, d, t0, R, jo0)); return 0; }
+        if (!cm_peval(k, f, "", 0)) { CM_SKIP_PRUNED(k, cm_pruned(k, d, t0, R, jo0)); return 0; }
     }
     return 1;
 }
@@ -234,7 +239,7 @@ static void cm_try(MosaicComposer *k, const char *s, int len) {
     MosaicCtx *sx = k->sx; const MosaicCompPlan *P = &sx->cplan;
     if (!(k->flags & MOSAIC_C_NOFILTER)) {
         if (sx->filt_gen && !fx_where_ok(sx, (const StepFns *)sx->filt_x, s)) { k->skip(k->user, 1); return; }
-        if (CM_PIECES(k) && !cm_plate(k, s)) { k->skip(k->user, 1); return; }
+        if (CM_PIECES(k) && sx->nfpc && !cm_plate(k, s)) { k->skip(k->user, 1); return; }
         if (P->lfilt) { int n = P->lwin ? cm_chars(s, len) : len; if (n < LMIN || (LMAX > 0 && n > LMAX)) { k->skip(k->user, 1); return; } }
     }
     k->cand(k->user, s, len);
@@ -242,6 +247,7 @@ static void cm_try(MosaicComposer *k, const char *s, int len) {
 static __attribute__((noinline)) void cm_variants(MosaicComposer *k, const char *s) {   /* the candidate and its variants, as the functions of a set give them (each once) */
     MosaicCtx *sx = k->sx; char *seed[1] = { (char *)s };
     if (!k->fx && !(k->fx = exp_ctx_new_arena(65536))) oom();
+    if (k->cv) { k->fx->npc = cm_ends(k); k->fx->cols = k->cv; }
     exp_pipeline_p(sx, k->fx, STEPS[sx->cfn - 1], seed, 1); k->vgain += k->fx->n - 1;
     for (int i = 0; i < k->fx->n; i++) cm_try(k, k->fx->v[i], (int)strlen(k->fx->v[i]));
 }

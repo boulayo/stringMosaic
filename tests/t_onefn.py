@@ -37,14 +37,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from ref_onefn i
 REF = {}
 for f in FUNCS:
     for s in WORDS:
-        r, out = lst('[w] %s only {%s}\n' % (f, s))
+        r, out = lst('[w] {%s} %s only\n' % (s, f))
         REF[f, s] = out[0] if len(out) == 1 else (s if not out else None)
         check('the sets: %s only on %r gives one string' % (f, s), r.returncode == 0 and REF[f, s] is not None, (r.stderr[-200:], out))
         if s in ASCII and REF[f, s] is not None and not (f.startswith('rotate') and len(s) < 2):
             check('the sets: %s only on %r agrees with Python' % (f, s), REF[f, s] == py(f, s), (REF[f, s], py(f, s)))
 
 # ---- [@renders]: the same chain twice, arguments with spaces; trim in a set
-r, out = lst('[a] trim {"  anna   maria "}\n')
+r, out = lst('[a] {"  anna   maria "} trim')
 check('trim in a set adds the cleaned string', r.returncode == 0 and out == sorted(['  anna   maria ', 'anna maria']), (out, r.stderr[-200:]))
 r = run(['--sets', w('s.txt', '[a] {x}\n[@renders]\nrotate(1)\nROTATE( 1 )\n'), '--count'])
 check('[@renders]: the same chain twice is an error', r.returncode == 2 and 'is written twice' in r.stderr, r.stderr[-200:])
@@ -54,35 +54,34 @@ check('[@renders]: arguments with spaces and a # inside the quotes', r.returncod
 # ---- the two halves, left(len / 2) and right(len - len / 2), are functions like the others: in the sets too (B4b-6: left of one character is the empty text)
 HALF = {'left(len / 2)': lambda s: s[:len(s) // 2], 'right(len - len / 2)': lambda s: s[len(s) // 2:]}
 for f, h in HALF.items():
-    r, out = lst('[w] %s only\n{%s}\n' % (f, ', '.join(WORDS)))
+    r, out = lst('[w] {%s} %s only\n' % (', '.join(WORDS), f))
     check('the sets: %s only' % f, r.returncode == 0 and out == sorted(set(h(s) for s in WORDS)), (r.stderr[-200:], out))
-    r, out = lst('[w] %s {abcd, abc}\n' % f)
+    r, out = lst('[w] {abcd, abc} %s\n' % f)
     check('the sets: %s adds its variant' % f, r.returncode == 0 and out == sorted({'abcd', 'abc', h('abcd'), h('abc')}), (r.stderr[-200:], out))
 for f in ('first_half', 'second_half'):
-    r, out = lst('[w] %s {abcd}\n' % f); check('L50: %s is a syntax error' % f, r.returncode == 2 and 'syntax error' in r.stderr, (r.stderr[-200:], out))
+    r, out = lst('[w] {abcd} %s\n' % f); check('L50: %s is a syntax error' % f, r.returncode == 2 and 'syntax error' in r.stderr, (r.stderr[-200:], out))
 # rotate(K) with only keeps a rotation that gives the element itself, as reverse only keeps a palindrome (the same code as [@renders])
-for body, want in (('[w] rotate(2) only {ab, abc}\n', ['ab', 'cab']), ('[w] rotate(1) only {a, abc}\n', ['a', 'bca']), ('[w] rotate(len) only {ab, abc}\n', ['ab', 'abc']),
-                   ('[w] reverse only {aa, abc}\n', ['aa', 'cba'])):
+for body, want in (('[w] {ab, abc} rotate(2) only', ['ab', 'cab']), ('[w] {a, abc} rotate(1) only', ['a', 'bca']), ('[w] {ab, abc} rotate(len) only', ['ab', 'abc']),
+                   ('[w] {aa, abc} reverse only', ['aa', 'cba'])):
     r, out = lst(body); check('the sets: %s' % body.split('\n')[0], r.returncode == 0 and out == want, (r.stderr[-200:], out))
 
 # ---- the errors
-ERR = [('[@renders]', 'rotate(0)\n', 'rotate'), ('[@renders]', 'rotate(all)\n', 'gives several strings'), ('[@renders]', 'rotate\n', "'rotate' takes its arguments in parentheses"),
-       ('[@renders]', 'pad\n', "'pad' takes its arguments in parentheses"), ('[@renders]', 'pad(3, ab)\n', 'exactly one character'), ('[@renders]', 'pad(0, x)\n', 'N goes from'),
-       ('[@renders]', 'interleave(2, "")\n', 'must not be empty'), ('[@renders]', 'interleave(" ")\n', "'interleave': wrong number of arguments"),
+ERR = [('[@renders]', 'rotate(x)\n', "unknown name 'x'"), ('[@renders]', 'rotate\n', "'rotate' takes its arguments in parentheses"),
+       ('[@renders]', 'pad\n', "'pad' takes its arguments in parentheses"), ('[@renders]', 'pad(3, ab)\n', 'exactly one character'),
+       ('[@renders]', 'interleave(2, "")\n', 'the text is empty'), ('[@renders]', 'interleave(" ")\n', "'interleave': wrong number of arguments"),
        ('[@renders]', 'capitalize(1)\n', "'capitalize' takes no arguments"), ('[@renders]', 'mirror(1)\n', "'mirror' takes no arguments"), ('[@renders]', 'foo\n', 'line 3, column 1: syntax error')]
 for sec in ('[@renders]',):                              # a function of the header that gives several strings: one message, with the function as it is written
-    for body in ('leet', 'swapcase(1)', 'remove(1)', 'rotate(all)', 'left(2, 3)', 'substring(2)', 'change(1, {x})', 'repeat(2, 3)', 'replace(all, {a => b})', 'replace(1, {a => b})'):
+    for body in ('leet(1)', 'swapcase(1)', 'remove(1)', 'rotate(0, 3)', 'left(2, 3)', 'substring(2)', 'change(1, {x})', 'repeat(2, 3)', 'replace(0, 9, {a => b})', 'replace(1, {a => b})'):
         ERR.append((sec, body + '\n', "'%s' gives several strings, and here a function gives one" % body))
 HEAD = {'[@renders]': ('[@renders]\n', 1)}                # where a chain is written, and the column where it starts
 def chain_text(sec, body): return '[a] {x}\n' + HEAD[sec][0] + body
 for sec, body, frag in ERR:
     r = run(['--sets', w('s.txt', chain_text(sec, body)), '--count'])
     check('%s %s: a clear error' % (sec, body.strip()), r.returncode == 2 and frag in r.stderr and ('several strings' not in frag or 'column %d:' % HEAD[sec][1] in r.stderr), (r.returncode, r.stderr[-300:]))   # under the function
-for sec in ('[@renders]',):                              # a chain gives one string: the messages of rotate say what is wrong and never name rotate(all), which it refuses (a set accepts it)
-    for body in ('rotate', 'rotate(0)', 'rotate(1, 2)'):
-        r = run(['--sets', w('s.txt', chain_text(sec, body + '\n')), '--count'])
-        check('%s %s: the message is about rotate and does not name rotate(all)' % (sec, body), r.returncode == 2 and "line 3, column %d: %s: 'rotate'" % (HEAD[sec][1], sec) in r.stderr and 'all' not in r.stderr, (r.returncode, r.stderr[-300:]))
-r = run(['--sets', w('s.txt', '[a] rotate(0) {x}\n'), '--count']); check('a set: rotate(0) has the same message', r.returncode == 2 and '\'rotate\': expected a nonzero integer (found "0")' in r.stderr, r.stderr[-300:])
+# every number has its natural value (SL5): no error in a chain nor in a set
+for body, want in (('rotate(0)', ['ab']), ('pad(0, x)', ['ab']), ('left(0)', ['', 'ab']), ('repeat(1)', ['ab']), ('repeat(-1)', ['', 'ab']), ('interleave(0, -)', ['ab']), ('rotate(-3)', ['ab', 'ba'])):
+    r = run(['--sets', w('s.txt', '[a] {ab}\n[@renders]\n%s\n' % body), '--count']); check('[@renders]: %s is not an error' % body, r.returncode == 0, r.stderr[-300:])
+    r, out = lst('[a] {ab} %s' % body); check('a set: %s' % body, r.returncode == 0 and out == want, (out, r.stderr[-300:]))
 for sec in ('[@renders]',):                              # the empty parentheses of a word that takes no arguments are the same as the word (as in the sets)
     r = run(['--sets', w('s.txt', chain_text(sec, 'capitalize() mirror( )\n')), '--count'])
     check('%s: capitalize() mirror( ) with empty parentheses' % sec, r.returncode == 0, r.stderr[-300:])

@@ -64,7 +64,7 @@ static void rel_replacelist(PtrSet *s, ReplaceList *L) {
 }
 static void rel_stepfns(PtrSet *s, StepFns *x) {
     if (!x || !ps_new(s, x)) return;
-    rel_free(s, x->chref); rel_free(s, x->insset); rel_free(s, x->one.text); for (int k = 0; k < LX_N; k++) rel_free(s, x->lxn[k]); rel_free(s, x->wu); rel_free(s, x->chset);
+    rel_free(s, x->cref); rel_free(s, x->one.text); for (int k = 0; k < LX_N; k++) rel_free(s, x->lxn[k]); rel_free(s, x->wu); rel_free(s, x->cset);
     if (x->one.op == MOSAIC_RS_REPLACE) rel_replacelist(s, (ReplaceList *)x->one.code);
     free(x);
 }
@@ -88,7 +88,7 @@ static void rel_comb(PtrSet *s, CombSpec *c) {
     for (int k = 0; k < c->nit; k++) { CItem *it = &c->it[k]; rel_free(s, it->lit); rel_free(s, it->tok); rel_free(s, it->txt); rel_strs(s, it->inl, it->ninl); }
     for (int k = 0; k < c->nsl + c->ntl; k++) { SepLine *l = k < c->nsl ? &c->sl[k] : &c->tl[k - c->nsl]; rel_strs(s, l->v, l->n); rel_free(s, l->name); }
     rel_free(s, c->sl); rel_free(s, c->tl);
-    rel_free(s, c->it); rel_strs(s, c->sep, c->nsep); rel_strs(s, c->tail, c->ntail); rel_free(s, c->wu); rel_strs(s, c->atsep, c->natsep); rel_free(s, c->atu); rel_free(s, c->atx); rel_stepfns(s, c->wstep); rel_stepfns(s, c->wcols); rel_stepfns(s, c->wmix); free(c);
+    rel_free(s, c->it); rel_strs(s, c->sep, c->nsep); rel_strs(s, c->tail, c->ntail); rel_strs(s, c->atsep, c->natsep); rel_free(s, c->atu); rel_free(s, c->atx); rel_stepfns(s, c->wstep); rel_stepfns(s, c->wcols); free(c);
 }
 static void rel_partdef(PtrSet *s, PartDef *d) {
     if (!d || !ps_new(s, d)) return;
@@ -143,15 +143,14 @@ static void mosaic_release(MosaicCtx *sx) {
     rel_free(s, SRC);
     rel_free(s, sx->txf);
     /* what the parsing left in the context */
-    if (UNION_WHERE) for (int i = 0; i < NSETS; i++) rel_stepfns(s, UNION_WHERE[i]);
-    rel_free(s, UNION_WHERE); rel_free(s, sx->gocc); UNION_WHERE = NULL; sx->gocc = NULL; sx->ngocc = 0;
+    rel_free(s, sx->gocc); sx->gocc = NULL; sx->ngocc = 0;
     for (int k = 0; k < sx->npkw; k++) for (StepFns *x = (StepFns *)sx->pkw[k], *nx; x; x = nx) { nx = (StepFns *)x->wnext; rel_stepfns(s, x); }
     rel_free(s, sx->pkw); sx->pkw = NULL; sx->npkw = 0; for (int k = 0; k < sx->nlab; k++) rel_free(s, sx->lab[k]); rel_free(s, sx->lab); sx->lab = NULL; sx->nlab = 0; rel_free(s, sx->cite); sx->cite = NULL; sx->ncite = 0; for (size_t i = 0; i < sx->nmix.cap; i++) free((char *)sx->nmix.k[i]); pkh_free(&sx->nmix);
-    rel_free(s, sx->fu); sx->fu = NULL; sx->nfu = 0; if (sx->filt_x) { rel_stepfns(s, (StepFns *)sx->filt_x); sx->filt_x = NULL; } sx->filt_n = NULL; sx->filt_gen = 0;
+    if (sx->filt_x) { rel_stepfns(s, (StepFns *)sx->filt_x); sx->filt_x = NULL; } sx->filt_n = NULL; sx->filt_gen = 0;
     for (int c = 0; c < sx->nfpc; c++) rel_free(s, sx->fpc[c].sets);
     rel_free(s, sx->fpc); sx->fpc = NULL; sx->nfpc = 0;
-    for (int k = 0; k < sx->nlines; k++) { ast_free(sx->lines[k].t); free(sx->lines[k].t); }       /* the trees of the lines */
-    rel_free(s, sx->lines); sx->lines = NULL; sx->nlines = 0;
+    for (AstTree *t = sx->trees, *nx; t; t = nx) { nx = t->next; ast_free(t); free(t); }
+    sx->trees = NULL;
     { MosaicCompPlan *P = &sx->cplan; rel_free(s, P->dir[0]); rel_free(s, P->dir[1]); rel_free(s, P->seplen); rel_free(s, P->taillen); rel_free(s, P->fw); rel_free(s, P->nok); rel_free(s, P->cseps); rel_free(s, P->cat); rel_free(s, P->cmask); comb_prune_done(P->pr); P->pr = NULL;
       if (P->elen) { for (int i = 0; i < P->nelen; i++) rel_free(s, P->elen[i]); } rel_free(s, P->elen); }
     if (TEXT_INDEX && TEXT_SPEC && SPATH) for (int i = 0; i < NSETS; i++) { tx_free(TEXT_INDEX[i]); tx_spec_free(TEXT_SPEC[i]); rel_free(s, SPATH[i]); }

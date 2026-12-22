@@ -14,9 +14,9 @@ def run(text, *args):
 def listed(r): return sorted(l for l in r.stdout.replace('\r', '').split('\n') if l)
 
 # swap at any distance: the loop limit was p + 1 + INT_MAX in 'long'
-r = run('[a] swap(1) {abc}\n', '--list', '100')
+r = run('[a] {abc} swap(0, 1)', '--list', '100')
 check('swap(1) on abc: swaps at any distance', listed(r) == ['abc', 'acb', 'bac', 'cba'], listed(r))
-r = run('[a] swap(2, 2) {abcd}\n', '--list', '1000')
+r = run('[a] {abcd} swap(2, 2)', '--list', '1000')
 check('swap(2, 2) on abcd: produces swaps', len(listed(r)) > 10, listed(r))
 
 # a composite generated on the fly with more than 2^31 concatenations: the number of elements was a 'long'

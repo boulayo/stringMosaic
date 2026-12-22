@@ -79,7 +79,7 @@ case(where('count(n + 1) > 1'), ('where', 'count(n + 1) > 1', 'err', ('a conditi
 case(where('like "\\u0001"'), ('where', 'like "\\u0001"', 'err', ('the characters 1 and 2 cannot be used in a like pattern', '"', 2)))
 case(where('matches "a{3,1}"'), ('where', 'matches "a{3,1}"', 'err', ('matches "a{3,1}": invalid regular expression', '"', 2)))
 case(where('len > 1 and matches "(a)\\1"'), ('where', 'len > 1 and matches "(a)\\1"', 'err', ('matches "(a)\\1": back-references are not supported', '"', 2)))     # E13
-case(where('count(*) > 1'), ('where', 'count(*) > 1', 'err', ('count(): an argument is missing', '*', 2)))
+case(where('count(*) > 1'), ('where', 'count(*) > 1', S))
 case(WORDS + '[x] w uppercase where(idx <= 1)\n', ('where', 'idx <= 1', 'err', ('the condition can use only the text properties and predicates', 'idx', 2)))
 case(where('case when len > 2 then red else blue end = red'), ('where', 'case when len > 2 then red else blue end = red', S))
 case(where('case when len > 2 then red else blue end = green'),
@@ -113,7 +113,7 @@ for cond in ['count(suit = "h") >= 1', 'count(distinct value) = 2', 'count(disti
              'count(value = "A") >= 1', 'count(value >= "K") >= 1', 'count(len = 2) = 3', 'count(count(in vowels) = 0) = 3',
              'count(distinct case suit when "h" then red else black end) = 2', 'count(case suit when "h" then red else black end = red) >= 1',
              'count(case when value in {A, K} then high else low end in {high}) >= 1', 'count(case value when "A" then 1 when {K, Q} then 2 end = 2) >= 1',
-             'count(not (suit = "h")) >= 1 or count(value = "A") = 0', 'COUNT(SUIT = "h") >= 1']:
+             'count(not (suit = "h")) >= 1 or count(value = "A") = 0', 'COUNT(SUIT = "h") >= 1', 'count(*) > 0', 'count(value = 7) > 0', 'count(value = suit) > 0', 'n > 3 or in {AhKhQh}']:
     case(pick('where ' + cond), ('pick_where', cond, S))
 # a where line of a pick: the parts about the whole string, per
 case(pick('where len <= 6'), ('pick_where', 'len <= 6', S))
@@ -126,10 +126,10 @@ case(pick('where count(value = "A") <= 1 per color'), ('pick_where', 'count(valu
 case(pick('where max(idx) > 0 per suit'), ('pick_where', 'max(idx) > 0 per suit', 'err', ("'per suit': only count(...) and sum(...) can be repeated for each value (found max(...))", 'max', 4)))
 case(pick('where n > 1 per suit'), ('pick_where', 'n > 1 per suit', 'err', ("'per suit' needs count(...) or sum(...) in the condition", 'suit', 4)))
 case(pick('where value = "A"'), ('pick_where', 'value = "A"', 'err', ("'value' is a column of the pick: a condition without count(), sum()... is about the whole string", 'value', 4)))
-case(pick('where count(value = "A") > len'), ('pick_where', 'count(value = "A") > len', 'err', ("'len' is about the whole string and count, sum... about the items of the pick: the two are joined only with 'and'", 'count', 4)))
+case(pick('where count(value = "A") > len'), ('pick_where', 'count(value = "A") > len', S))
 # the errors of the functions: the table and its messages
 for cond, msg, tok in [('count(len) >= 1', "count(): 'len' is a number, not a condition", 'len'), ('count(idx) >= 1', 'count(): a condition on the item is expected', 'idx'),
-                       ('count(suit = "h", value = "A") > 0', 'count(): too many arguments', 'value'), ('count(*) > 0', 'count(): an argument is missing', ')'),
+                       ('count(suit = "h", value = "A") > 0', 'count(): too many arguments', 'value'), 
                        ('sum(case suit when "h" then red else black end) > 0', 'sum(): a case with labels gives names', 'case'),
                        ('groups(value) > 0', 'groups(): an argument is missing', ')'), ('groups(value, 9) > 0', 'groups(): the size goes from 1 to 8', '9'),
                        ('groups(pos, 2) > 0', 'groups(): a column of the pool or a text property (len, bytes) is expected', 'pos'),
@@ -149,14 +149,14 @@ for cond, msg, tok in [('count(len) >= 1', "count(): 'len' is a number, not a co
                        ('count(a, b, count(in {x}) > 0) > 0', 'count() cannot be used inside a pair', 'count(in {x})'),
                        ('count(count(suit = "h") > 1) > 0', "'suit' is not a value", 'suit'), ('count(sum(1) > 1) > 0', 'sum() works on the whole pick', 'sum'),
                        ('count(pos = 1) >= 1 and n > idx', "'idx' describes the position of a single item", 'idx'), ('count(in foo) > 0', "'foo' is not a column, a set or an object of the pool", 'foo'),
-                       ('count(value = 7) > 0', "'7' is not a value of value", '7'), ('count(value = suit) > 0', 'different attributes cannot be compared (value and suit)', '='),
+                       
                        ('count(a, b, a > b) > 0', 'an item can only be compared with = or !=', '>'), ('pairs(value) > 0', "unknown name 'pairs'", 'pairs'),
                        ('count(case suit when "h" then red else black end = blue) >= 1', "'blue' is not a label of this case", 'blue'),
                        ('count(distinct pos) = 1', 'count(distinct ...): the value cannot depend on the position of the object', 'pos'),
-                       ('count(in {Zz}) > 0', '"Zz" is not an item of pool', '{Zz}'), ('n > 0 or in {Ah}', "'in' without a column refers to a single item", 'in')]:
+                       ('count(in {Zz}) > 0', '"Zz" is not an item of pool', '{Zz}')]:
     tok = tok if tok else cond.split('(')[0]
     case(pick('where ' + cond), ('pick_where', cond, 'err', (msg, tok, 4)))
-case(pick('where count(suit = "h") >= 1', pool=NAMED), ('pick_where', 'count(suit = "h") >= 1', 'err', ("'suit' is not a value", 'suit', 5)))     # H1: a named cross has no columns
+case(pick('where count(suit = "h") >= 1', pool=NAMED), ('pick_where', 'count(suit = "h") >= 1', S))     # H1: a named cross has no columns
 case(pick('where count(in deck) >= 1', pool=NAMED), ('pick_where', 'count(in deck) >= 1', S))           # I2: the cross is its concatenations
 case(pick('where count(in {Ks}) >= 1', pool=PLAIN), ('pick_where', 'count(in {Ks}) >= 1', S))
 case(pick('where count(in deck) >= 1', pool=PLAIN), ('pick_where', 'count(in deck) >= 1', S))
@@ -221,7 +221,7 @@ case(pick('where groups(value, 1+1) >= 1'), ('pick_where', 'groups(value, 1+1) >
 case('[w] {abcd, ef} rotate(+1)\n', ('int', '+1', S))
 case('[w] {abcd, ef} left(len - count(not in vowels))\n', ('int', 'len - count(not in vowels)', S))
 case(pick('where count(num in range(1, 2)) >= 1', pool='[num] {1, 2, 3}\n[suit] {h}\n[hand] pick 2 from cross(num, suit)\n'), ('pick_where', 'count(num in range(1, 2)) >= 1', S))   # D1
-case(pick('where count(value in range(A, K)) >= 1'), ('pick_where', 'count(value in range(A, K)) >= 1', 'err', ("'B' is not a value of value", 'range', 4)))   # R4c: range is the characters A..K, as in a header
+case(pick('where count(value in range(A, K)) >= 1'), ('pick_where', 'count(value in range(A, K)) >= 1', S))   # R4c: range is the characters A..K, as in a header
 case(where('len in range(2, 3)'), ('where', 'len in range(2, 3)', S))
 case(where('in {range(1, 3)}', base='[w] {1, 2, 5}\n'), ('where', 'in {range(1, 3)}', S))
 case(where('in (cross({A}, {h})) or in (w uppercase)', base='[w] {Ah, Kd}\n'), ('where', 'in (cross({A}, {h})) or in (w uppercase)', S))   # I8: a set in parentheses is a set of its own
@@ -259,7 +259,7 @@ case(where('case when len > 2 then red else blue end = true'), ('where', 'case w
 case('[moon] {zz}\n' + CROSS + '  where first = "moon"\n' + USE, ('cross_where', 'first = "moon"', S))
 case('[moon] {zz}\n' + CROSS + '  where first = moon\n' + USE, ('cross_where', 'first = moon', 'err', ("'moon' is not a value", 'moon', 5)))
 case(CROSS + '  where first != secnd\n' + USE, ('cross_where', 'first != secnd', 'err', ("'secnd' is not a value", 'secnd', 4)))
-case(CROSS + '  where second = true\n' + USE, ('cross_where', 'second = true', 'err', ("'true' is not a value", 'true', 4)))
+case(CROSS + '  where second = true\n' + USE, ('cross_where', 'second = true', S))
 case(WORDS + '[candidate] cross(w)\n  where w = ab\n', ('filters', 'w = ab', 'err', ("'ab' is not a value", 'ab', 3)))
 case(CROSS + '  where first != second or second = 1990\n' + USE, ('cross_where', 'first != second or second = 1990', S))
 case(pick('where count(in {Ah} or not in {Ks}) >= 1'), ('pick_where', 'count(in {Ah} or not in {Ks}) >= 1', S))
@@ -275,14 +275,14 @@ for cond, w, tok in [('count(suit = h) >= 1', 'h', 'h)'), ('count(value >= K) >=
                      ('sum(case value when A then 11 else 1 end) > 3', 'A', 'A then'), ('count(a, b, pos(b) = pos(a) + 1 and value(a) = value(b) and suit(b) = h) = 0', 'h', 'h)'),
                      ('first(value = A)', 'A', 'A)'), ('pattern((suit = h)+)', 'h', 'h)')]:
     case(pick('where ' + cond), ('pick_where', cond, 'err', ("'%s' is not a value" % w, tok, 4)))
-case(pick('where count(value = "Z") >= 1'), ('pick_where', 'count(value = "Z") >= 1', 'err', ('"Z" is not a value of value', '"Z"', 4)))
-case(pick('where count(value = true) >= 1'), ('pick_where', 'count(value = true) >= 1', 'err', ("'true' is not a value", 'true', 4)))       # (as under a cross: second == true)
+case(pick('where count(value = "Z") >= 1'), ('pick_where', 'count(value = "Z") >= 1', S))
+case(pick('where count(value = true) >= 1'), ('pick_where', 'count(value = true) >= 1', S))       # (as under a cross: second == true)
 NUMS = '[value] {2, 10, J}\n[suit] {h, s}\n[hand] pick 2 from cross(value, suit)\n'
 for cond in ['count(value = 10) = 1', 'count(value = "10") = 1', 'count(value >= 10) = 2', 'sum(case value when 10 then 1 when "J" then 2 when {2} then 3 end) = 3']:
     case(pick('where ' + cond, pool=NUMS), ('pick_where', cond, S))
-case(pick('where count(value = 11) = 1', pool=NUMS), ('pick_where', 'count(value = 11) = 1', 'err', ("'11' is not a value of value", '11', 4)))
-case(pick('where sum(case value when 11 then 1 end) = 1', pool=NUMS), ('pick_where', 'sum(case value when 11 then 1 end) = 1', 'err', ("'11' is not a value of value", '11', 4)))
-case(pick('where sum(case value when pos then 1 end) = 1', pool=NUMS), ('pick_where', 'sum(case value when pos then 1 end) = 1', 'err', ("case value: a value of value is expected after 'when'", 'pos t', 4)))
+case(pick('where count(value = 11) = 1', pool=NUMS), ('pick_where', 'count(value = 11) = 1', S))
+case(pick('where sum(case value when 11 then 1 end) = 1', pool=NUMS), ('pick_where', 'sum(case value when 11 then 1 end) = 1', S))
+case(pick('where sum(case value when pos then 1 end) = 1', pool=NUMS), ('pick_where', 'sum(case value when pos then 1 end) = 1', S))
 # RL10: in a list of a condition the empty text is written ""
 case(where('in {ab, ""}'), ('where', 'in {ab, ""}', S))
 for kind, text, unit in [('where', where('in {ab, }'), 'in {ab, }'), ('where', where('len in {2, } and in {ab}'), 'len in {2, } and in {ab}'), ('pick_where', pick('where count(in {Ah, }) >= 1'), 'count(in {Ah, }) >= 1'),
@@ -296,11 +296,11 @@ case('[big] {%s}\n[x] {x0, x4999, xy} where(count(in big) = 1)\n' % ', '.join('x
 SETS = '[a] {x, y}\n[b] {zz}\n[c] {q, w}\n'
 def hdr(h, base=SETS, under=''): return base + '[h] %s\n%s' % (h, under)
 H = lambda h, *e: case(hdr(h), ('header', '[h] ' + h) + e)
-for h in ['? a', '! a', 'a uppercase only', 'a lowercase capitalize mirror double deaccent', 'a sha256 md5 sha1 sha512 uppercase()',
-          'a swapcase leet', 'a swapcase(1) leet(1, 2)', 'a leet(all) swapcase(all)', 'a rotate(1) rotate(all) rotate(len / 2) rotate (-2) rotate(+1)', 'a repeat(2) repeat(2, 3) repeat(2, len)',
-          'a substring(2) substring(1, 3) left(2, all) right(1) left(len - 1)', 'a interleave(2, "-") interleave(len, *)', 'a pad(5, 0) pad(-3, x) pad(len + 2, "#")',
-          'a remove(1) remove(0, 2) remove(all) remove(1, len)', 'a swap(1) swap(1, 2) swap(1, 2, 3) swap(1, 2, len)', 'a change(1, {0, 1}) change(1, 2, c) insert(1, {z, w}) insert(1, 2, c)',
-          '{p, q} change(1, (c union {e}))', 'a replace({x => 1}) replace(1, {x => }) replace(all, {x => z, y => w}) replace(1, 2, {"x" => "a b"})',
+for h in ['a uppercase only', 'a lowercase capitalize mirror double deaccent', 'a sha256 md5 sha1 sha512 uppercase()',
+          'a swapcase leet', 'a swapcase(1) leet(1, 2)', 'a leet(0, 1000) swapcase(0, 1000)', 'a rotate(1) rotate(0) rotate(0, 1000) rotate(len / 2) rotate (-2) rotate(+1)', 'a repeat(2) repeat(2, 3) repeat(2, len)',
+          'a substring(2) substring(1, 3) left(2, 1000) left(0) right(1) left(len - 1)', 'a interleave(2, "-") interleave(len, *)', 'a pad(5, 0) pad(-3, x) pad(len + 2, "#")',
+          'a remove(1) remove(0) remove(0, 2) remove(0, 1000) remove(1, len) remove(99999999999)', 'a swap(1) swap(1, 2) swap(1, 2, 3) swap(1, 2, len)', 'a change(1, {0, 1}) change(1, 2, c) insert(1, {z, w}) insert(1, 2, c)',
+          '{p, q} change(1, (c union {e}))', 'a replace({x => 1}) replace(1, {x => }) replace(0, 1000, {x => z, y => w}) replace(1, 2, {"x" => "a b"})',
           'a classes(V = in {x}, O = pos % 2 = 1) units("-") extract(count(in V) = 1) drop(count(in O) >= 1)',
           'cross(a, b?, floating(a), {p, q}, (a uppercase))', 'permute(a, b, {c})', 'cross(a, a?, a?)', 'cross(floating(a)?, b ?, floating( b ))',
           'range(1, 3)', 'range(a, e, 2)', 'range(08, 11)', 'range(01, 9) uppercase', 'range(-02, 01)', 'dates(2024-01-30, 2024-02-02, DD/MM)', 'dates(2024-01-01, 2024-01-15, {DD, D-MM}, 7)',
@@ -312,11 +312,11 @@ for h in ['? a', '! a', 'a uppercase only', 'a lowercase capitalize mirror doubl
           '{p, q}', '{p} union {q}', 'a',
           '[a] union [b]', 'pick 2 from [a]', 'cross([a], [b]?)', 'a change(1, [c])',                                      # RL1: [name] is a name everywhere
           'pick 2 from {a, b, a, c}', 'cross({p, p, q}, a)', '{}', '{""}', 'cross(a, {})',                                 # RL13 (a list keeps what is written), RL10, RL15
-          'pick range(1, 2) from a union b', '? (a)', 'a units("-") classes(V = in {x}) extract(count(in V) = 1)']:   # RL17
+          'pick range(1, 2) from a union b', '(a)', 'a units("-") classes(V = in {x}) extract(count(in V) = 1)']:   # RL17
     H(h, S)
 case(hdr('[reverse]', base=SETS + '[reverse] {q}\n'), ('header', '[h] [reverse]', S))                     # RL16: the set called like a function is written in brackets
 case(hdr('[reverse] union a', base=SETS + '[reverse] {q}\n'), ('header', '[h] [reverse] union a', S))
-case(hdr('reverse {ab}', base=SETS + '[reverse] {q}\n'), ('header', '[h] reverse {ab}', S))        # the word is the function, whatever is declared
+case(hdr('{ab} reverse', base=SETS + '[reverse] {q}\n'), ('header', '[h] {ab} reverse', S))        # the word is the function, whatever is declared
 case(hdr('a interleave(1, "#")'), ('header', '[h] a interleave(1, "#")', S))                                  # A4: a text argument is read as an element of a list
 for h in ('cross(a, cross(b, a))', 'pick 2 from range(1, 3)', 'a union range(1, 3)', 'range(1, 3) union a', 'cross(dates(2024-01-01, 2024-01-02, DD), a)'):
     case(hdr(h), ('header', '[h] ' + h, S))                                                                 # I9: a call where a set goes is a set
@@ -325,18 +325,17 @@ for h in ('cross(a, cross(b, a))', 'pick 2 from range(1, 3)', 'a union range(1, 
 for h, msg, tok in [('a only', "'only' must come right after a function", 'only'), ('a where(len > 1) only', "'where' does not accept only", 'only'),
                     ('a uppercase only ONLY', "'only' is written once, right after the function", 'ONLY'), ('a uppercase(1)', "'uppercase' takes no arguments", 'uppercase'),
                     ('a floating(x)', 'syntax error', 'floating'), ('a leet(1, 2, 3)', "'leet': wrong number of arguments", 'leet'),
-                    ('a rotate', "'rotate' takes its arguments in parentheses", 'rotate'), ('a rotate(0)', "'rotate': expected a nonzero integer", 'rotate'),
-                    ('a rotate(1, 2)', "'rotate': wrong number of arguments", 'rotate'), ('a rotate(99999999999)', "'rotate': the number 99999999999 is too large", '9999'),
-                    ('a repeat(1)', 'repeat: the number of repetitions must be from 2 to 100', 'repeat'), ('a repeat(3, 2)', 'repeat: the number of repetitions must be from 2 to 100', 'repeat'),
+                    ('a rotate', "'rotate' takes its arguments in parentheses", 'rotate'), ('a rotate(1, 2, 3)', "'rotate': wrong number of arguments", 'rotate'),
+                    ('a repeat(101)', "'repeat': at most 100", '101'), ('a repeat(3, 2)', "'repeat': expected min <= max (found 3, 2)", '3'),
                     ('a substring(1, 2, 3)', "'substring': wrong number of arguments", 'substring'),
-                    ('a left(0)', 'left: the length must be >= 1, and min <= max', 'left'), ('a right(3, 2)', 'right: the length must be >= 1, and min <= max', 'right'),
-                    ('a left(1, 2, 3)', "'left': wrong number of arguments", 'left'), ('a interleave(1, "")', 'interleave(K, TEXT): TEXT must not be empty and K must be at least 1', 'interleave'),
+                    ('a right(3, 2)', "'right': expected min <= max (found 3, 2)", '3'),
+                    ('a left(1, 2, 3)', "'left': wrong number of arguments", 'left'), ('a interleave(1, "")', "'interleave': the text is empty", 'interleave'),
                     ('a pad(5, ab)', 'pad(N, CHAR): CHAR must be exactly one character', 'pad'),
-                    ('a pad(5000, 0)', 'pad(N, CHAR): N goes from 1 to 4096', 'pad'), ('a remove(0)', "'remove': the maximum number of changes must be at least 1 (found 0)", '0'),
-                    ('a remove(3, 1)', "'remove': expected min <= max and max >= 1 (found 3, 1)", '3'), ('a remove(1, 2, 3)', "'remove': wrong number of arguments", 'remove'),
-                    ('a swap(1, 2, 0)', 'swap: maxdistance must be >= 1', 'swap'), ('a change(1)', "'change': wrong number of arguments", 'change'),
-                    ('a change(1, {ab})', "'change': each element of the list must be ONE character (found \"ab\")", 'ab}'), ('a insert(9, {z})', 'insert: at most 8 characters can be inserted', 'insert'),
-                    ('a insert(1, all, {z})', "'insert': 'all' is not accepted", 'insert'), ('a replace(x)', 'line 4, column 15: syntax error', 'x)'),
+                    ('a pad(5000, 0)', "'pad': at most 4096", 'pad'),
+                    ('a remove(3, 1)', "'remove': expected min <= max (found 3, 1)", '3'), ('a remove(1, 2, 3)', "'remove': wrong number of arguments", 'remove'),
+                    ('a swap(1, 2, 3, 4)', "'swap': wrong number of arguments", 'swap'), ('a change(1)', 'line 4, column 14: syntax error', '1'),
+                    ('a change(1, {ab})', "'change': each element of the list must be ONE character (found \"ab\")", 'ab}'), ('a insert(9, {z})', "'insert': at most 8", '9'),
+                    ('a insert(1, all, {z})', "unknown name 'all'", 'all'), ('a replace(x)', 'line 4, column 15: syntax error', 'x)'),
                     ('a replace(1, 2, 3, {x => y})', "'replace': wrong number of arguments", 'replace'), ('a classes()', "'classes': wrong number of arguments", 'classes'),
                     ('cross()', "'cross': wrong number of arguments", 'cross'), ('cross(a, upper(b))', 'line 4, column 14: syntax error', 'upper(b'),
                     ('a cross(a, b)', 'syntax error', 'cross'),
@@ -347,10 +346,10 @@ for h, msg, tok in [('a only', "'only' must come right after a function", 'only'
                     ('dates(2024-02-30, 2024-03-01, DD)', "'dates': a bound is not a date YYYY-MM-DD that exists", 'dates'), ('file(a.txt) file(b.txt)', 'syntax error', 'file(b'),
                     ('file(a, b)', "'file': wrong number of arguments", 'file'), ('text(a.txt)', "'text' has no max", 'text'), ('text(a.txt, max = 2, views = {fast})', 'line 4, column 35: syntax error', 'fast'),
                     ('file(a.txt) pick 2 from a', 'syntax error', 'pick'), ('pick 2 from a file(a.txt)', 'syntax error', 'file'),
-                    ('union a', 'line 4, column 5: syntax error', 'union'), ('a union', 'line 4, column 7: syntax error', 'union'), ('a b', 'syntax error', 'b'),
+                    ('union a', 'line 4, column 5: syntax error', 'union'), ('a union', 'line 4, column 12: syntax error', None), ('a b', 'syntax error', 'b'),
                     ('a {z}', 'syntax error', '{'), ('{z} a', 'syntax error', 'a'),
                     ('foo(1)', 'line 4, column 5: syntax error', 'foo'), ('a d', 'syntax error', 'd'),
-                    ('distinct', "'distinct' takes its arguments in parentheses", 'distinct'),
+                    ('distinct', 'line 4, column 5: syntax error', 'distinct'),
                     ('cross(a, b) file(a.txt)', 'syntax error', 'file'),
                     ('a extract(count(in V) = 1)', 'extract and drop need classes(...) in the same header', 'extract'), ('(a floating)', 'syntax error', 'floating'),
                     ('(a floating) union b', 'syntax error', 'floating'), ('cross(a, (a floating))', 'syntax error', 'floating'),
@@ -360,12 +359,12 @@ for h, msg, tok in [('a only', "'only' must come right after a function", 'only'
                     ('{a, }', 'syntax error', '}'), ('pick 2 from crss(a)', 'line 4, column 17: syntax error', 'crss'),
                     ('"a" union b', 'syntax error', '"a"'),                    # RL1
                     ('pick 1 from "a"', 'syntax error', '"a"'), ('cross("a", b)', 'syntax error', '"a"'), ('a change(1, "b")', 'syntax error', '"b"'),
-                    ('reverse union a', 'line 4, column 13: syntax error', 'union'), ('a union reverse', 'line 4, column 13: syntax error', 'reverse'),   # RL16
+                    ('reverse union a', 'line 4, column 5: syntax error', 'reverse'), ('a union reverse', 'line 4, column 13: syntax error', 'reverse'),   # RL16
                     ('<1> uppercase', 'line 4, column 5: syntax error', '<1>'),
-                    ('[<1>] uppercase', 'line 4, column 6: syntax error', '<1>]'), ('cross(a, [1a])', 'line 4, column 15: syntax error', '1a]'),      # M2a-c, M2b3-c
-                    ('a change(1, <1>)', 'line 4, column 17: syntax error', '<1>'), ('a remove 1', "'remove' takes its arguments in parentheses", 'remove')]:
+                    ('[<1>] uppercase', 'line 4, column 5: syntax error', '[<1>]'), ('cross(a, [1a])', 'line 4, column 14: syntax error', '[1a]'),      # M2a-c, M2b3-c
+                    ('a change(1, <1>)', 'line 4, column 17: syntax error', '<1>'), ('a remove 1', 'line 4, column 14: syntax error', '1')]:
     case(hdr(h), ('header', '[h] ' + h, 'err', (msg, tok, 4)))
-case(hdr('a remove(1,\n  2) uppercase(1)'), ('header', '[h] a remove(1, 2) uppercase(1)', 'err', ("'uppercase' takes no arguments", 'uppercase', 4)))   # a header on two lines: its first line
+case(hdr('a remove(1,\n  2) uppercase(1)'), ('header', '  2) uppercase(1)', 'err', ("'uppercase' takes no arguments", 'uppercase', 5)))   # a set on two lines: the line of the error
 
 CONDS = ('where', 'cross_where', 'union_where', 'filters', 'pick_where', 'sep_at', 'classes', 'counts', 'int', 'header')
 def check_cond(text, kind, unit, verdict, detail):

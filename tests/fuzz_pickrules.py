@@ -12,14 +12,14 @@ bases = []
 BASE = """[value] {range(2, 10), J, Q, K, A}
 [suit] {c, d, h, s}
 [one] pick range(2, 3) from cross(value, suit)
-  where count(value in {J, Q, K}) >= 1
-  where sum(case value when "J" then 10 when "Q" then 10 when "K" then 10 when "A" then 11 else value end) >= 20
   sep {"", "-"}
   sep {"|", "/"} at n = 3 and pos in {1, 2}
+  where count(value in {J, Q, K}) >= 1
+  where sum(case value when "J" then 10 when "Q" then 10 when "K" then 10 when "A" then 11 else value end) >= 20
   where ascending(idx)
 [two] pick 2 from cross(value, suit) with replacement
-  where count(in {As}) >= 1
   sep {+}
+  where count(in {As}) >= 1
 [candidates] one union two
 [candidate] cross(candidates)
   tail {"", x1}

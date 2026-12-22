@@ -29,7 +29,7 @@ same('the parentheses of where(...) in a header', '[w] {abc, abcd} where(len > 3
 same('the order of the where lines of a block (all of them must hold)', W + '  where len > 1\n  where len < 4\n', W + '  where len < 4\n  where len > 1\n')
 same('directions both, the case of its words', W + '[v] {1, 2}\n[candidate] cross(w, v)\n  directions both\n', W + '[v] {1, 2}\n[candidate] cross(w, v)\n  DIRECTIONS Both\n')
 same('the name of the candidate', W + '[v] {1, 2}\n[candidate] cross(w, v?)\n  sep {-}\n', W + '[v] {1, 2}\n[k] cross(w, v?)\n  sep {-}\n')
-same('the where lines among the other lines of the candidate', W + '[v] {1, 2}\n[candidate] cross(w, v)\n  where len > 2\n  sep {-}\n',
+same('the where lines among the other lines of the candidate', W + '[v] {1, 2}\n[candidate] cross(w, v)\n  sep {-}\n  where len > 2\n',
      W + '[v] {1, 2}\n[candidate] cross(w, v)\n  sep {-}\n  where len > 2\n')
 same('a where line of a cross, the spaces of its components', '[a] {x, y}\n[b] {1, 2}\n[c] cross(a, b)\n  where a != "x"\n', '[a] {x, y}\n[b] {1, 2}\n[c] CROSS( a ,b )\n  WHERE a != "x"\n')
 same('a pick: the case of its words', '[p] {A, B, C}\n[h] pick 2 from p\n  where count(in {A}) <= 1\n', '[p] {A, B, C}\n[h] PICK 2 FROM p\n  WHERE COUNT(IN {A}) <= 1\n')
@@ -67,7 +67,7 @@ other('the order of the sets', W + '[v] {1, 2}\n', '[v] {1, 2}\n' + W)
 other('the order of the sep lines (the separators in their order)', W + '[v] {1, 2}\n[candidate] cross(w, v)\n  sep {-}\n  sep {+}\n', W + '[v] {1, 2}\n[candidate] cross(w, v)\n  sep {+}\n  sep {-}\n')
 other('an element', W, W.replace('abcd', 'abce'))
 other('the order of the elements', '[w] {ab, cd}\n', '[w] {cd, ab}\n')
-other('a set optional', W + '[v] {1, 2}\n', W + '[v]? {1, 2}\n')
+other('a component optional', W + '[v] {1, 2}\n[c] cross(w, v)\n', W + '[v] {1, 2}\n[c] cross(w, v?)\n')
 other('the size of a pick', '[p] {A, B, C}\n[h] pick 2 from p\n', '[p] {A, B, C}\n[h] pick 3 from p\n')
 other('a rule of a pick', '[p] {A, B, C}\n[h] pick 2 from p\n  where count(in {A}) <= 1\n', '[p] {A, B, C}\n[h] pick 2 from p\n  where count(in {B}) <= 1\n')
 other('the objects of a pool: a copy more', '[p] {A, B}\n[h] pick 2 from p\n', '[p] {A, B, B}\n[h] pick 2 from p\n')

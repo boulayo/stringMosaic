@@ -24,13 +24,13 @@ The module is one C file, `src/stringmosaic.c`, which includes all the others, a
   add_subdirectory(stringmosaic)                     # the module as a folder of the project
   # or:
   include(FetchContent)
-  FetchContent_Declare(stringmosaic GIT_REPOSITORY https://github.com/boulayo/stringmosaic GIT_TAG v0.17.1)
+  FetchContent_Declare(stringmosaic GIT_REPOSITORY https://github.com/boulayo/stringmosaic GIT_TAG v0.18.0)
   FetchContent_MakeAvailable(stringmosaic)
 
   target_link_libraries(app stringmosaic)
   ```
 
-  Pin the version with its tag (`v0.17.1`; every version has one), not with a branch: the interface can change before version 1.0, and a tag always gives the
+  Pin the version with its tag (`v0.18.0`; every version has one), not with a branch: the interface can change before version 1.0, and a tag always gives the
   same sources.
 
   `examples/CMakeLists.txt` builds the examples this way. The tool and the tests are built only when the module is the main project (`STRINGMOSAIC_TOOL`,
@@ -87,7 +87,7 @@ the same time. `examples/minimal.c` is the whole life:
 | `threads` | threads for the module's own parallel work (the index of a text, the collection of the picks, the exact count of `mosaic_count_after_filters`); 0 = all the CPUs |
 | `cpu_portable` | 1 = the hash functions use no special instruction of the CPU (for a CPU or a virtual machine that stops with "illegal instruction"); 0 = the SHA instructions when the CPU has them, checked once by `mosaic_new` |
 | `renders`, `default_renders` | the renders as a text (one per line) instead of the `[@renders]` section, and the default when the file has none (§ 11) |
-| `only_set` | the name of a set: the candidates are its elements alone, after its functions, without the other sets and without the lines and the functions of the candidate (`stringmosaic --set NAME`); the name of the candidate written as a cross gives the candidates; a name that is no set is an error |
+| `only_set` | the name of a set: the candidates are its elements, as if it were the last set of the file (`stringmosaic --set NAME`); a name that is no set is an error |
 | `trace` | `MOSAIC_TRACE_HASHES`: the variants made by the hash functions of the sets keep the string they were computed from, for `mosaic_explain` (one more string per such variant) |
 
 ### The view (`MosaicView`)
@@ -304,7 +304,7 @@ candidates around the pieces of a task (to find again on the CPU a candidate tha
 
 - `mosaic_build` and `mosaic_prepare` do not run at the same time as anything else on the same context; the units can be composed by several threads at
   the same time, each with its own composer and cursor.
-- Under LeakSanitizer a few error paths of the parser of the headers leave small allocations; `mosaic_free` releases everything else.
+- Under LeakSanitizer a few error paths of the readers of the sets leave small allocations; `mosaic_free` releases everything else.
 - Tried with GCC and Clang on Linux, Clang on macOS and MinGW-w64 on Windows (built by the workflow of the repository; locally also cross-compiled and run under
   wine). On Windows the paths are UTF-8 for the module and go to `_wfopen` as UTF-16. MSVC is not supported.
 

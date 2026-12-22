@@ -1,7 +1,7 @@
 /* mosaic_onefn.h - the functions "one string in, one string out": the list that [@renders] and the sets share:
  *   uppercase lowercase capitalize swapcase reverse deaccent trim mirror double rotate(K) pad(N, C) interleave(K, TEXT) left(n) right(n) repeat(n) replace({...}) md5 sha1 sha256 sha512
- * (in a set left, right and repeat take (min, max) too: they are read as substring and as the repeat of fx_pass). The numbers can be calculations on the string the function is applied to
- * (len, bytes, count(...)): a value outside the field of the function leaves the string as it is. A step is a MosaicRenderStep (op, a, text). In [@renders] the
+ * (in a set rotate, left, right and repeat take (min, max) too: fx_apply). The numbers can be calculations on the string the function is applied to (len, bytes, count(...)); every
+ * number, written or calculated, has its natural value (fn_natural). A step is a MosaicRenderStep (op, a, text). In [@renders] the
  * step REPLACES the string; in the sets the same code (fx_pass) gives the variant of every string, which is added to the others, or replaces them with 'only'. Only the code that
  * computes the result is here: the words with arguments are read by the header (hc_word, also for a chain: ch_fn), the buffers are the caller's: fn_maxlen(st, n) bytes (without
  * the NUL) are enough for the result of a string of n bytes. */
@@ -23,12 +23,19 @@ static const char *fn_op_word(int op, int a) {
 }
 static void fn_quoted(Sb *b, const char *t) { sb_add(b, "\""); for (const char *c = t; *c; c++) { if (*c == '"' || *c == '\\') sb_add(b, "\\"); sb_add(b, "%c", *c); } sb_add(b, "\""); }   /* a text in quotes, as it is written */
 static int fn_nchars(const char *v, int n) { int nch = 0; for (int i = 0; i < n; nch++) i += u8_clen((const unsigned char *)v + i, n - i); return nch; }
-/* the field of the number of each function: a value outside it is an error in the text; a number that depends on len and falls outside it leaves the string as it is (repeat: nothing) */
-static int fn_ok_rot(long k) { return k != 0 && k >= -100000 && k <= 100000; }        /* rotate(K) */
-static int fn_ok_rep(long r) { return r >= 2 && r <= 100; }                           /* repeat(n) */
-static int fn_ok_pad(long N) { return N != 0 && N >= -4096 && N <= 4096; }            /* pad(N, CHAR) */
-static int fn_ok_il(long K) { return K >= 1; }                                        /* interleave(K, TEXT) */
+/* THE NATURAL VALUE of the number v of a function that gives one string, written or calculated: any number of places for rotate, all but as many characters for a negative left or right;
+ * otherwise a negative number is 0: the empty text for repeat, no text put in for interleave. pad goes up to 4096 characters, on the left for a negative number, and repeat to 100 times */
+#define FN_MAXPAD 4096
+#define FN_MAXREP 100
+#define FN_MAXINS 8                                                                   /* insert: at most 8 characters */
+static long fn_natural(int op, long v) {
+    if (op == MOSAIC_RS_PAD) return v > FN_MAXPAD ? FN_MAXPAD : v < -FN_MAXPAD ? -FN_MAXPAD : v;
+    if (op == MOSAIC_RS_REPEAT && v > FN_MAXREP) return FN_MAXREP;
+    return v < 0 && (op == MOSAIC_RS_REPEAT || op == MOSAIC_RS_INTERLEAVE) ? 0 : v;
+}
 static int fn_skip(const char *v, int n, long k) { int cut = 0; for (long q = 0; q < k; q++) cut += u8_clen((const unsigned char *)v + cut, n - cut); return cut; }   /* the byte where the first k characters end */
+static long fn_mod(long a, long n) { return ((a % n) + n) % n; }
+static long fn_len(long a, long n) { if (a < 0) a += n; return a < 0 ? 0 : a > n ? n : a; }      /* the length a of left and right in a string of n characters */
 static int fn_rot_apply(const char *v, int n, int cut, char *o) { memcpy(o, v + cut, (size_t)(n - cut)); memcpy(o + (n - cut), v, (size_t)cut); o[n] = 0; return n; }
 static int fn_mirror(const char *v, int n, char *o) { memcpy(o, v, (size_t)n); u8_reverse(v, n, o + n); o[2 * n] = 0; return 2 * n; }        /* the string followed by its reverse */
 static int fn_double(const char *v, int n, char *o) {                                                                                  /* every character twice */
@@ -36,9 +43,9 @@ static int fn_double(const char *v, int n, char *o) {                           
     for (int i = 0; i < n; ) { int l = u8_clen((const unsigned char *)v + i, n - i); memcpy(o + m, v + i, (size_t)l); m += l; memcpy(o + m, v + i, (size_t)l); m += l; i += l; }
     o[m] = 0; return m;
 }
-static int fn_trim(const char *v, int n, char *o) {                                                                                    /* no space at the ends, one between the words */
+static int fn_trim(const char *v, int n, char *o) {                                                                                    /* no space or tab at the ends, one space between the words */
     int m = 0;
-    for (int i = 0; i < n; i++) if (v[i] != ' ' || (m > 0 && o[m - 1] != ' ')) o[m++] = v[i];
+    for (int i = 0; i < n; i++) if (!lx_space(v[i])) o[m++] = v[i]; else if (m > 0 && o[m - 1] != ' ') o[m++] = ' ';
     if (m > 0 && o[m - 1] == ' ') m--;
     o[m] = 0; return m;
 }
@@ -50,10 +57,10 @@ static int fn_pad(const char *v, int n, long N, const char *C, char *o) {
     else { for (long q = 0; q < fill; q++) memcpy(o + q * cl, C, (size_t)cl); memcpy(o + fill * cl, v, (size_t)n); }
     o[n + fill * cl] = 0; return (int)(n + fill * cl);
 }
-/* interleave(K, TEXT): TEXT after every K characters, never at the end */
+/* interleave(K, TEXT): TEXT after every K characters, never at the end (0: nowhere) */
 static int fn_interleave(const char *v, int n, const char *T, long K, char *o) {
     int tl = (int)strlen(T), m = 0, q = 0;
-    for (int i = 0; i < n; q++) { int l = u8_clen((const unsigned char *)v + i, n - i); if (q > 0 && q % K == 0) { memcpy(o + m, T, (size_t)tl); m += tl; } memcpy(o + m, v + i, (size_t)l); m += l; i += l; }
+    for (int i = 0; i < n; q++) { int l = u8_clen((const unsigned char *)v + i, n - i); if (q > 0 && K > 0 && q % K == 0) { memcpy(o + m, T, (size_t)tl); m += tl; } memcpy(o + m, v + i, (size_t)l); m += l; i += l; }
     o[m] = 0; return m;
 }
 /* replacements: the rule with the longest left side that matches at s+i (index, or -1); of two rules with the same left side, the last one: among those that start with s[i],
@@ -79,9 +86,9 @@ static size_t fn_maxlen(const MosaicRenderStep *st, size_t n) {
     case MOSAIC_RS_HASH: return 128;
     case MOSAIC_RS_UPPER: case MOSAIC_RS_LOWER: case MOSAIC_RS_CAPITALIZE: case MOSAIC_RS_SWAPCASE: case MOSAIC_RS_DEACCENT: return n * 4 + 4;
     case MOSAIC_RS_MIRROR: case MOSAIC_RS_DOUBLE: return n * 2 + 2;
-    case MOSAIC_RS_INTERLEAVE: return n + (n / (st->expr ? 1 : (size_t)st->a) + 1) * strlen(st->text) + 1;
-    case MOSAIC_RS_PAD: return n + (size_t)(st->expr ? 4096 : st->a > 0 ? st->a : -st->a) * strlen(st->text) + 1;
-    case MOSAIC_RS_REPEAT: return n * (size_t)(st->expr ? 100 : st->a) + 1;
+    case MOSAIC_RS_INTERLEAVE: return n + (n / (st->expr || st->a < 1 ? 1 : (size_t)st->a) + 1) * strlen(st->text) + 1;
+    case MOSAIC_RS_PAD: return n + (size_t)(st->expr ? FN_MAXPAD : st->a > 0 ? st->a : -st->a) * strlen(st->text) + 1;
+    case MOSAIC_RS_REPEAT: return n * (size_t)(st->expr ? FN_MAXREP : st->a) + 1;
     case MOSAIC_RS_REPLACE: return n * (size_t)((const ReplaceList *)st->code)->tmax + 1;
     default: return n + 1;
     }
@@ -89,12 +96,7 @@ static size_t fn_maxlen(const MosaicRenderStep *st, size_t n) {
 /* the step on in (n bytes) -> out (room for fn_maxlen + 1 bytes); returns the length. in and out are different */
 static int fn_apply(const MosaicCtx *sx, const MosaicRenderStep *st, const char *in, int n, char *out) {
     long a = st->a; int nch;
-    if (st->expr) {                                                                                  /* the number is a calculation on the string: outside the field of the function the string stays as it is */
-        int ok = !nx_eval((const NumX *)st->code, in, &a);
-        if (ok) switch (st->op) { case MOSAIC_RS_ROTATE: ok = fn_ok_rot(a); break; case MOSAIC_RS_PAD: ok = fn_ok_pad(a); break; case MOSAIC_RS_INTERLEAVE: ok = fn_ok_il(a); if (a > 1000000) a = 1000000; break;
-                                  case MOSAIC_RS_REPEAT: ok = !a || fn_ok_rep(a); break; default: break; }
-        if (!ok) { memcpy(out, in, (size_t)n); out[n] = 0; return n; }
-    }
+    if (st->expr) a = fn_natural(st->op, nx_eval((const NumX *)st->code, in));       /* the number is a calculation on the string */
     switch (st->op) {
     case MOSAIC_RS_HASH: return mosaic_hash_hex(&sx->hash, st->a, in, (size_t)n, out);
     case MOSAIC_RS_UPPER: return u8_case(in, n, out, 1);
@@ -106,13 +108,13 @@ static int fn_apply(const MosaicCtx *sx, const MosaicRenderStep *st, const char 
     case MOSAIC_RS_REVERSE: return u8_reverse(in, n, out);
     case MOSAIC_RS_MIRROR: return fn_mirror(in, n, out);
     case MOSAIC_RS_DOUBLE: return fn_double(in, n, out);
-    case MOSAIC_RS_ROTATE: nch = fn_nchars(in, n); return fn_rot_apply(in, n, nch < 2 ? 0 : fn_skip(in, n, ((a % nch) + nch) % nch), out);
+    case MOSAIC_RS_ROTATE: nch = fn_nchars(in, n); return fn_rot_apply(in, n, nch < 2 ? 0 : fn_skip(in, n, fn_mod(a, nch)), out);
     case MOSAIC_RS_PAD: return fn_pad(in, n, a, st->text, out);
     case MOSAIC_RS_INTERLEAVE: return fn_interleave(in, n, st->text, a, out);
     case MOSAIC_RS_REPEAT: for (long q = 0; q < a; q++) memcpy(out + q * n, in, (size_t)n); out[a * n] = 0; return (int)(a * n);
     case MOSAIC_RS_REPLACE: return replace_all((const ReplaceList *)st->code, in, n, out);
-    case MOSAIC_RS_LEFT: case MOSAIC_RS_RIGHT: {                                   /* the first / the last a characters (none: the empty text; the string as it is if a < 0 or there are not more) */
-        nch = fn_nchars(in, n); if (a < 0 || a >= nch) a = nch;
+    case MOSAIC_RS_LEFT: case MOSAIC_RS_RIGHT: {                                   /* the first / the last a characters (a < 0: all but the last / the first -a), at most all */
+        nch = fn_nchars(in, n); a = fn_len(a, nch);
         int right = st->op == MOSAIC_RS_RIGHT, from = right ? fn_skip(in, n, nch - a) : 0, m = right ? n - from : fn_skip(in, n, a);
         memcpy(out, in + from, (size_t)m); out[m] = 0; return m;
     }

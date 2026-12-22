@@ -15,50 +15,31 @@ const MosaicView *mosaic_view(const MosaicCtx *sx) { return &sx->view; }
 #define SG(x) do { h ^= (uint64_t)(x); h *= 1099511628211ULL; } while (0)
 #define SGS(p0) do { const char *p_ = (p0); if (p_) h = sg_hash(h, p_, strlen(p_)); } while (0)
 
-/* THE CANONICAL FORM OF THE FILE: its lines as the parser read them and ast_print writes them (without the spaces, the comments and the parentheses that change nothing,
- * the words of the language in lower case), in an order that does not depend on how the file is arranged where the candidates do not: each set ([name] and its header) with
- * its lines (its where lines in alphabetical order: all of them must hold), the candidate written as a cross as
- * every set (its name is not in it), then [@renders] wherever it is written and the renders of the host. The elements are not in it (mosaic_content_signature) */
-/* a where(...) of the header that is a where line under it, written as one: the last items of the header of a set that is not a pick (a where line holds at
- * the end of the header, also under a cross) */
-static int sg_wline(MosaicCtx *sx, int set, const AstNode *x) {
-    if (x->kind != AK_WHERE || (set >= 0 && PICK_NAME[set])) return 0;
-    while (x && x->kind == AK_WHERE) x = x->next;
-    return !x;
-}
-static void sg_add(char ***v, int *n, Sb *c) { *v = (char **)xrealloc(*v, sizeof **v * (size_t)(*n + 1)); (*v)[(*n)++] = c->s; memset(c, 0, sizeof *c); }
-static void sg_lines(MosaicCtx *sx, Sb *o, int kind, int set) {
-    char **v = NULL; int n = 0;
-    for (int k = 0; k < sx->nlines; k++) {
-        const RdLine *l = &sx->lines[k]; const AstNode *r = l->t->root; Sb c = { NULL, 0, 0 }; int i = 0;
-        if (l->set != set || (l->kind != kind && (l->kind || kind != LXK_WHERE))) continue;
-        if (!l->kind) {                                                                   /* a header: its items, and its where(...) that are lines as where lines */
-            if (!kind) sb_add(&c, " ");
-            for (const AstNode *x = r ? r->kid : NULL; x; x = x->next)
-                if (!sg_wline(sx, set, x) == !kind) { sb_add(&c, kind ? "where " : i++ ? " " : ""); ast_print_node(&c, kind ? x->kid : x, 1); if (kind) sg_add(&v, &n, &c); }
-            if (kind) continue;
-        }
-        else { sb_add(&c, "%s ", LX_WORDTAB[kind].w); ast_print(&c, l->t); }
-        sg_add(&v, &n, &c);
+/* THE CANONICAL FORM OF THE FILE: what the parser read, as ast_print_node writes it (without the spaces, the comments and the parentheses that change nothing, the words of the language in
+ * lower case), where the candidates do not depend on how the file is arranged: the declarations in their order (the name of the candidate is not in it; where steps one after the other in
+ * alphabetical order: all of them must hold), then [@renders] wherever it is written and the renders of the host. The elements are not in it (mosaic_content_signature) */
+static void sg_steps(Sb *o, const AstNode *x) {
+    while (x) {
+        char **v = NULL; int n = 0, w;
+        do { Sb c = { NULL, 0, 0 }; ast_print_node(&c, x, 1); v = (char **)xrealloc(v, sizeof *v * (size_t)(n + 1)); v[n++] = c.s; w = x->kind == AK_WHERE; x = x->next; } while (w && x && x->kind == AK_WHERE);
+        if (n > 1) qsort(v, (size_t)n, sizeof *v, pe_strcmp_q);
+        for (int k = 0; k < n; k++) sb_add(o, " %s", v[k]);
+        hc_items_free(v, n);
     }
-    if (kind == LXK_WHERE && n > 1) qsort(v, (size_t)n, sizeof *v, pe_strcmp_q);
-    for (int k = 0; k < n; k++) { sb_add(o, "%s\n", v[k]); free(v[k]); }
-    free(v);
 }
 static void sg_canon(MosaicCtx *sx, Sb *o) {
-    static const int CL[] = { LXK_WHERE, LXK_SEP, LXK_TAIL };
-    for (int k = 0; k < sx->nlines; k++) if (!sx->lines[k].kind) {                       /* the sets, in their order, each with its lines */
-        int i = sx->lines[k].set; const CombSpec *cs = i < 0 ? sx->lw_cs : COMPOSITE[i];        /* (-1: the candidate written as a cross) */
-        sb_add(o, "["); if (i < 0) sb_add(o, "<candidate>"); else ast_fold(o, SETNAME[i], (int)strlen(SETNAME[i])); sb_add(o, "]"); sg_lines(sx, o, 0, i);
-        for (int c = 0; c < 3; c++) sg_lines(sx, o, CL[c], i);
-        if (cs && cs->dir == 2) sb_add(o, "directions both\n");                          /* (directions has no tree) */
+    const AstTree *h = sx->trees->root->kind == AK_RENDERS ? sx->trees : NULL, *f = h ? h->next : sx->trees;        /* the renders of the host, the file (rn_setup) */
+    for (const AstNode *d = f->root->kid; d; d = d->next) if (d->kind == AK_DECL) {
+        const char *w; int n = ast_qtrim(d, &w); sb_add(o, "["); if (d->bv == sx->lw_set) sb_add(o, "<candidate>"); else ast_fold(o, w, n);
+        sb_add(o, "]%s", USER_OFF[d->bv] == 1 && d->bv != sx->lw_set ? "!" : ""); sg_steps(o, d->kid->kid); sb_add(o, "\n");
     }
-    sg_lines(sx, o, LXK_RENDERS, -1); sg_lines(sx, o, LXK_RENDERS, -2);
+    for (const AstNode *d = f->root->kid; d; d = d->next) if (d->kind == AK_RENDERS) { ast_print_node(o, d, 1); sb_add(o, "\n"); }
+    if (h) { ast_print_node(o, h->root, 1); sb_add(o, "\n"); }
 }
 /* THE SIGNATURE OF THE CONFIGURATION: the canonical form of the file and the version of what a file means; and what the file does not write but decides which candidates
  * exist and how the work is cut: the elements each set has and the roles the checks gave it, the streamed sources (a resume is tied to the file and to its cut), the
  * separators and the tails. Not the elements themselves (see mosaic_content_signature) */
-#define SG_MODEL "stringmosaic 10"          /* the meaning of a written file: another text here when the same file gives other candidates (1: left(2) gives the element too; 2: the spaces of a candidate are no longer cleaned; 3: the same candidates in units numbered otherwise: the last set of a prefix varies first; 4: a where line under a list holds after the functions of its header; 5: a number in a union or in a set after its functions; / and % truncate toward zero; the empty text is a candidate; 6: a function can give the empty text; 7: the where lines under a cross hold after its functions; a repeat computed to 0 times gives the empty text; 8: the sets that the functions of the candidate name have their elements; 9: a cross whose components are all missing gives the empty concatenation also when another set uses it, a component of the candidate cited by its lines stays a piece, and a set switched off uses no set; 10: a cross used by another set is composed as the candidate is: the order of its elements, and sep, tail, a floating component and a where line on a column and the text after its functions as in the candidate) */
+#define SG_MODEL "stringmosaic 11"          /* the meaning of a written file: another text here when the same file gives other candidates (1: left(2) gives the element too; 2: the spaces of a candidate are no longer cleaned; 3: the same candidates in units numbered otherwise: the last set of a prefix varies first; 4: a where line under a list holds after the functions of its header; 5: a number in a union or in a set after its functions; / and % truncate toward zero; the empty text is a candidate; 6: a function can give the empty text; 7: the where lines under a cross hold after its functions; a repeat computed to 0 times gives the empty text; 8: the sets that the functions of the candidate name have their elements; 9: a cross whose components are all missing gives the empty concatenation also when another set uses it, a component of the candidate cited by its lines stays a piece, and a set switched off uses no set; 10: a cross used by another set is composed as the candidate is: the order of its elements, and sep, tail, a floating component and a where line on a column and the text after its functions as in the candidate) */
 uint64_t mosaic_signature(MosaicCtx *sx) { MOSAIC_CUR(sx);
     uint64_t h = 1469598103934665603ULL; Sb c = { NULL, 0, 0 }; sg_canon(sx, &c);
     SGS(SG_MODEL); SGS(c.s); free(c.s);
@@ -91,11 +72,6 @@ static void sg_file_sample(uint64_t *hp, const char *path) {      /* a streamed 
     }
     free(buf); fclose(f);
 }
-static void sg_template(CombGen *g, void *u) {                                   /* a template of the composite generated on the fly: its pieces and its plain separator */
-    uint64_t h = sg_hash(sg_hash(*(uint64_t *)u, &g->npc, sizeof(int)), &g->sidx, sizeof(int));
-    for (int q = 0; q < g->npc; q++) { h = sg_hash(h, &g->ps[q], sizeof(int)); if (g->ps[q] < 0) h = sg_hash(h, g->pl[q], strlen(g->pl[q])); }
-    *(uint64_t *)u = h;
-}
 uint64_t mosaic_content_signature(MosaicCtx *sx) { MOSAIC_CUR(sx);
     uint64_t h = 1469598103934665603ULL;
     for (int i = 0; i < NSETS; i++) {
@@ -107,10 +83,7 @@ uint64_t mosaic_content_signature(MosaicCtx *sx) { MOSAIC_CUR(sx);
         const StreamSrc *S = &SRC[q];
         if (S->mem && S->gen == SRC_PICKS) { SG(0x70u); uint64_t ps = (uint64_t)PE_NU; h = sg_hash(h, &ps, sizeof ps); }     /* picks: the number of units (the pools and their objects are sets) */
         else if (S->mem && S->gen == SRC_TEXT) { SG(0x74u); uint64_t ts = tx_signature(sx, S->set); h = sg_hash(h, &ts, sizeof ts); }                                    /* text(...): the texts, the parameters and the mode */
-        else if (S->mem && S->gen) {                  /* lazy composite: its templates (the components are already in the sets) and the separators */
-            SG(0x6Cu); CombGen g; comb_gen_init(&g, &LZ); comb_each(sx, &g, sg_template, &h); comb_gen_free(&g);
-            for (int t = 0; t < LZ.cs->nsep; t++) h = sg_hash(h, LZ.cs->sep[t], strlen(LZ.cs->sep[t]));
-        }
+        else if (S->mem && S->gen) { SG(0x6Cu); h = sg_hash(h, LZ.cum, sizeof *LZ.cum * (size_t)(LZ.nsh + 1)); }     /* a composite on the fly: how many each shape gives (its components are sets, its form is in the signature) */
         else if (S->mem) { if (S->ord) SG(0x6Fu); for (long long k = 0; k < S->nseeds; k++) h = sg_hash(h, S->seeds[k], strlen(S->seeds[k])); }
         else sg_file_sample(&h, S->path);
     }
@@ -150,7 +123,7 @@ void mosaic_print_sets(MosaicCtx *sx, FILE *out) { MOSAIC_CUR(sx);
         }
         else if (i == STREAMSET) FLAG(STREAM_GEN == SRC_PICKS ? "picks, generated on the fly" : STREAM_GEN == SRC_TEXT ? (SRC[0].tx_dups ? "text, with repeated substrings" : "text, distinct substrings") : STREAM_MEM ? "generated on the fly" : "streamed from a file");
         if (PARENT_COMPOSITE[i])      FLAG("ingredient of %s", owner_name(sx, i));
-        else if (OFF[i])    FLAG("off");
+        else if (OFF[i])    FLAG(USER_OFF[i] == 2 ? "not used" : "off");
         if (!PARENT_COMPOSITE[i] && (!REQUIRED[i] || (i == STREAMSET && STREAM_OPT))) FLAG("optional");
         if (ISFLOATING[i])     FLAG("floating");
         if (COMPOSITE[i])         FLAG(COMPOSITE[i]->uni ? (COMPOSITE[i]->nodup ? "distinct union" : "union") : COMPOSITE[i]->perm ? "permute" : "cross");

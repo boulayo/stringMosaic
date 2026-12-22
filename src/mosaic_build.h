@@ -3,17 +3,15 @@
  * others), the groups of a union read part after part, and the streamed set that comes out of them. */
 
 
-/* a set cited by name by cross/permute/floating/sep/change, or a pool, is an INGREDIENT (PARENT_COMPOSITE, the owner): it does not enter the candidates on its own, so
- * '?' makes no sense, and an ingredient 'off' is an error. To have the same list also as an autonomous piece, write a copy:
- * [copy] NAME. 0, or -2 after the message */
+/* a set cited by name by cross/permute/floating/sep/change, or a pool, is an INGREDIENT (PARENT_COMPOSITE, the owner): switched off, or read part after part, it cannot be one. 0, or
+ * -2 after the message */
 static int ingr_roles(MosaicCtx *sx, int j, const char *owner) {
-    const char *why = UNION_GROUP[j] >= 0 ? "a union read part after part" : !REQUIRED[j] ? "?" : NULL;
-    if (SETNAME[j][0] == '<' || (!why && !USER_OFF[j])) return 0;
-    if (!why) { mosaic_msg(sx, "sets: line %d: '%s' is switched off (!) but '%s' uses it as an ingredient\n", HEADER_LINE[j], SETNAME[j], owner); return -2; }
-    mosaic_msg(sx, "sets: line %d: '%s' is an ingredient of '%s': '%s' is not allowed on it\n", HEADER_LINE[j], SETNAME[j], owner, why);
+    if (SETNAME[j][0] == '<' || (UNION_GROUP[j] < 0 && !USER_OFF[j])) return 0;
+    if (USER_OFF[j]) mosaic_msg(sx, "sets: line %d: '%s' is switched off (!) but '%s' uses it as an ingredient\n", HEADER_LINE[j], SETNAME[j], owner);
+    else mosaic_msg(sx, "sets: line %d: '%s' is read part after part: '%s' cannot use it\n", HEADER_LINE[j], SETNAME[j], owner);
     return -2;
 }
-static int check_ingredients(MosaicCtx *sx) { for (int j = 0; j < NSETS; j++) if (PARENT_COMPOSITE[j] && ingr_roles(sx, j, owner_name(sx, j))) return -2; return 0; }
+static int check_ingredients(MosaicCtx *sx) { for (int j = 0; j < NSETS; j++) if (PARENT_COMPOSITE[j] && !USER_OFF[PARENT_COMPOSITE[j] - 1] && ingr_roles(sx, j, owner_name(sx, j))) return -2; return 0; }
 static void expand_warn(MosaicCtx *sx, int i);                                  /* (a set built on demand builds the sets it cites: set_build ... expand_warn ... set_values) */
 /* A SET CITED BY ANOTHER (in NAME, change(K, NAME)) gets its variants, now if they are not built yet: a composite is concatenated first (once: CBSTATE), then its functions; a
  * composite that is being concatenated is cited by one of its own components */
@@ -45,9 +43,9 @@ static int set_values(MosaicCtx *sx, int owner, int j, const char *w, int line, 
 }
 /* change(K, NAME): the characters are the elements of the set NAME (one per character), already expanded with its functions; NAME is an ingredient: it does not enter the candidates on its own */
 static char *fx_change_chars(MosaicCtx *sx, int i, const StepFns *x) {                       /* the characters of change(K, NAME) in set i: NAME is expanded with its functions and becomes an ingredient */
-    const char *fn = x->chins ? "insert" : "change"; StepFns *xw = (StepFns *)x; int j = set_find(sx, x->chref); char use[160];
-    snprintf(use, sizeof use, "%s(%d, %s) in '%s'", fn, x->chK, j >= 0 ? set_lbl(sx, j) : x->chref, set_lbl(sx, i)); xw->chdone = 1;
-    if (set_values(sx, i, j, x->chref, HEADER_LINE[i], use, 1)) { ERR = 1; return xstrdup(""); }
+    StepFns *xw = (StepFns *)x; int j = set_find(sx, x->cref); char use[160];
+    snprintf(use, sizeof use, "%s(..., %s) in '%s'", LX_WORDTAB[x->kw].w, j >= 0 ? set_lbl(sx, j) : x->cref, set_lbl(sx, i)); xw->cdone = 1;
+    if (set_values(sx, i, j, x->cref, HEADER_LINE[i], use, 1)) { ERR = 1; return xstrdup(""); }
     size_t cap = 1; for (int e = 0; e < NEL[j]; e++) cap += strlen(SET[j][e]);
     char *cs = (char *)xmalloc(cap); int nc = 0;
     for (int e = 0; e < NEL[j]; e++) {
@@ -90,7 +88,7 @@ static int fx_srefs(MosaicCtx *sx, XN *n, int owner, int pc) {
     if (n->kind == X_INL && n->sref > 0) {                                     /* a number in a set: its elements as numbers */
         if (sref_elems(sx, &n->sref, owner)) return -1;
         int j = -n->sref - 1; n->list = (long long *)xrealloc(n->list, sizeof(long long) * (size_t)(NEL[j] + 1)); n->nlist = 0;
-        for (int k = 0; k < NEL[j]; k++) if (!bd_intext(SET[j][k], &n->list[n->nlist++])) { mosaic_msg(sx, "sets: '%s' names '%s' in a condition: '%s' (an element of it) is not a number\n", set_lbl(sx, owner), set_lbl(sx, j), SET[j][k]); ERR = 1; return -1; }
+        for (int k = 0; k < NEL[j]; k++) if ((n->list[n->nlist++] = pe_num(SET[j][k])) == LLONG_MIN) { mosaic_msg(sx, "sets: '%s' names '%s' in a condition: '%s' (an element of it) is not a number\n", set_lbl(sx, owner), set_lbl(sx, j), SET[j][k]); ERR = 1; return -1; }
         BList L = { BLM_CODES, n->nlist, 0, NULL, n->list }; bd_sort(&L, 1); n->nlist = L.n;
     }
     if (n->kind == X_TCOUNT && !fx_srefs(sx, (XN *)n->tsx, owner, 1)) pe_tcount_fill(n);
@@ -105,9 +103,7 @@ static void fx_srefs_steps(MosaicCtx *sx, int i) {
 static void fx_resolve_change(MosaicCtx *sx, int i) {
     fx_srefs_steps(sx, i);
     for (const Step *s = STEPS[i]; s; s = s->next) {                                      /* change(K, NAME) / insert(K, NAME): the characters come from the set NAME */
-        StepFns *x = (StepFns *)s->fns; if (!x || !x->chref || x->chdone) continue;
-        char *cs = fx_change_chars(sx, i, x);
-        if (x->chins) { x->insset = cs; x->insK = x->chK; } else { x->change = x->chK; free(x->chset); x->chset = cs; }
+        StepFns *x = (StepFns *)s->fns; if (x->cref && !x->cdone) x->cset = fx_change_chars(sx, i, x);
     }
 }
 /* where(... idx ...) as the first step of set i: applied to the elements as they are listed (idx = their place, from 1), before any function; the other steps leave it alone (fx_keep) */
@@ -168,11 +164,11 @@ static int expand_sets(MosaicCtx *sx) {
      * (see mosaic_stream.h). Only the sets in RAM are expanded here. */
     for (int i = 0; i < NSETS; i++) if (IS_STREAMED(i) || UNION_GROUP[i] >= 0) fx_resolve_change(sx, i);   /* change(K, NAME) also on a streamed set and on every union of a group read part after part */
     /* (the pieces of the candidate: the fixed ones, then the floating ones; the sets switched off, the pools and the ingredients are expanded by who uses them, and get no warning of their own) */
+    for (int q = 0; q < sx->ngocc; q++) { int i = sx->gocc[q].set; if (!IS_STREAMED(i)) expand_warn(sx, i); }                 /* the parts in memory of a union read part after part */
     for (int fl = 0; fl < 2; fl++) for (int q = 0; q < sx->nlw; q++) { int i = sx->lw_ord[q]; if (ISFLOATING[i] == fl && !IS_STREAMED(i) && !OFF[i]) expand_warn(sx, i); }   /* no limit to the variants: expand_one no longer fails */
     return 0;
 }
-/* a set cited by another (cross, permute, union, floating, change, insert, a condition) becomes an ingredient and no longer enters the candidates on its own: one note
- * per set that uses them, so that it is not a surprise (a predefined set never enters them). The text wraps at words before column 126 (the indent is 6 spaces). */
+/* a note: its text wraps at words before column 126 (the indent is 6 spaces) */
 static void note_wrap(MosaicCtx *sx, const char *t) {
     int col = 0; const char *p = t;
     while (*p) {
@@ -194,19 +190,12 @@ static int check_ring(MosaicCtx *sx) {
     if (j < 0) return 0;
     mosaic_msg(sx, "sets: line %d: " MSG_SELF "\n", HEADER_LINE[j], set_lbl(sx, j)); return -2;
 }
-static void note_ingredients(MosaicCtx *sx) {
-    int *nx = (int *)xmalloc(sizeof(int) * (size_t)(2 * NSETS + 1)), *hd = nx + NSETS;          /* hd[i]: the first ingredient of i, nx[j]: the next one, in the order of the file */
-    for (int i = 0; i < NSETS; i++) hd[i] = -1;
-    for (int j = NSETS - 1; j >= 0; j--) { int p = SETNAME[j][0] != '<' && HEADER_LINE[j] ? named_parent(sx, j) : -1; if (p >= 0 && p != j) { nx[j] = hd[p]; hd[p] = j; } }   /* (a predefined set has no line) */
-    for (int i = 0; i < NSETS; i++) {
-        if (SETNAME[i][0] == '<' || USER_OFF[i] || hd[i] < 0) continue;
-        Sb m = { NULL, 0, 0 }; int n = 0;
-        sb_add(&m, "note: '%s' uses ", SETNAME[i]);
-        for (int j = hd[i]; j >= 0; j = nx[j]) sb_add(&m, "%s%s", n++ ? ", " : "", SETNAME[j]);
-        sb_add(&m, " as ingredient%s: %s not enter the candidates on %s own", n > 1 ? "s" : "", n > 1 ? "they do" : "it does", n > 1 ? "their" : "its");
-        note_wrap(sx, m.s); free(m.s);
-    }
-    free(nx);
+/* the sets of the file that the candidates do not use (not those switched off by hand), in one note */
+static void note_unused(MosaicCtx *sx) {
+    Sb m = { NULL, 0, 0 }; int n = 0;
+    for (int i = 0; i < NSETS; i++) if (USER_OFF[i] == 2 && SETNAME[i][0] != '<' && HEADER_LINE[i]) sb_add(&m, "%s%s", n++ ? ", " : "note: not used by the candidates: ", SETNAME[i]);
+    if (n) note_wrap(sx, m.s);
+    free(m.s);
 }
 static StreamSrc *src_of_set(MosaicCtx *sx, int i) {         /* the source that reads set i: a file, a text, or its elements in memory (variants, or elements expanded on the fly) */
     if (SPATH[i]) { StreamSrc *S = src_add(sx, i, SRC_LINES, 0); S->path = SPATH[i]; return S; }
@@ -221,7 +210,7 @@ static int merge_groups(MosaicCtx *sx) {
             const GOcc *o = &sx->gocc[q]; int i = o->set; if (OFF[i]) continue;
             if (!REQUIRED[i]) allreq = 0;
             StreamSrc *S = src_of_set(sx, i); if (!S) continue;
-            for (int k = 0; k < o->nstage; k++) { int p = o->sset[k]; if (UNION_WHERE[p] || has_transform(sx, p)) { S->sset[S->nstage] = p; S->swhere[S->nstage++] = UNION_WHERE[p]; } }
+            for (int k = 0; k < o->nstage; k++) { int p = o->sset[k]; if (has_transform(sx, p)) S->sset[S->nstage++] = p; }
         }
         for (int i = 0; i < NSETS; i++) if (UNION_GROUP[i] == g && i != g) MERGED_INTO[i] = g;
         STREAMSET = g; NEL[g] = 1; STREAM_OPT = !allreq; REQUIRED[g] = 1; EXPDONE[g] = BUILD_DONE;
@@ -229,7 +218,7 @@ static int merge_groups(MosaicCtx *sx) {
     MBK = 0; NFLOATING = 0;                                    /* the backbone and the floating pieces: the pieces of the candidate but the parts of the union and the 'off' ones */
     for (int q = 0; q < sx->nlw; q++) {
         int i = sx->lw_ord[q];
-        if (MERGED_INTO[i] >= 0 || (OFF[i] && !sx->only1)) continue;                    /* (one set alone: that one, also if it is an ingredient) */
+        if (MERGED_INTO[i] >= 0 || OFF[i]) continue;
         if (ISFLOATING[i]) FLOATING[NFLOATING++] = i; else BACKBONE[MBK++] = i;
     }
     return 0;

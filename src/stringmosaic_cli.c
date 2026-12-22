@@ -58,7 +58,7 @@ static void thread_join(Thread t) { pthread_join(t, NULL); }
 
 /* the messages of the module: the text on stderr (with --quiet, user != NULL: only the errors and the warnings) */
 static void on_message(void *user, const MosaicMessage *m) { if (!user || m->level < MOSAIC_LEVEL_NOTE) fprintf(stderr, "%s\n", m->text); }
-typedef struct { const char *file, *past, *only, *outp; uint64_t ram; int threads, list, count, explain, quiet, dump, count_exact, pdump; long double count_limit; uint64_t count_sample, limit; MosaicTestOptions t; } Args;
+typedef struct { const char *file, *past, *only, *outp; uint64_t ram; int threads, list, count, explain, quiet, dump, count_exact, pdump, several; long double count_limit; uint64_t count_sample, limit; MosaicTestOptions t; } Args;
 /* --parse-dump: the messages are part of the dump (level, line of the sets file, code, text; "message +" continues the message above) */
 static void on_message_dump(void *user, const MosaicMessage *m) {
     static const char *const LV[] = { "?", "error", "warning", "note", "info" };
@@ -151,9 +151,10 @@ static int run(const Args *a, FILE *out, FILE *err) {
             }
         }
     }
-#ifdef FREE_AT_EXIT
-    mosaic_free(m);                                     /* (the build with the sanitizers: they look at it) */
-#endif                                                  /* the process ends here: freeing millions of strings one by one took a fifth of the time of a big pick */
+#ifndef FREE_AT_EXIT                                    /* (the build with the sanitizers: they look at it) */
+    if (a->several)                                     /* a single run ends the process here: freeing millions of strings one by one took a fifth of the time of a big pick */
+#endif
+        mosaic_free(m);
     return rc;
 }
 
@@ -263,6 +264,7 @@ int main(int argc, char **argv) {
         return rc;
     }
     if (!twice && !nctx) return run(&a, stdout, stderr);
+    a.several = 1;
     int n = twice ? 2 : nctx; Job *J = (Job *)calloc((size_t)n, sizeof *J); Thread th[64];
     if (!J) return 3;
     for (int i = 0; i < n; i++) { J[i].a = &a; J[i].out = tmpfile(); if (!J[i].out) { fprintf(stderr, "stringmosaic: cannot create a temporary file\n"); return 3; } }

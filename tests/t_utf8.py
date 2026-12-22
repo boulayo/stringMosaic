@@ -68,18 +68,18 @@ def pipeline(seeds, o):
     return cur
 
 def case_text(seeds, o):
-    h = '[a]'
-    if o['remove']: h += ' remove(%d)' % o['remove']
+    h = '[a] {' + ', '.join(seeds) + '}'
+    if o['remove']: h += ' remove(0, %d)' % o['remove']
     if o['swap']: h += ' swap(0, %d, 1)' % o['swap']                  # adjacent swaps
-    if o['swapany']: h += ' swap(%d)' % o['swapany']                  # swaps at any distance
-    if o['leet']: h += ' leet'
-    if o['change'] and o['chars']: h += ' change(%d, {%s})' % (o['change'], o['spec'])
+    if o['swapany']: h += ' swap(0, %d)' % o['swapany']                  # swaps at any distance
+    if o['leet']: h += ' leet(0, 1000)'
+    if o['change'] and o['chars']: h += ' change(0, %d, {%s})' % (o['change'], o['spec'])
     if o['case']: h += ' lowercase uppercase'
     if o['cap']: h += ' capitalize'
     if o['rev']: h += ' reverse'
     if o['min']: h += ' where(bytes >= %d)' % o['min']
     if o['max']: h += ' where(bytes <= %d)' % o['max']
-    return h + ' {' + ', '.join(seeds) + '}\n'
+    return h + '\n'
 
 def unescape(line):                       # --list prints \\ \n \r \t and \xHH for non-printable or non-ASCII bytes
     out = bytearray(); i = 0
@@ -100,14 +100,14 @@ def run(text):
 def cands(ss): return set(x for x in ss if x)                     # --list prints the empty text as an empty line (B4b-5): the comparisons leave it out
 # a hand-written case for each function
 hand = [
-    ('reverse by characters', '[a] reverse {città}\n', {'città', 'àttic'}),
-    ('case', '[a] lowercase uppercase {città}\n', {'città', 'CITTÀ'}),
-    ('cap', '[a] capitalize {ÉCOLE, привет}\n', {'ÉCOLE', 'École', 'привет', 'Привет'}),
-    ('remove 1', '[a] remove(1) {èé}\n', {'èé', 'è', 'é'}),
-    ('swap 1', '[a] swap(0, 1, 1) {àb}\n', {'àb', 'bà'}),
-    ('change with UTF-8 characters', '[a] change(1, {è, é}) {ae}\n', {'ae', 'aè', 'aé', 'èe', 'ée'}),
-    ('change with a space and a comma', '[a] change(1, {" ", ","}) {ab}\n', {'ab', 'a ', 'a,', ' b', ',b'}),
-    ('change 9 (the cap used to be 8)', '[a] change(9, {x}) {ab}\n', {'ab', 'ax', 'xb', 'xx'}),
+    ('reverse by characters', '[a] {città} reverse', {'città', 'àttic'}),
+    ('case', '[a] {città} lowercase uppercase', {'città', 'CITTÀ'}),
+    ('cap', '[a] {ÉCOLE, привет} capitalize', {'ÉCOLE', 'École', 'привет', 'Привет'}),
+    ('remove 1', '[a] {èé} remove(0, 1)', {'èé', 'è', 'é'}),
+    ('swap 1', '[a] {àb} swap(0, 1, 1)', {'àb', 'bà'}),
+    ('change with UTF-8 characters', '[a] {ae} change(0, 1, {è, é})', {'ae', 'aè', 'aé', 'èe', 'ée'}),
+    ('change with a space and a comma', '[a] {ab} change(0, 1, {" ", ","})', {'ab', 'a ', 'a,', ' b', ',b'}),
+    ('change 9 (the cap used to be 8)', '[a] {ab} change(0, 9, {x})', {'ab', 'ax', 'xb', 'xx'}),
 ]
 for name, txt, want in hand:
     r = run(txt); got = lines(r)
@@ -119,11 +119,11 @@ def runb(raw):
     return subprocess.run([TOOL, '--sets', p, '--list', '100000', '--quiet'], capture_output=True, errors='surrogateescape', timeout=300, cwd=WORK)
 def bs(b): return b.decode('utf-8', 'surrogateescape')
 for name, raw, want in (
-    ('remove 1 on an overlong E0 80 80', b'[a] remove(1) {\xe0\x80\x80x}\n', {b'\xe0\x80\x80x', b'\x80\x80x', b'\xe0\x80x', b'\xe0\x80\x80'}),
-    ('reverse on a surrogate ED A0 80', b'[a] reverse {\xed\xa0\x80x}\n', {b'\xed\xa0\x80x', b'x\x80\xa0\xed'}),
-    ("case on an overlong 'A' (E0 81 81): no invented candidate", b'[a] lowercase uppercase {\xe0\x81\x81}\n', {b'\xe0\x81\x81'}),
-    ('swap 1 on F4 90 80 80 (beyond U+10FFFF)', b'[a] swap(0, 1, 1) {\xf4\x90\x80\x80}\n', {b'\xf4\x90\x80\x80', b'\x90\xf4\x80\x80', b'\xf4\x80\x90\x80', b'\xf4\x90\x80\x80'}),
-    ('remove 1 on a valid 3-byte character (U+20AC) and a 4-byte one (U+1F600)', b'[a] remove(1) {\xe2\x82\xac\xf0\x9f\x98\x80}\n', {b'\xe2\x82\xac\xf0\x9f\x98\x80', b'\xe2\x82\xac', b'\xf0\x9f\x98\x80'}),
+    ('remove 1 on an overlong E0 80 80', b'[a] {\xe0\x80\x80x} remove(0, 1)\n', {b'\xe0\x80\x80x', b'\x80\x80x', b'\xe0\x80x', b'\xe0\x80\x80'}),
+    ('reverse on a surrogate ED A0 80', b'[a] {\xed\xa0\x80x} reverse\n', {b'\xed\xa0\x80x', b'x\x80\xa0\xed'}),
+    ("case on an overlong 'A' (E0 81 81): no invented candidate", b'[a] {\xe0\x81\x81} lowercase uppercase\n', {b'\xe0\x81\x81'}),
+    ('swap 1 on F4 90 80 80 (beyond U+10FFFF)', b'[a] {\xf4\x90\x80\x80} swap(0, 1, 1)\n', {b'\xf4\x90\x80\x80', b'\x90\xf4\x80\x80', b'\xf4\x80\x90\x80', b'\xf4\x90\x80\x80'}),
+    ('remove 1 on a valid 3-byte character (U+20AC) and a 4-byte one (U+1F600)', b'[a] {\xe2\x82\xac\xf0\x9f\x98\x80} remove(0, 1)\n', {b'\xe2\x82\xac\xf0\x9f\x98\x80', b'\xe2\x82\xac', b'\xf0\x9f\x98\x80'}),
 ):
     r = runb(raw); got = lines(r); exp = set(bs(x) for x in want)
     check(name, r.returncode == 0 and got == exp, '%s expected %s rc=%d %s' % (sorted(got), sorted(exp), r.returncode, r.stderr[-120:]))

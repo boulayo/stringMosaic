@@ -94,9 +94,9 @@ def text_of(sets, seps, tails, window, one_dir=False, stream=-1, cuts=(), atseps
     if seps != ['']: t += '  sep {%s}\n' % ', '.join(q(s) for s in seps)
     if tails != ['']: t += '  tail {%s}\n' % ', '.join(q(s) for s in tails)
     for c in cuts: t += '  sep {%s} at %s\n' % (', '.join(q(s) for s in atseps), c)
+    if not one_dir: t += '  directions both\n'
     if window: t += '  where len >= %d%s\n' % (window[0], (' and len <= %d' % window[1]) if window[1] else '')
     if conds: t += '  where %s\n' % ' and '.join(conds)
-    if not one_dir: t += '  directions both\n'
     return t
 bad_cases = 0
 for k in range(N):
@@ -144,7 +144,7 @@ check('--list prints A♥ K♠ as it is written, not as \\xHH', r.returncode == 
 r = run('[w] {"a\\tb\\u0001c", "x\\\\y", "\\u0085z"}\n')
 check('--list: a tab, a control character (C0 and C1) and a backslash are escapes', r.returncode == 0 and r.stdout.split('\n')[:3] == ['a\\tb\\x01c', 'x\\\\y', '\\xc2\\x85z'], (r.stdout[:200], r.stderr[-200:]))
 # VP1: a big set first and few prefixes: the units of work walk it in pieces of consecutive elements (CM_UNIT_PIECE), and --list walks the units in order: every candidate once, in order
-r = run('[n] {range(1, 70000)}\n[z] {x, y}\n'); got = r.stdout.split('\n')[:-1]
+r = run('[n] {range(1, 70000)}\n[z] {x, y}\n\n[candidate] cross(n, z)'); got = r.stdout.split('\n')[:-1]
 check('VP1: a set of 70000 elements first, walked by the units in pieces: the 140000 candidates once each, in order', r.returncode == 0 and got == ['%d%s' % (i, z) for i in range(1, 70001) for z in 'xy'],
       (r.returncode, len(got), len(set(got)), got[:3], got[-3:]))
 print('\n=== %d OK, %d FAIL ===' % (ok, bad)); sys.exit(1 if bad else 0)

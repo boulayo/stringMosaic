@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Usage: python3 tests/t_ast.py <stringmosaic> [SEED] [N]
 # The syntax tree of the sets language (mosaic_ast.h, the grammar of docs/LANGUAGE.md § A), through the hidden option  stringmosaic --parse-ast FILE :
-#   1. hand-written texts, every form of the grammar: the tree (an S-expression) and the canonical text that the parser must give;
+#   1. hand-written texts, every form of the grammar: the tree (an S-expression) and the canonical text that the parser must give ('set': a set, given to the tool as the file [h] SET);
 #   2. random trees (SEED, default 7; N trees, default 1500): each one is written with random spaces, capitals, quotes and extra parentheses, and the parser must give
 #      back exactly that tree (the precedence of the operators, the prefixes, the calls with their special arguments, the lists, the sets in parentheses, the headers);
 #   3. for every text accepted, the canonical text must read again as the same tree (the tool checks it: "roundtrip: ok");
@@ -14,14 +14,17 @@ def fail(msg): fails.append(msg)
 def run(cases):                                                     # cases: [(start, text)] -> one block per case: ('ok', tree, canon, rt) or ('error', [lines])
     work = tempfile.mkdtemp(prefix='t_ast_'); path = os.path.join(work, 'in.txt')
     with open(path, 'w', encoding='utf-8') as f:
-        for st, tx in cases: f.write('%s %s\n' % (st, tx))
+        for st, tx in cases: f.write('file [h] %s\n' % tx if st == 'set' else '%s %s\n' % (st, tx))
     p = subprocess.run([PROG, '--parse-ast', path], capture_output=True)
     os.remove(path); os.rmdir(work)
     blocks = [b.split('\n') for b in p.stdout.decode('utf-8').replace('\r\n', '\n').split('\n\n') if b.strip()]   # (\r\n: the tool on Windows)
     if len(blocks) != len(cases): fail('--parse-ast gave %d blocks for %d texts (exit code %d)' % (len(blocks), len(cases), p.returncode)); return [None] * len(cases), p.returncode
     out = []
-    for b in blocks:
-        if b[0] == 'ok': out.append(('ok', b[1][len('tree: '):], b[2][len('canon: '):], b[3][len('roundtrip: '):]))
+    for (st, tx), b in zip(cases, blocks):
+        if b[0] == 'ok':
+            tree, canon, rt = b[1][len('tree: '):], '\n'.join(b[2:-1])[len('canon: '):], b[-1][len('roundtrip: '):]
+            if st == 'set' and tree.startswith('(file (decl [h] ') and canon.startswith('[h] '): tree, canon = tree[len('(file (decl [h] '):-2], canon[4:]
+            out.append(('ok', tree, canon, rt))
         else: out.append(('error', b[1:]))
     return out, p.returncode
 
@@ -49,14 +52,14 @@ H = [
     ('expr', 'x not in {a, b}', '(notin x (list bare"a" bare"b"))', None),
     ('expr', 'value in faces', '(in value faces)', None),
     ('expr', 'in [bad words]', '(in - [bad words])', None),                                            # RL1: [name] is a name
-    ('expr', 'in bad-words', '(in - bad-words)', None),                                                # RL5: where a set goes the hyphen joins
+    ('expr', 'in a - 1', '(- (in - a) #1)', '(in a) - 1'),                                             # SL9: the hyphen is always the minus
     ('expr', 'len-1 > 0', '(> (- len #1) #0)', 'len - 1 > 0'),                                          # RL5: where a calculation goes it is the minus
     ('expr', 'in (b union (c union {z}))', '(in - (group (header b union (group (header c union (list bare"z"))))))', None),   # D1
     ('expr', 'in vowels', '(in - vowels)', None),
-    ('expr', 'in a union b uppercase and len > 1', '(and (in - (group (header a union b uppercase))) (> len #1))', 'in (a union b uppercase) and len > 1'),   # G9-m2: up to a word that cannot go on with a set
-    ('expr', 'count(in letters uppercase) >= 2', '(>= (call count (in - (group (header letters uppercase)))) #2)', 'count(in (letters uppercase)) >= 2'),
-    ('expr', 'in a where len > 1 and len < 4', '(in - (group (header a (where (and (> len #1) (< len #4))))))', 'in (a where(len > 1 and len < 4))'),   # a where without parentheses takes the rest
-    ('expr', 'in pick 2 from p union q', '(in - (group (header (pick #2 p) union q)))', 'in (pick 2 from p union q)'),                                                       # RL6: the binder knows the categories
+    ('expr', 'in (a union b uppercase) and len > 1', '(and (in - (group (header a union b uppercase))) (> len #1))', None),   # SL9: after in, one operand
+    ('expr', 'count(in (letters uppercase)) >= 2', '(>= (call count (in - (group (header letters uppercase)))) #2)', None),
+    ('expr', 'in (a where len > 1 and len < 4) or x', '(or (in - (group (header a (where (and (> len #1) (< len #4)))))) x)', None),
+    ('expr', 'in (pick 2 from p union q)', '(in - (group (header (pick #2 p) union q)))', None),                                 # RL6: the binder knows the categories
     ('expr', 'in {range(7, 9)}', '(in - (list (call range #7 #9)))', None),                             # D1
     ('expr', 'pos in range(1, 3)', '(in pos (call range #1 #3))', None),
     ('expr', 'name like "a%" and name matches "^\\d+$"', '(and (like name "a%") (matches name "^\\d+$"))', None),
@@ -89,51 +92,56 @@ H = [
     # lists: the elements are data
     ('expr', 'in {dark blue, "a,b", don\'t, \\,, range(01, 31, 2)}', '(in - (list bare"dark blue" "a,b" bare"don\'t" bare"\\," (call range #01 #31 #2)))', None),
     ('expr', 'in {A♥, 10♦, città}', '(in - (list bare"A♥" bare"10♦" bare"città"))', None),
-    ('expr', 'in {a,}', '(in - (list bare"a"))', 'in {a}'),
+    ('expr', 'in {a, ""}', '(in - (list bare"a" ""))', None),
     ('expr', 'count(in {}) = 0', '(= (call count (in - (list))) #0)', None),
-    # headers
-    ('header', 'uppercase remove(1) swap(0, 2, 1)', '(header uppercase (call remove #1) (call swap #0 #2 #1))', None),
-    ('header', '(word where(len <= 4) leet) union (word where(len > 4) lowercase)', '(header (group (header word (where (<= len #4)) leet)) union (group (header word (where (> len #4)) lowercase)))', None),
-    ('header', 'word where not like "x%" and len > 3', '(header word (where (and (not (like - "x%")) (> len #3))))', 'word where(not like "x%" and len > 3)'),
-    ('header', 'where (len > 3) uppercase', '(header (where (> len #3)) uppercase)', 'where(len > 3) uppercase'),
-    ('header', 'where(len < 3 or len > 4) and count(in letters) = len', '(header (where (and (or (< len #3) (> len #4)) (= (call count (in - letters)) len))))', 'where((len < 3 or len > 4) and count(in letters) = len)'),
-    ('header', 'cross(name, {-}, year?, floating(symbol)?)', '(header (call cross name (list bare"-") (optq year) (optq (call floating symbol))))', None),
-    ('header', 'cross((value where not in {K}), suit)', '(header (call cross (group (header value (where (not (in - (list bare"K")))))) suit))', 'cross(value where(not in {K}), suit)'),
-    ('header', 'cross(v-a, s)', '(header (call cross v-a s))', None),                                  # RL5
-    ('header', 'cross(a uppercase, b union c?, {-})', '(header (call cross (group (header a uppercase)) (optq (group (header b union c))) (list bare"-")))', None),   # G9-m2
-    ('header', 'change(1, a union b) insert(1, s where len = 1)', '(header (call change #1 (group (header a union b))) (call insert #1 (group (header s (where (= len #1))))))', 'change(1, a union b) insert(1, s where(len = 1))'),
-    ('header', 'pick range(3, 4) from cross(value, suit) WITH REPLACEMENT uppercase', '(header (pick (call range #3 #4) (call cross value suit) replacement) uppercase)', 'pick range(3, 4) from cross(value, suit) with replacement uppercase'),
-    ('header', 'pick {4, 6} from [my deck]', '(header (pick (list bare"4" bare"6") [my deck]))', None),
-    ('header', 'pick 2 from (a union b)', '(header (pick #2 (group (header a union b))))', None),
-    ('header', 'file(C:\\my lists\\names.txt) remove(1)', '(header (call file raw"C:\\my lists\\names.txt") (call remove #1))', None),
-    ('header', 'text("en.txt", max = 5, max_words = 3, views = {flow, exact})', '(header (call text raw"\\"en.txt\\"" (named max #5) (named max_words #3) (named views (list bare"flow" bare"exact"))))', None),
-    ('header', 'dates(2024-02-28, 2024-03-01, {"DDMM", D/M})', '(header (call dates raw"2024-02-28" raw"2024-03-01" (list "DDMM" bare"D/M")))', 'dates(2024-02-28, 2024-03-01, {DDMM, D/M})'),   # R5a-a: no quotes where none are needed
-    ('header', 'dates(2024-01-01, 2024-01-03, -, 2)', '(header (call dates raw"2024-01-01" raw"2024-01-03" bare"-" #2))', None),   # L56: the format and the step in their place
-    ('header', 'classes(v-a = in {a}, [my v] = in V)', '(header (call classes (named v-a (in - (list bare"a"))) (named [my v] (in - V))))', None),
-    ('header', 'range(01, 31, 2) reverse', '(header (call range #01 #31 #2) reverse)', None),
-    ('header', 'range(a, z) union range(!, ~)', '(header (call range a z) union (call range bare"!" bare"~"))', None),
-    ('header', 'classes(V = in {a, e}, N = not in V, A = pos - 1 in V) extract(count(in V) = 2 and count(in N) = all)', '(header (call classes (named V (in - (list bare"a" bare"e"))) (named N (not (in - V))) (named A (in (- pos #1) V))) (call extract (and (= (call count (in - V)) #2) (= (call count (in - N)) all))))', 'classes(V = in {a, e}, n = not in V, A = pos - 1 in V) extract(count(in V) = 2 and count(in n) = all)'),   # RL8: n is a word of the language (names do not distinguish case)
-    ('header', 'classes(V = in vowels) units("-") drop(count(in V) = 1)', '(header (call classes (named V (in - vowels))) (call units "-") (call drop (= (call count (in - V)) #1)))', 'classes(V = in vowels) units("-") drop(count(in V) = 1)'),
-    ('header', 'replace({a => 4, "ss" => ß, x => ""}) change(1, {0, 1}) insert(1, 2, (s union {y}))', '(header (call replace (table (rule bare"a" bare"4") (rule "ss" bare"ß") (rule bare"x" ""))) (call change #1 (list bare"0" bare"1")) (call insert #1 #2 (group (header s union (list bare"y")))))', 'replace({a => 4, "ss" => ß, x => ""}) change(1, {0, 1}) insert(1, 2, s union {y})'),
-    ('header', 'pad(5, -) interleave(1, " ") rotate (-1) left(len - count(in digits))', '(header (call pad #5 bare"-") (call interleave #1 " ") (call rotate (neg #1)) (call left (- len (call count (in - digits)))))', 'pad(5, -) interleave(1, " ") rotate(-1) left(len - count(in digits))'),
-    ('header', 'distinct(a union b) union [bad words] union {x, y}', '(header (call distinct (group (header a union b))) union [bad words] union (list bare"x" bare"y"))', None),
-    ('header', 'uppercase a union {x} where(len > 1) reverse', '(header uppercase a union (list bare"x") (where (> len #1)) reverse)', None),   # G2-b: one source, the steps anywhere
-    ('header', 'a union cross(a, b) uppercase only', '(header a union (call cross a b) uppercase only)', None),
-    # the lines of a pick and of a cross, the classes
-    ('pick_where', 'count(*) in {0, 2, 4} per value', '(pickwhere (in (call count) (list bare"0" bare"2" bare"4")) per value)', None),
-    ('pick_where', 'count(value in {J, Q, K}) >= 1', '(pickwhere (>= (call count (in value (list bare"J" bare"Q" bare"K"))) #1))', None),
-    ('sep', '{"", "-", "/"}', '(sep (list "" "-" "/"))', '{"", -, "/"}'),
-    ('sep', '{" / "} at pos in {3, 7}', '(sep (list " / ") at (in pos (list bare"3" bare"7")))', None),
-    ('sep', '{"|"} at pos % 2 = 0', '(sep (list "|") at (= (% pos #2) #0))', None),
-    ('sep', '[my seps] at n = 6 and pos = 3', '(sep [my seps] at (and (= n #6) (= pos #3)))', None),
-    ('sep', 's union {"."} uppercase', '(sep (group (header s union (list ".") uppercase)))', '(s union {.} uppercase)'),       # G1: a set is written as everywhere
-    ('sep', 'range(1, 2) at pos = 1', '(sep (call range #1 #2) at (= pos #1))', None),                                          # M1-d
-    ('sep', '(s union {"."})', '(sep (group (header s union (list "."))))', '(s union {.})'),
-    ('header', 'classes(V = vowels, O = pos % 2 = 1, [my v] = {a})', '(header (call classes (named V vowels) (named O (= (% pos #2) #1)) (named [my v] (list bare"a"))))', None),   # G4: NAME = value as in every call
-    # a chain of [@renders] or of a pieces line (R4c): the items of a header, then on and the names of sets
-    ('chain', 'sha256 uppercase', '(header sha256 uppercase)', None),
-    ('chain', 'rotate (1) interleave(1, "#")', '(header (call rotate #1) (call interleave #1 "#"))', 'rotate(1) interleave(1, "#")'),     # D7: a space before '(' as in a header
-    ('chain', 'on x', '(header on x)', None),
+    # the sets ('set': the text after [h] in a file; its tree is that of its header)
+    ('set', '{a} uppercase remove(1) swap(0, 2, 1)', '(header (list bare"a") uppercase (call remove #1) (call swap #0 #2 #1))', None),
+    ('set', '(word where(len <= 4) leet(1)) union (word where(len > 4) lowercase)', '(header (group (header word (where (<= len #4)) (call leet #1))) union (group (header word (where (> len #4)) lowercase)))', '(word where len <= 4 leet(1)) union (word where len > 4 lowercase)'),
+    ('set', 'word where not like "x%" and len > 3', '(header word (where (and (not (like - "x%")) (> len #3))))', None),
+    ('set', 'word where (len > 3) uppercase', '(header word (where (> len #3)) uppercase)', 'word where len > 3 uppercase'),
+    ('set', 'a where(len < 3 or len > 4) and count(in letters) = len', '(header a (where (and (or (< len #3) (> len #4)) (= (call count (in - letters)) len))))', 'a where (len < 3 or len > 4) and count(in letters) = len'),
+    ('set', 'a uppercase where len > 1 reverse where len < 9 and in b leet(1)', '(header a uppercase (where (> len #1)) reverse (where (and (< len #9) (in - b))) (call leet #1))', None),   # SL3: a step takes what precedes it
+    ('set', 'cross(name, {-}, year?, floating(symbol)?)', '(header (call cross name (list bare"-") (optq year) (optq (call floating symbol))))', None),
+    ('set', 'cross((value where not in {K}), suit)', '(header (call cross (group (header value (where (not (in - (list bare"K")))))) suit))', 'cross(value where not in {K}, suit)'),
+    ('set', 'cross([v-a], s)', '(header (call cross [v-a] s))', None),                              # SL9
+    ('set', 'cross(a uppercase, b union c?, {-})', '(header (call cross (group (header a uppercase)) (optq (group (header b union c))) (list bare"-")))', None),   # G9-m2
+    ('set', 'cross(a where len > 1 uppercase, c)', '(header (call cross (group (header a (where (> len #1)) uppercase)) c))', None),
+    ('set', '{x} change(1, a union b) insert(1, s where len = 1)', '(header (list bare"x") (call change #1 (group (header a union b))) (call insert #1 (group (header s (where (= len #1))))))', None),
+    ('set', 'pick range(3, 4) from cross(value, suit) WITH REPLACEMENT uppercase', '(header (pick (call range #3 #4) (call cross value suit) replacement) uppercase)', 'pick range(3, 4) from cross(value, suit) with replacement uppercase'),
+    ('set', 'pick {4, 6} from [my deck]', '(header (pick (list bare"4" bare"6") [my deck]))', None),
+    ('set', 'pick 2 from (a union b)', '(header (pick #2 (group (header a union b))))', None),
+    ('set', 'pick 2 from a union b', '(header (pick #2 a) union b)', None),                          # SL9: from takes one operand
+    ('set', '{x} union file(C:\\my lists\\in.txt) remove(1)', '(header (list bare"x") union (call file raw"C:\\my lists\\in.txt") (call remove #1))', None),
+    ('set', 'text("en.txt", max = 5, max_words = 3, views = {flow, exact})', '(header (call text raw"\\"en.txt\\"" (named max #5) (named max_words #3) (named views (list bare"flow" bare"exact"))))', None),
+    ('set', 'dates(2024-02-28, 2024-03-01, {"DDMM", D/M})', '(header (call dates raw"2024-02-28" raw"2024-03-01" (list "DDMM" bare"D/M")))', 'dates(2024-02-28, 2024-03-01, {DDMM, D/M})'),   # R5a-a: no quotes where none are needed
+    ('set', 'dates(2024-01-01, 2024-01-03, -, 2)', '(header (call dates raw"2024-01-01" raw"2024-01-03" bare"-" #2))', None),   # L56: the format and the step in their place
+    ('set', 'x classes([v-a] = in {a}, [my v] = in V)', '(header x (call classes (named [v-a] (in - (list bare"a"))) (named [my v] (in - V))))', None),
+    ('set', 'range(01, 31, 2) reverse', '(header (call range #01 #31 #2) reverse)', None),
+    ('set', 'range(a, z) union range(!, ~)', '(header (call range a z) union (call range bare"!" bare"~"))', None),
+    ('set', 'x classes(V = in {a, e}, N = not in V, A = pos - 1 in V) extract(count(in V) = 2 and count(in N) = all)', '(header x (call classes (named V (in - (list bare"a" bare"e"))) (named N (not (in - V))) (named A (in (- pos #1) V))) (call extract (and (= (call count (in - V)) #2) (= (call count (in - N)) all))))', 'x classes(V = in {a, e}, n = not in V, A = pos - 1 in V) extract(count(in V) = 2 and count(in n) = all)'),
+    ('set', 'x classes(V = in vowels) units("-") drop(count(in V) = 1)', '(header x (call classes (named V (in - vowels))) (call units "-") (call drop (= (call count (in - V)) #1)))', None),
+    ('set', 'x replace({a => 4, "ss" => ß, x => ""}) change(1, {0, 1}) insert(1, 2, (s union {y}))', '(header x (call replace (table (rule bare"a" bare"4") (rule "ss" bare"ß") (rule bare"x" ""))) (call change #1 (list bare"0" bare"1")) (call insert #1 #2 (group (header s union (list bare"y")))))', 'x replace({a => 4, "ss" => ß, x => ""}) change(1, {0, 1}) insert(1, 2, s union {y})'),
+    ('set', 'x pad(5, -) interleave(1, " ") rotate (-1) left(len - count(in digits))', '(header x (call pad #5 bare"-") (call interleave #1 " ") (call rotate (neg #1)) (call left (- len (call count (in - digits)))))', 'x pad(5, -) interleave(1, " ") rotate(-1) left(len - count(in digits))'),
+    ('set', 'distinct(a union b) union [bad words] union {x, y}', '(header (call distinct (group (header a union b))) union [bad words] union (list bare"x" bare"y"))', None),
+    ('set', 'a union {x} where(len > 1) reverse', '(header a union (list bare"x") (where (> len #1)) reverse)', 'a union {x} where len > 1 reverse'),
+    ('set', 'a union cross(a, b) uppercase only', '(header a union (call cross a b) uppercase only)', None),
+    # the parts of a source, right after it and in any order; where ... per NAME; the classes
+    ('set', 'pick 2 from a where count(*) in {0, 2, 4} per value', '(header (pick #2 a) (where (in (call count) (list bare"0" bare"2" bare"4")) per value))', None),
+    ('set', 'pick 2 from a sep {-} with replacement where count(value in {J, Q, K}) >= 1 uppercase', '(header (pick #2 a (sep (list bare"-")) replacement) (where (>= (call count (in value (list bare"J" bare"Q" bare"K"))) #1)) uppercase)', 'pick 2 from a with replacement sep {-} where count(value in {J, Q, K}) >= 1 uppercase'),
+    ('set', 'cross(a, b) sep {"", "-", "/"}', '(header (call cross a b (sep (list "" "-" "/"))))', 'cross(a, b) sep {"", -, "/"}'),
+    ('set', 'cross(a, b) sep {" / "} at pos in {3, 7} directions both tail {!} reverse', '(header (call cross a b (sep (list " / ") at (in pos (list bare"3" bare"7"))) (directions) (tail (list bare"!"))) reverse)', None),
+    ('set', 'cross(a, b) sep {"|"} at pos % 2 = 0 union c', '(header (call cross a b (sep (list "|") at (= (% pos #2) #0))) union c)', None),
+    ('set', 'permute(a, b) sep [my seps] at n = 6 and pos = 3', '(header (call permute a b (sep [my seps] at (and (= n #6) (= pos #3)))))', None),
+    ('set', 'cross(a, b) sep (s union {"."} uppercase)', '(header (call cross a b (sep (group (header s union (list ".") uppercase)))))', 'cross(a, b) sep (s union {.} uppercase)'),       # G1: a set is written as everywhere
+    ('set', 'cross(a, b) sep range(1, 2) at pos = 1', '(header (call cross a b (sep (call range #1 #2) at (= pos #1))))', None),                                          # M1-d
+    ('set', 'x classes(V = vowels, O = pos % 2 = 1, [my v] = {a})', '(header x (call classes (named V vowels) (named O (= (% pos #2) #1)) (named [my v] (list bare"a"))))', None),   # G4: NAME = value as in every call
+    # a file: a line break (\n) is a space; a name in brackets begins the next set where one is complete, and is the name of a set elsewhere
+    ('file', '[a] {x}\\n uppercase\\n\\n[b]! cross(a,\\n[a b])\\n sep [a b]\\n[a b] {-}', '(file (decl [a] (header (list bare"x") uppercase)) (decl! [b] (header (call cross a [a b] (sep [a b])))) (decl [a b] (header (list bare"-"))))', '[a] {x} uppercase\n[b]! cross(a, [a b]) sep [a b]\n[a b] {-}'),
+    ('file', '[a] {x} # a comment\\n[@renders]\\nraw\\nsha256 uppercase, base64\\n[b] a', '(file (decl [a] (header (list bare"x"))) (renders (header raw) (header sha256 uppercase) (header base64)) (decl [b] (header a)))', '[a] {x}\n[@renders] raw, sha256 uppercase, base64\n[b] a'),
+    # a list of renders (R4c): the functions of a set, and the names of sets
+    ('renders', 'sha256 uppercase', '(renders (header sha256 uppercase))', None),
+    ('renders', 'raw, rotate (1) interleave(1, "#")', '(renders (header raw) (header (call rotate #1) (call interleave #1 "#")))', 'raw, rotate(1) interleave(1, "#")'),     # D7: a space before '(' as in a set
+    ('renders', 'on x', '(renders (header on x))', None),
 ]
 # errors: (start, text, column): the one message of a text that does not follow the grammar, at the place where the reading stops (a bracket or a quote
 # never closed: where it opens)
@@ -160,38 +168,44 @@ E = [
     ('expr', 'a +', 4),
     ('expr', 'città =', 8),                                         # the column counts characters, not bytes
     ('expr', '(' * 210 + 'x' + ')' * 210, 201),
-    ('header', '"bad words" union other', 1),                # RL1
-    ('header', 'a | b', 3),
-    ('header', '<1> uppercase', 1),                                          # D4: the internal name of a set in parentheses cannot be written
-    ('header', 'pick 2 x', 8),
-    ('header', 'cross(a b, c)', 9),          # RL1/RL7: [a b]
-    ('header', 'cross(a uppercase union b, c)', 19),   # G9-m2
-    ('header', 'cross(a where len > 1 uppercase, c)', 23),
-    ('header', 'where', 1),
-    ('header', 'cross(p, p) without replacement', 13),        # without is a name like any other
-    ('header', '(a uppercase', 1),
-    ('header', '(a {b})', 4),
-    ('header', '{x} {y}', 5),                                # G2-b
-    ('header', '{x} ?', 5),                                                # G10: the signs go right after the name
-    ('header', '{x} uppercase !', 15),
-    ('header', 'cross(a, b) uppercase cross(b, a)', 23),
-    ('header', 'a reverse union b', 11),
-    ('header', 'reverse union b', 9),
-    ('sep', '-', 1),                                   # L32: a text is written in quotes
-    ('sep', 'my seps', 4),
+    ('expr', 'in a union b', 6),                                                                # SL9: a set of more words after in is written in parentheses
+    ('expr', 'in {a,}', 7),                                                                     # SL20: the empty text is written ""
+    ('set', '"bad words" union other', 1),                # RL1
+    ('set', 'a | b', 3),
+    ('set', '<1> uppercase', 1),                                          # D4: the internal name of a set in parentheses cannot be written
+    ('set', 'pick 2 x', 8),
+    ('set', 'pick 2 from a uppercase sep {-}', 25),        # SL3: the parts of a source come right after it
+    ('set', 'cross(a b, c)', 9),          # RL1/RL7: [a b]
+    ('set', 'cross(v-a, s)', 8),          # SL9: [v-a]
+    ('set', 'cross(a uppercase union b, c)', 19),   # G9-m2
+    ('set', 'where', 1),
+    ('set', 'uppercase {a}', 1),            # SL3: the source comes first
+    ('set', 'cross(p, p) without replacement', 13),        # without is a name like any other
+    ('set', '(a uppercase', 1),
+    ('set', '(a {b})', 4),
+    ('set', '{x} {y}', 5),                                # G2-b
+    ('set', '{x} ?', 5),                                                # SL11: ? is of the components of a cross
+    ('set', '{x} uppercase !', 15),
+    ('set', 'cross(a, b) uppercase cross(b, a)', 23),
+    ('set', 'a reverse union b', 11),
+    ('set', 'cross(a) sep -', 14),                                   # L32: a text is written in quotes
+    ('set', 'cross(a) sep my seps', 17),
     ('expr', 'in {cross(a, b), x}', 5),     # L43
-    ('header', 'range(1, step = 2, 5)', 10),
-    ('header', 'rotate(step = 2) pad(5, n = -)', 8),                                           # G4: a name that is not one of the arguments of the word
-    ('header', 'pad(5, n = -)', 8),
+    ('set', 'range(1, step = 2, 5)', 10),
+    ('set', 'x rotate(step = 2) pad(5, n = -)', 10),                                           # G4: a name that is not one of the arguments of the word
+    ('set', 'x pad(5, n = -)', 10),
     # A3: the parser stops at the first error, also inside the condition of where, classes(...) and the condition after at
-    ('header', 'where(len > ) uppercase', 13),
-    ('header', 'classes(V = ) reverse', 9),
-    ('header', 'classes(V = in vowels and) reverse', 26),
-    ('header', 'reverse where len > 3 x', 23),
-    ('sep', '{-} at pos =', 13),
-    ('pick_where', 'count(*) = 1 per', 17),
-    ('sep', '{"-"} x', 7),
-    ('chain', 'uppercase on "bad w"', 14),             # RL1
+    ('set', 'x where(len > ) uppercase', 15),
+    ('set', 'x classes(V = ) reverse', 11),
+    ('set', 'x classes(V = in vowels and) reverse', 28),
+    ('set', 'x reverse where len > 3 y', 25),
+    ('set', 'cross(a) sep {-} at pos =', 26),
+    ('set', 'pick 1 from a where count(*) = 1 per', 37),
+    ('set', 'cross(a) sep {"-"} x', 20),
+    ('file', '{a}', 1),
+    ('file', '[a] {x} b', 9),
+    ('file', '[a] {x} [@nothing] raw', 9),
+    ('renders', 'uppercase on "bad w"', 14),             # RL1
 ]
 cases = [(st, tx) for st, tx, _, _ in H] + [(st, tx) for st, tx, _ in E]
 res, rc = run(cases)
@@ -205,7 +219,9 @@ for st, tx, tree, canon in H:
 for st, tx, col in E:
     r = res[i]; i += 1
     if not r or r[0] != 'error': fail('%s %r: expected an error, got %s' % (st, tx, r and r[1:3])); continue
-    lines = r[1]; head = 'line %d, column %d: syntax error' % (i, col)
+    lines = r[1]
+    if st == 'set': tx, col = '[h] ' + tx, col + 4
+    head = 'line %d, column %d: syntax error' % (i if st == 'expr' else 1, col)
     if lines[0] != head: fail('%s %r: expected "%s", got %r' % (st, tx, head, lines[0]))
     a = col - 60 if col > 90 else 1                                                  # a long text is shown from 60 characters before the place, 100 characters (lx_mark)
     shown = ('  ...' if a > 1 else '  ') + tx[a - 1:a + 99] + ('...' if len(tx) > a + 99 else ''), '  ' + ' ' * (col - a + (3 if a > 1 else 0)) + '^'
@@ -309,7 +325,7 @@ rcases = []; rwant = []
 for _ in range(NRAND):
     if R.random() < 0.8:
         p, toks, dump = g_expr(R.randint(1, 4)); rcases.append(('expr', join(toks))); rwant.append(dump)
-    else:                                                                           # a header (G2-b): steps before and after one source, the operands joined by union
+    else:                                                                           # a set: the operands joined by union, then the steps
         toks = []; dumps = []
         def item():
             c = R.random()
@@ -317,19 +333,17 @@ for _ in range(NRAND):
             if c < 0.5: w = 'lowercase'; return [w], w
             if c < 0.75: e = g_expr(2); return [KW('where'), '('] + e[1] + [')'], '(where %s)' % e[2]
             v = R.randint(1, 9); return ['remove(%d)' % v], '(call remove #%d)' % v
-        for _ in range(R.randint(0, 2)): t, d = item(); toks += t; dumps.append(d)
         for j in range(R.randint(1, 3)):
             c = R.random()
-            if c < 0.3: w = R.choice(['word', 'my-set']); t, d = [w], w
+            if c < 0.3: w = R.choice(['word', '[my-set]']); t, d = [w], w
             elif c < 0.6: t, d = g_list()
             else:
                 st, ds = g_set(2)
                 t, d = (st, ds) if st[0] == '(' else (['('] + st + [')'], '(group (header %s))' % ds)
             if j: toks.append(KW('union')); dumps.append('union')
-            elif t[0] == '(' and toks and toks[-1][-1:].isalpha(): toks.append('remove(1)'); dumps.append('(call remove #1)')     # a word followed by '(' is a call
             toks += t; dumps.append(d)
         for _ in range(R.randint(0, 2)): t, d = item(); toks += t; dumps.append(d)
-        rcases.append(('header', join(toks))); rwant.append('(header %s)' % ' '.join(dumps))
+        rcases.append(('set', join(toks))); rwant.append('(header %s)' % ' '.join(dumps))
 rres, rrc = run(rcases)
 nrand_ok = 0
 for (st, tx), want, r in zip(rcases, rwant, rres):

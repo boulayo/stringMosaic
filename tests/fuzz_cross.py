@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # Usage: python3 tests/fuzz_cross.py STRINGMOSAIC [N] [SEED]
-# Random crosses (optional, repeated and floating components, lists in braces, sep, 'sep ... at', tail, directions, functions of the header, where lines on the
-# columns, on sep and tail, on n and on the whole text), each run three ways that must give the same strings: as the candidate, as a set that another set uses
-# ([z] cross(c)), and as that set generated on the fly (a memory limit too small to hold it). A set keeps each string once, the candidate may give it more times:
-# the strings are compared without their order and without repetitions. If one way gives an error, the others must give the same error.
+# Random crosses (optional, repeated and floating components, lists in braces, sep, 'sep ... at', tail, directions, then functions and where on the columns, on sep and
+# tail, on n and on the whole text, in any order), each run four ways that must give the same strings: as the candidates, as a set that another set uses
+# ([z] cross(c)), as that set generated on the fly (a memory limit too small to hold it) and as the pool of a pick of one object ([z] pick 1 from c). A set keeps each string
+# once, the last cross may give it more times: the strings are compared without their order and without repetitions. If one way gives an error, the others must give the same error.
 import os, sys, random, subprocess, tempfile
 
 TOOL = os.path.abspath(sys.argv[1]); N = int(sys.argv[2]) if len(sys.argv) > 2 else 300; SEED = int(sys.argv[3]) if len(sys.argv) > 3 else 20261221
@@ -28,14 +28,14 @@ def make(rng):
     names = [n for n in names if any(it.split('(')[-1].rstrip(')?') == n for it in items)]             # (only the sets the cross uses: the others would be pieces of the candidate too)
     sets = ''.join('[%s] {%s}\n' % (n, ', '.join(rng.sample(['x', 'y', 'xy', 'yx', '1', '12', ''], rng.randint(1, 3)))) for n in names)
     head = 'cross(%s)' % ', '.join(items)
-    if rng.random() < 0.15: head += ' ' + rng.choice(['uppercase', 'reverse', 'left(3)'])
     cols = [n for n in names if sum(1 for it in items if it.split('(')[-1].rstrip(')?') == n) == 1]
     lines = ''
     if rng.random() < 0.5: lines += '  sep {%s}\n' % ', '.join(rng.sample(['""', '"-"', '"."'], rng.randint(1, 2)))
     if rng.random() < 0.15: lines += '  sep {/} at pos = 1\n'
     if rng.random() < 0.3: lines += '  tail {"", "!"}\n'
     if rng.random() < 0.2: lines += '  directions both\n'
-    if rng.random() < 0.7:
+    for step in range(rng.randint(0, 3)):
+        if rng.random() < 0.25: lines += '  ' + rng.choice(['uppercase', 'reverse', 'left(3)', 'remove(1)', 'reverse only', 'uppercase only']) + '\n'; continue
         atoms = ['len > %d' % rng.randint(1, 5), 'len <= %d' % rng.randint(2, 7), 'n = %d' % rng.randint(1, 3), 'sep = "-"', 'tail = "!"', 'like "x%"']
         for c in cols: atoms += ['%s = "x"' % c, '%s != "y"' % c, '%s like "%%y"' % c, 'len(%s) = 1' % c]
         if len(cols) > 1: atoms.append('%s != %s' % (cols[0], cols[1]))
@@ -48,14 +48,15 @@ def make(rng):
 rng = random.Random(SEED)
 for i in range(N):
     text = make(rng)
-    cand = run(text); used = run(text + '[z] cross(c)\n'); fly = run(text + '[z] cross(c)\n', '--ram-budget', '0.00001')
+    cand = run(text); used = run(text + '[z] cross(c)\n'); fly = run(text + '[z] cross(c)\n', '--ram-budget', '0.00001'); pool = run(text + '[z] pick 1 from c\n')
     if fly[0] != 0 and fly[1] and 'would give about' in fly[1][0]: fly = used                 # (it cannot be generated on the fly: functions applied while it is composed)
     if cand[0] != 0 and 'contains itself' in ' '.join(cand[1]): continue
-    same = cand == used == fly
+    if pool[0] and 'has no elements' in ' '.join(pool[1]) and not cand[1]: pool = cand                 # (a pick from nothing is an error)
+    same = cand == used == fly == pool
     if same: ok += 1
     else:
         bad += 1
-        if bad <= 10: print('FAIL case %d\n%s--- candidate %r\n--- as a set %r\n--- on the fly %r\n' % (i, text, cand, used, fly))
-print('crosses three ways: %d cases, %d OK, %d FAIL' % (N, ok, bad))
+        if bad <= 10: print('FAIL case %d\n%s--- candidate %r\n--- as a set %r\n--- on the fly %r\n--- as a pool %r\n' % (i, text, cand, used, fly, pool))
+print('crosses four ways: %d cases, %d OK, %d FAIL' % (N, ok, bad))
 import shutil; shutil.rmtree(WORK, ignore_errors=True)
 sys.exit(1 if bad else 0)

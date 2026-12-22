@@ -87,10 +87,10 @@ static void pd_u128(FILE *o, const char *label, unsigned __int128 m) {      /* t
 }
 
 /* ---- the expressions: XN (the conditions, the numeric arguments, the rules of the picks, the conditions on the pieces of a text) ---- */
-static const char *const PD_XK[] = { "NUM", "VAL", "ATTR", "CTX", "SET", "ADD", "SUB", "MUL", "DIV", "MOD", "NEG", "CMP", "INL", "AND", "OR", "NOT", "IF", "AGG", "AT", "PV", "NAME", "KEY",
-                                     "SPROP", "SPRED", "STRIN", "TCOUNT", "SEQ", "POW", "ABS", "SQRT" };
+static const char *const PD_XK[] = { "NUM", "ATTR", "CTX", "SET", "ADD", "SUB", "MUL", "DIV", "MOD", "NEG", "CMP", "INL", "AND", "OR", "NOT", "IF", "AGG", "AT", "PV", "KEY",
+                                     "SPROP", "SPRED", "STRIN", "TCOUNT", "SCMP", "POW", "ABS", "SQRT" };
 _Static_assert(sizeof PD_XK / sizeof *PD_XK == X_SQRT + 1, "PD_XK follows the enum of the XN nodes");
-static const char *const PD_XT[] = { "B", "N", "C", "S", "P" };
+static const char *const PD_XT[] = { "B", "N", "S", "P" };
 static const char *const PD_OP[] = { "GE", "GT", "LE", "LT", "EQ", "NE" };
 static const char *const PD_CV[] = { "pos", "rpos", "n", "seg", "spos", "nseg", "sn", "idx" };
 static const char *const PD_AG[] = { "count", "sum", "max", "min", "groups", "values", "run", "disjoint", "pair", "pattern" };
@@ -130,7 +130,7 @@ static void pd_xn(MosaicCtx *sx, FILE *o, const XN *n, int ind, const char *role
     fprintf(o, "%s %s", PD_NAME(PD_XK, n->kind), PD_NAME(PD_XT, n->type));
     if (n->kind == X_CMP) fprintf(o, " op=%s", PD_NAME(PD_OP, n->op)); else if (n->op) fprintf(o, " op=%d", n->op);
     if (n->kind == X_CTX) fprintf(o, " var=%s", PD_NAME(PD_CV, n->num)); else if (n->num) fprintf(o, " num=%lld", n->num);
-    if (n->kind == X_SPROP) fprintf(o, " prop=%s", n->attr == SP_LEN ? "len" : n->attr == SP_BYTES ? "bytes" : n->attr == SP_NUMV ? "number" : "?");
+    if (n->kind == X_SPROP) fprintf(o, " prop=%s", n->attr == SP_LEN ? "len" : n->attr == SP_BYTES ? "bytes" : n->attr == SP_NUMV ? "number" : n->attr == SP_NUM0 ? "number0" : "?");
     else if (n->kind == X_SPRED) fprintf(o, " pred=%s", n->attr == SQ_LIKE ? "like" : n->attr == SQ_MATCHES ? "matches" : "?");
     else if (n->attr) fprintf(o, " attr=%d", n->attr);
     if (n->who) fprintf(o, " who=%d", n->who);
@@ -159,41 +159,28 @@ static void pd_numx(MosaicCtx *sx, FILE *o, const NumX *x, int ind, const char *
 }
 
 /* ---- the functions of the sets: the steps ---- */
-static const char *const PD_LX[] = { "rotate", "repeat_min", "repeat_max", "sub_min", "sub_max", "interleave", "pad", "min", "max", "distance" };
+static const char *const PD_LX[] = { "min", "max", "distance", "number" };
 _Static_assert(sizeof PD_LX / sizeof *PD_LX == LX_N, "PD_LX follows the enum LX_*");
-/* where a StepFns is (a pointer printed as a name) */
-static void pd_fns_where(MosaicCtx *sx, const StepFns *x, char *out, size_t cap) {
-    snprintf(out, cap, "?");
-    if (!x) { snprintf(out, cap, "null"); return; }
-    for (int i = 0; i < NSETS; i++) {
-        int k = 0; for (const Step *s = STEPS ? STEPS[i] : NULL; s; s = s->next, k++) if (s->fns == x) { snprintf(out, cap, "set %d step %d", i, k); return; }
-        if (UNION_WHERE && UNION_WHERE[i] == x) { snprintf(out, cap, "set %d union where", i); return; }
-        if (COMPOSITE && COMPOSITE[i] && COMPOSITE[i]->wstep == x) { snprintf(out, cap, "set %d composite where", i); return; }
-        if (COMPOSITE && COMPOSITE[i] && COMPOSITE[i]->wcols == x) { snprintf(out, cap, "set %d composite columns", i); return; }
-        if (COMPOSITE && COMPOSITE[i] && COMPOSITE[i]->wmix == x) { snprintf(out, cap, "set %d composite columns and text", i); return; }
-        if (i < sx->npkw) { int q = 0; for (const StepFns *w = (const StepFns *)sx->pkw[i]; w; w = w->wnext, q++) if (w == x) { snprintf(out, cap, "set %d pick where %d", i, q); return; } }
-    }
-    if (sx->filt_x == (const void *)x) snprintf(out, cap, "filters");
-}
 static void pd_fns(MosaicCtx *sx, FILE *o, const StepFns *x, int ind, const char *role, int chain) {
     if (!x) return;
     pd_ind(o, ind); fprintf(o, "%s: mode=%d", role, x->only);
-#define PDI(f) do { if (x->f) fprintf(o, " " #f "=%d", (int)x->f); } while (0)
-#define PDL(f) do { if (x->f == LONG_MAX) fprintf(o, " " #f "=max"); else if (x->f) fprintf(o, " " #f "=%ld", (long)x->f); } while (0)   /* (LONG_MAX: "all"; long is 32 bits on Windows) */
-    PDI(remove); PDI(swap); PDI(swapany); PDI(change); if (x->one.op) fprintf(o, " %s=%d", fn_op_word(x->one.op, x->one.a), x->one.a ? x->one.a : 1);
-    PDI(casek); PDI(hassub); PDI(sany); PDL(sn0); PDL(sn1); PDI(swapd); PDI(mincnt); PDI(chK); PDI(chdone); PDI(chins); PDI(rotall); PDL(rep0); PDL(rep1); PDI(insK); PDI(hasx); PDI(lxdone); PDL(cmx); PDI(subend); PDI(widx);
-#undef PDI
-#undef PDL
+    if (x->one.op) fprintf(o, " %s=%d", fn_op_word(x->one.op, x->one.a), x->one.a ? x->one.a : 1);
+    if (x->kw) fprintf(o, " %s=%ld..%ld", LX_WORDTAB[x->kw].w, x->mn, x->mx);
+    if (x->kw == LXK_SWAP && x->dist < INT_MAX) fprintf(o, " distance=%ld", x->dist);
+    if (x->cdone) fprintf(o, " cdone=1");
+    if (x->hasx) fprintf(o, " hasx=1 lxdone=%d", x->lxdone);
+    if (x->widx) fprintf(o, " widx=1");
+    if (x->wcol) fprintf(o, " wcol=1");
     if (x->part_def) { int f = -1; for (int i = 0; i < NSETS && f < 0; i++) if (PART_DEF && PART_DEF[i] == x->part_def) f = i; fprintf(o, " part_def=set %d", f); }
-    if (x->wnext && !chain) { char w[64]; pd_fns_where(sx, x->wnext, w, sizeof w); fprintf(o, " wnext=%s", w); }
+    if (x->wnext && !chain) fprintf(o, " wnext=1");                  /* (the where of the step right after it) */
     fputc('\n', o);
-    pd_kv(o, ind + 1, "chset", x->chset); pd_kv(o, ind + 1, "xarg", x->one.text); pd_kv(o, ind + 1, "chref", x->chref); pd_kv(o, ind + 1, "insset", x->insset);
+    pd_kv(o, ind + 1, "cset", x->cset); pd_kv(o, ind + 1, "xarg", x->one.text); pd_kv(o, ind + 1, "cref", x->cref);
     for (int k = 0; k < LX_N; k++) { pd_units(o, ind + 1, PD_LX[k], &x->lx[k], x->lx[k].n != NULL); if (x->lxn[k]) pd_numx(sx, o, x->lxn[k], ind + 1, PD_LX[k]); }
     pd_units(o, ind + 1, "where", x->wu, x->nwu);
     if (x->wx) pd_xn(sx, o, (const XN *)x->wx, ind + 1, "wx", 0, 0);
 }
 static void pd_rlist(FILE *o, const ReplaceList *L, int ind) {
-    pd_ind(o, ind); fprintf(o, "replace: n=%d maxk=%d mink=%d\n", L->n, L->maxk, L->mink);
+    pd_ind(o, ind); fprintf(o, "replace: n=%d\n", L->n);
     for (int r = 0; r < L->n; r++) {
         if (L->n > PD_FEW && r == PD_ENDS) {
             uint64_t h = PD_H0; for (int q = 0; q < L->n; q++) { h = pd_hash(h, L->from[q], strlen(L->from[q]) + 1); h = pd_hash(h, L->to[q], strlen(L->to[q]) + 1); h = pd_hash(h, &L->flen[q], sizeof L->flen[q]); }
@@ -239,13 +226,11 @@ static void pd_comb(MosaicCtx *sx, FILE *o, const CombSpec *cs, int ind) {
         pd_kv(o, ind + 2, "lit", it->lit); pd_kv(o, ind + 2, "tok", it->tok); pd_strs(o, ind + 2, "inline", it->inl, it->ninl);
     }
     pd_strs(o, ind + 1, "sep", cs->sep, cs->nsep);
-    if (cs->nwu) { char r[32]; snprintf(r, sizeof r, "where line=%d", cs->wline); pd_units(o, ind + 1, r, cs->wu, cs->nwu); }
     if (cs->wstep) pd_fns(sx, o, cs->wstep, ind + 1, "wstep", 0);
     if (cs->wcols) pd_fns(sx, o, cs->wcols, ind + 1, "wcols", 0);
-    if (cs->wmix) pd_fns(sx, o, cs->wmix, ind + 1, "wmix", 0);
     if (cs->wn) pd_xn(sx, o, (const XN *)cs->wn, ind + 1, "where on n", 0, 0);
     for (int c = 0; c < cs->ncut; c++) {
-        pd_ind(o, ind + 1); fprintf(o, "sep at line=%d: ", cs->atu[c].t->line); for (int s = 0; s < cs->natsep; s++) { if (s) fputs(", ", o); pd_str(o, cs->atsep[s]); } fputs(" at ", o); pd_strn(o, ut_s(&cs->atu[c]), (size_t)ut_n(&cs->atu[c])); fputc('\n', o);
+        pd_ind(o, ind + 1); fprintf(o, "sep at line=%d: ", ut_line(&cs->atu[c])); for (int s = 0; s < cs->natsep; s++) { if (s) fputs(", ", o); pd_str(o, cs->atsep[s]); } fputs(" at ", o); pd_strn(o, ut_s(&cs->atu[c]), (size_t)ut_n(&cs->atu[c])); fputc('\n', o);
         if (cs->atx) pd_xn(sx, o, (const XN *)cs->atx[c], ind + 1, "atx", 0, 0);
     }
 }
@@ -283,7 +268,6 @@ static void pd_set(MosaicCtx *sx, FILE *o, int i) {
     if (PART_DEF[i]) pd_partdef(sx, o, PART_DEF[i], 1);
     if (STEPS[i]) pd_steps(sx, o, STEPS[i], 1);
     if (COMPOSITE[i]) pd_comb(sx, o, COMPOSITE[i], 1);
-    if (UNION_WHERE && UNION_WHERE[i]) pd_fns(sx, o, UNION_WHERE[i], 1, "union where", 0);
     if (i < sx->npkw && sx->pkw[i]) { int q = 0; for (const StepFns *w = (const StepFns *)sx->pkw[i]; w; w = w->wnext, q++) { char r[32]; snprintf(r, sizeof r, "pick where %d", q); pd_fns(sx, o, w, 1, r, 1); } }
 }
 
@@ -307,7 +291,7 @@ static void pd_pool(FILE *o, const PePool *D, int d) {
 }
 static void pd_pick(MosaicCtx *sx, FILE *o, const PePick *E, int e) {
     int nt = E->pool >= 0 && E->pool < PE_NPOOLS ? PE_POOLS[E->pool].nt : 0;
-    fprintf(o, "pick %d ", e); pd_str(o, E->name); fprintf(o, " pool=%d repl=%d seen=%d tset=%d", E->pool, E->repl, E->seen, E->tset); pd_u128(o, "sizes", E->mmask); fputc('\n', o);
+    fprintf(o, "pick %d ", e); pd_str(o, E->name); fprintf(o, " pool=%d repl=%d seen=%d tset=%d whole=%d", E->pool, E->repl, E->seen, E->tset, E->whole); pd_u128(o, "sizes", E->mmask); fputc('\n', o);
     pd_strs(o, 1, "sep", E->ssimple, E->nsimple);
     pd_strs(o, 1, "sep at", E->sat, E->nat);
     for (int k = 0; k < E->nrule && k < PE_MAXLINES; k++) { char r[32]; snprintf(r, sizeof r, "rule %d", k); pd_xn(sx, o, E->rule[k], 1, r, nt, 0); }
@@ -326,9 +310,8 @@ static void pd_stage(MosaicCtx *sx, FILE *o, const char *stage) {
     fprintf(o, "stage %s\n", stage);
     fprintf(o, "sets: %d anonymous=%d\n", NSETS, sx->nanon);
     for (int i = 0; i < NSETS; i++) pd_set(sx, o, i);
-    if (sx->nfu || sx->filt_x || sx->nfpc || LMIN || LMAX) {
-        fprintf(o, "filters: line=%d len_min=%d len_max=%d whole=%d conditions_on_pieces=%d\n", sx->nfu ? sx->fu[0].t->line : 0, LMIN, LMAX, sx->filt_gen, sx->nfpc);
-        pd_units(o, 1, "text", sx->fu, sx->nfu);
+    if (sx->filt_x || sx->nfpc || LMIN || LMAX) {
+        fprintf(o, "filters: len_min=%d len_max=%d whole=%d conditions_on_pieces=%d\n", LMIN, LMAX, sx->filt_gen, sx->nfpc);
         if (sx->filt_x) pd_fns(sx, o, (const StepFns *)sx->filt_x, 1, "whole", 0);
         if (sx->filt_n) pd_xn(sx, o, (const XN *)sx->filt_n, 1, "on n", 0, 0);
         for (int c = 0; c < sx->nfpc; c++) {
@@ -338,8 +321,7 @@ static void pd_stage(MosaicCtx *sx, FILE *o, const char *stage) {
             pd_xn(sx, o, (const XN *)f->x, 2, "x", 0, 0);
         }
     }
-    if (sx->lw_cs) { fputs("candidate: ", o); pd_str(o, sx->lw_name); fprintf(o, " directions=%d line=%d\n", ASM_DIR, sx->lw_cs->dirln); pd_comb(sx, o, sx->lw_cs, 1); }   /* the cross of the candidate, as written */
-    if (sx->rs_line) fprintf(o, "renders section: line=%d\n", sx->rs_line);
+    if (sx->lw_cs) { fputs("candidate: ", o); pd_str(o, sx->lw_name); fprintf(o, " directions=%d\n", ASM_DIR); pd_comb(sx, o, sx->lw_cs, 1); }   /* the cross of the candidate, as written */
     for (int r = 0; r < sx->nrnd; r++) {
         const MosaicRender *R = &sx->rnd[r];
         fprintf(o, "render %d: ", r); pd_str(o, R->name); fprintf(o, " steps=%d\n", R->n);
@@ -352,7 +334,7 @@ static void pd_stage(MosaicCtx *sx, FILE *o, const char *stage) {
     for (int q = 0; q < sx->ngocc; q++) {
         const GOcc *g = &sx->gocc[q];
         fprintf(o, "union part %d: set=%d stages=%d", q, g->set, g->nstage);
-        for (int k = 0; k < g->nstage && k < 8; k++) { char w[64]; pd_fns_where(sx, g->swhere[k], w, sizeof w); fprintf(o, " [set %d where %s]", g->sset[k], w); }
+        for (int k = 0; k < g->nstage && k < 8; k++) fprintf(o, " [set %d]", g->sset[k]);
         fputc('\n', o);
     }
     fprintf(o, "backbone:"); for (int t = 0; t < MBK; t++) fprintf(o, " %d", BACKBONE[t]); fputc('\n', o);
@@ -364,7 +346,7 @@ static void pd_stage(MosaicCtx *sx, FILE *o, const char *stage) {
     for (int q = 0; q < NSRC; q++) {
         const StreamSrc *S = &SRC[q];
         fprintf(o, "  source %d: set=%d gen=%d mem=%d ord=%d owned=%d seeds=%lld tx_dups=%d stages=%d", q, S->set, S->gen, S->mem, S->ord, S->owned, S->nseeds, S->tx_dups, S->nstage);
-        for (int k = 0; k < S->nstage && k < 8; k++) { char w[64]; pd_fns_where(sx, S->swhere[k], w, sizeof w); fprintf(o, " [set %d where %s]", S->sset[k], w); }
+        for (int k = 0; k < S->nstage && k < 8; k++) fprintf(o, " [set %d]", S->sset[k]);
         if (S->size || S->lines || S->chunk || S->nch || S->unit0) fprintf(o, " size=%lld lines=%lld chunk=%lld chunks=%ld unit0=%ld", S->size, S->lines, S->chunk, S->nch, S->unit0);
         if (S->varmean != 1.0L || S->vest) fprintf(o, " varmean=%.6Lg vest=%d", S->varmean, S->vest);
         if (S->nonascii) fprintf(o, " nonascii=%d", S->nonascii);
@@ -379,7 +361,7 @@ static void pd_built(MosaicCtx *sx, FILE *o) {
     const MosaicCompPlan *P = &sx->cplan;
     fprintf(o, "assembly plan: directions=%d separators=%d window=%d window_chars=%d nonascii=%d units=%ld prefix=%d,%d checks_on_pieces=%d\n",
             P->ndir, P->nsep, P->lfilt, P->lwin, P->nonascii, P->nunits, P->pk[0], P->pk[1], P->npc);
-    if (LZ.cs) fprintf(o, "composite on the fly: shapes=%ld total=%llu\n", LZ.nsh, (unsigned long long)LZ.cum[LZ.nsh]);   /* (its templates: in the content signature) */
+    if (LZ.cs) fprintf(o, "composite on the fly: shapes=%ld total=%llu\n", LZ.nsh, (unsigned long long)LZ.cum[LZ.nsh]);
     for (int p = 0; p < PE_NP; p++) {
         const PePlan *Q = PE_PLANS[p]; if (!Q) continue;
         fprintf(o, "pick plan %d: m=%d nseg=%d ext=%d ecop=%d dead=%d conditions=%d functions=%d simple=%d at=%d", p, Q->m, Q->nseg, Q->ext, Q->ecop, Q->dead, Q->ncon, Q->nagg, Q->uses_simple, Q->uses_at);
@@ -455,13 +437,14 @@ static void pd_corpus_data(MosaicCtx *sx, const char *rel) { (void)sx; (void)rel
 /* ---- the syntax trees of the parser, read again (stringmosaic --parse-ast) ---- */
 /* ---- two trees are the same: the same kinds, operators and children, the same words (the words of the language and the functions in any case), the same texts once written
  * in the canonical way; the positions and the parentheses do not count */
+static int name_ncmp(const char *a, const char *b, size_t n) { for (; n; a++, b++, n--) { int x = (unsigned char)*a, y = (unsigned char)*b; if (x >= 'A' && x <= 'Z') x += 32; if (y >= 'A' && y <= 'Z') y += 32; if (x != y) return x < y ? -1 : 1; if (!x) return 0; } return 0; }
 static int ast_eq(const AstNode *a0, const AstNode *b0) {
     for (; a0 && b0; a0 = a0->next, b0 = b0->next) {
         AstNode x0 = *a0, y0 = *b0, *a = &x0, *b = &y0;
         for (AstNode *z = a; z; z = z == a ? b : NULL) if (ast_plain(z)) { z->s++; z->n -= 2; z->kind = AK_BARE; }      /* {"a"} is written {a} */
-        if (a->kind != b->kind || a->op != b->op || (a->fl & ~(AF_PAREN | AF_BAREFORM | AF_TRAIL)) != (b->fl & ~(AF_PAREN | AF_BAREFORM | AF_TRAIL))) return 0;
+        if (a->kind != b->kind || a->op != b->op || (a->fl & ~(AF_PAREN | AF_BAREFORM)) != (b->fl & ~(AF_PAREN | AF_BAREFORM))) return 0;
         switch (a->kind) {
-        case AK_QNAME: { const char *x, *y; int nx = ast_qtrim(a, &x), ny = ast_qtrim(b, &y); if (nx != ny || memcmp(x, y, (size_t)nx)) return 0; break; }
+        case AK_QNAME: case AK_DECL: { const char *x, *y; int nx = ast_qtrim(a, &x), ny = ast_qtrim(b, &y); if (nx != ny || memcmp(x, y, (size_t)nx)) return 0; break; }
         case AK_CALL: case AK_NAMED: case AK_NAME: if (a->n != b->n || name_ncmp(a->s, b->s, (size_t)a->n)) return 0; break;
         case AK_PATEL: { Sb x = { NULL, 0, 0 }, y = { NULL, 0, 0 }; for (int i = 0; i < a->n; i++) if (!lx_space(a->s[i])) sb_add(&x, "%c", a->s[i]); for (int i = 0; i < b->n; i++) if (!lx_space(b->s[i])) sb_add(&y, "%c", b->s[i]);
                          int r = !strcmp(x.s ? x.s : "", y.s ? y.s : ""); free(x.s); free(y.s); if (!r) return 0; break; }
@@ -487,10 +470,11 @@ static void ast_dump_node(Sb *o, const AstNode *n) {
     case AK_NAMED: sb_add(o, "(named %.*s", n->n, n->s); break;
     case AK_CASE: sb_add(o, "(case%s", (n->fl & AF_SUBJ) ? "" : " -"); break;
     case AK_PATEL: sb_add(o, "(pat"); break;
+    case AK_DECL: { const char *x; int k = ast_qtrim(n, &x); sb_add(o, "(decl%s [%.*s]", (n->fl & AF_OFF) ? "!" : "", k, x); break; }
     default: sb_add(o, "(%s", AK_NAMES[n->kind]); break;
     }
     for (int i = 0; a; a = a->next, i++) {
-        if (i == 1 && ((n->kind == AK_PICKWHERE && (n->fl & AF_PER)) || (n->kind == AK_SEP && (n->fl & AF_AT)))) sb_add(o, n->kind == AK_SEP ? " at" : " per");
+        if (i == 1 && ((n->kind == AK_WHERE && (n->fl & AF_PER)) || (n->kind == AK_SEP && (n->fl & AF_AT)))) sb_add(o, n->kind == AK_SEP ? " at" : " per");
         sb_add(o, " "); ast_dump_node(o, a);
     }
     switch (n->kind) {
@@ -501,18 +485,17 @@ static void ast_dump_node(Sb *o, const AstNode *n) {
     sb_add(o, ")");
 }
 static void ast_dump(Sb *o, const AstTree *t) { if (t->root) ast_dump_node(o, t->root); }
-/* the error, as the messages of the sets file are written: "PRE line L, column C: MESSAGE", the line and a '^' under the column (lx_diag) */
-static int ast_diag(MosaicCtx *sx, const AstTree *t, const char *pre) { return lx_diag(sx, pre, t->line, lx_col(t->src, t->src + t->epos), t->src, LX_SYNTAX); }
-/* the text and its tree read again: 1 when ast_parse(ast_print(tree)) is the same tree (*canon: the canonical text, to free) */
+/* the text and its tree read again: 1 when its canonical text is the same tree (*canon: the canonical text, to free) */
 static int ast_roundtrip(const AstTree *t, char **canon) {
-    Sb o = { NULL, 0, 0 }; ast_print(&o, t); if (!o.s) o.s = xstrdup("");
+    Sb o = { NULL, 0, 0 }; if (t->start == AST_RENDERS) ast_kids(&o, t->root->kid, ", "); else ast_print_node(&o, t->root, 1);
+    if (!o.s) o.s = xstrdup("");
     AstTree u; ast_parse(&u, t->start, o.s, t->line);
     int same = !u.nerr && ast_eq(t->root, u.root);
     ast_free(&u); *canon = o.s; return same;
 }
 /* ---------------------------------------------------------------------------------------------------- the test entry (stringmosaic --parse-ast FILE) */
-/* every line of in is  START TEXT  (START: expr, header, pick_where, sep, chain; an empty line or a line that starts with '#' is skipped). For each one a block on out:
- * "ok", "tree: S-EXPRESSION", "canon: TEXT", "roundtrip: ok|FAIL"; or "error" and the message of ast_diag (the line of in, the column, the text and a '^'); then an empty line.
+/* every line of in is  START TEXT  (START: expr, file, renders; in the text \n is a line break; an empty line or a line that starts with '#' is skipped). For each one a block on out:
+ * "ok", "tree: S-EXPRESSION", "canon: TEXT", "roundtrip: ok|FAIL"; or "error" and its message (the line of in, or of the text, the column, the text and a '^'); then an empty line.
  * 0 = every text read again as the same tree, 1 = a round trip failed. */
 int mosaic_parse_ast(MosaicCtx *sx, FILE *in, FILE *out) {
     MOSAIC_CUR(sx); char *buf = NULL; size_t cap = 0; int lineno = 0, bad = 0;
@@ -523,8 +506,10 @@ int mosaic_parse_ast(MosaicCtx *sx, FILE *in, FILE *out) {
         char *sp = strchr(buf, ' '); if (sp) *sp = 0;
         int st = -1; for (int i = 0; i < AST_NSTARTS; i++) if (!strcmp(buf, AST_START_NAMES[i])) st = i;
         if (st < 0) { fprintf(out, "error\nline %d: unknown start '%s'\n\n", lineno, buf); bad = 1; continue; }
-        AstTree t; ast_parse(&t, st, sp ? sp + 1 : "", lineno);
-        if (t.nerr) { fprintf(out, "error\n"); fflush(out); ast_diag(sx, &t, ""); fprintf(out, "\n"); ast_free(&t); continue; }
+        char *tx = sp ? sp + 1 : buf + strlen(buf), *w = tx; for (const char *p = tx; st != AST_EXPR && *p; p++) if (*p == '\\' && p[1] == 'n') { *w++ = '\n'; p++; } else *w++ = *p;
+        if (st != AST_EXPR) *w = 0;
+        AstTree t; ast_parse(&t, st, tx, lineno);
+        if (t.nerr) { fprintf(out, "error\n"); fflush(out); ast_msg(sx, "", &t, t.epos, LX_SYNTAX); fprintf(out, "\n"); ast_free(&t); continue; }
         Sb d = { NULL, 0, 0 }; ast_dump(&d, &t); char *canon = NULL; int rt = ast_roundtrip(&t, &canon);
         if (!rt) bad = 1;
         fprintf(out, "ok\ntree: %s\ncanon: %s\nroundtrip: %s\n", d.s ? d.s : "", canon, rt ? "ok" : "FAIL");

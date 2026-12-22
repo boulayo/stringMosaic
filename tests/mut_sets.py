@@ -15,9 +15,7 @@ MUT = [
  # ('begin_case' removed: the internal word 'case' no longer exists (swapcase is a new function, mosaic_functions.h): the branch and all of 'case' were removed)
  # ('bar_closes_step' removed: equivalent: without END_STAGE() on the '|' the FN_BEGIN() of the following function takes care of it (at most one empty step, which sp_class_of skips))
  ('steps_after_the_first_ignored', C, "for (const Step *s = p; s; s = s->next) exp_do_step(sx, c, s, &bb, &bc);", "for (const Step *s = p; s; s = NULL) exp_do_step(sx, c, s, &bb, &bc);", STD),
- ('step_without_remove', C, "    if (s->fns && s->fns->remove > 0) exp_pass_remove(c, s->fns, bb, bc);\n", "", STD),
- ('step_without_replace', C, "    exp_pass_replace(c, s, bb, bc);\n    exp_pass_part(sx, c, s);", "    exp_pass_part(sx, c, s);", STD),
- ('step_without_partition', C, "    exp_pass_replace(c, s, bb, bc);\n    exp_pass_part(sx, c, s);", "    exp_pass_replace(c, s, bb, bc);", STD + ['t_partitions']),
+ ('step_without_partition', 'mosaic_pipeline.h', 'if (s->npops) exp_pass_part(sx, c, s); else if', 'if (s->npops) ; else if', STD + ['t_partitions']),
  # ---- [@rules] clauses: they are concatenated after the title, in the order of the file
  # STALE (code moved or rewritten, to be rewritten on the new code): ('clauses_in_reverse_order', SP, "for (int c = 0; c < P->ncl; c++) if ((mask[c >> 6] >> (c & 63)) & 1) {", "for (int c = P->ncl - 1; c >= 0; c--) if ((mask[c >> 6] >> (c & 63)) & 1) {", STD),
  # STALE (code moved or rewritten, to be rewritten on the new code): ('clauses_first_step_only', SP, "for (const Step *s = &P->prof[c]; s; s = s->next) if (!stg_blank(s)) {", "for (const Step *s = &P->prof[c]; s; s = NULL) if (!stg_blank(s)) {", STD),
@@ -27,9 +25,8 @@ MUT = [
  # ('max_clause_ignored_with_empty_title' removed: like the previous one)
  # STALE (code moved or rewritten, to be rewritten on the new code): ('clause_discard_lost', SP, "dr |= P->drop[c];", "", STD),
  # ---- G3: the lines of a block (mosaic_reader.h: body_line): a where line under a list is a condition, a step at the end of the header (L47)
- ('where_line_refused_under_a_list', 'mosaic_reader.h', 'BLK[] = { CL_WHERE, CL_WHERE,', 'BLK[] = { 0, CL_WHERE,', ['t_syntax'] + STD),
  # ('where_line_into_a_function' removed: the where line holds after the functions (L47): joined to the last step or in a step of its own it gives the same strings, only the plan differs)
- ('where_line_before_the_functions', 'mosaic_reader.h', 'if (h) h->next = s; else STEPS[cur] = s;', 's->next = STEPS[cur]; STEPS[cur] = s;', ['t_syntax'] + STD),
+ ('where_in_the_step_before', 'mosaic_header.h', 'o->pf == 2 ? hc_cur(o) : hc_fn(o)', 'hc_cur(o)', ['t_syntax'] + STD),
  # ---- L11 and S15: the separators and the tails of the candidate (mosaic_reader.h: sc_push; mosaic_compose.h: the cells of 'sep ... at'; mosaic_count.h)
  ('assembly_seps_twice', 'mosaic_pickset.h', "    if (h && pkh_get(h, s) >= 0) { free(s); return; }\n", "", ['t_syntax'] + STD),
  ('assembly_at_rule_of_the_picks_lost', 'mosaic_compose.h', "l >= nl || (!lay[l] && a) || (n > 1 && lay[l] == full && s) || (sx->nosep", "l >= nl || (sx->nosep", ['t_syntax'] + STD),
@@ -40,77 +37,68 @@ MUT = [
  # ---- B4b-5: the empty text is a candidate, also every piece absent: tried once (mosaic_compose.h: cm_join), counted (mosaic_count.h), left out with its prefix (cm_pruned)
  ('empty_candidate_not_tried', 'mosaic_compose.h', "    if (R->n < 2 && !k->first_cell) return;", "    if (R->n == 0 || (R->n < 2 && !k->first_cell)) return;", ['t_syntax', 't_list'] + STD),
  # ---- L38: n in the where of a cross, the components present: a shape of the cross left out (mosaic_composite.h), the walk of the candidate cut while composing (cm_nok)
- ('n_of_a_cross_ignored', 'mosaic_composite.h', "g->npc && comb_nok(sx, (const XN *)cs->wn, g->npc) ?", "g->npc ?", ['t_syntax']),
+ ('n_of_a_cross_ignored', 'mosaic_composite.h', 'comb_nok(sx, (const XN *)cs->wn, g->npc) ?', '1 ?', ['t_syntax']),
  ('n_range_only_the_pieces_so_far', 'mosaic_compose.h', "int lo = n, hi = n + MBK - t + NFLOATING - jo;", "int lo = n, hi = n;", ['t_syntax', 't_count_filters']),
  ('count_the_empty_candidate_lost', 'mosaic_count.h', "multi + one + empty) * (long double)NTAILS;", "multi + one) * (long double)NTAILS;", ['t_syntax', 't_list'] + STD),
  # ---- the signature of a sets file: the written order is part of it
  # ---- H5-u: every function adds its results to the element, only puts them in its place (mosaic_functions.h: fx_pre)
  ('only_ignored', C, "    if (!x->only || s->npops) return;", "    return;", ['t_syntax', 't_functions_random'] + STD),
  ('every_function_replaces', C, "    if (!x->only || s->npops) return;", "    if (s->npops) return;", ['t_syntax', 't_functions_random'] + STD),
- ('only_loses_the_element_as_it_is', C, "sn->pm[i] = fx_resolve(x, c->v[i], &xr) > 0; }", "sn->pm[i] = 0; }", ['t_lenargs'] + STD),
- ('only_swaps_lose_zero_swaps', C, "&& !x->mincnt) for (int i = 0; i < c->n; i++) sn->pm[i] = 1;", "&& !x->mincnt) for (int i = 0; i < c->n; i++) sn->pm[i] = 0;", ['t_functions_random', 't_syntax'] + STD),
- ('signature_without_the_headers', C, 'sb_add(o, "]"); sg_lines(sx, o, 0, i);', 'sb_add(o, "]\\n");', ['t_canon']),   # RL8: the canonical form
+ ('only_loses_the_element_as_it_is', 'mosaic_functions.h', 'c->tn0 = c->n; c->track = 1;', 'c->tn0 = c->n;', ['t_lenargs'] + STD),
+ ('only_swaps_lose_zero_swaps', 'mosaic_functions.h', '        for (int k = 0; k < snap && c->track; k++) exp_add(c, c->v[k]);\n', '', ['t_functions_random', 't_syntax'] + STD),
+ ('signature_without_the_sets', 'mosaic_sig.h', 'sg_steps(o, d->kid->kid); sb_add(o, "\\n");', 'sb_add(o, "\\n");', ['t_canon']),
  # ---- R5a-a: the canonical form writes a name as the names compare it, an element in quotes that needs none without them, a where(...) that is a line as the line
  ('r5a_set_name_as_written', 'mosaic_header.h', "a->fl |= AF_FOLD; return hc_dup(x, (size_t)k);", "return hc_dup(x, (size_t)k);", ['t_canon']),
  ('r5a_column_as_written', 'mosaic_bind.h', "    n->fl |= AF_FOLD;\n", "", ['t_canon']),
  ('r5a_quotes_kept', 'mosaic_ast.h', "    return k > 0 ? k : 0;\n}", "    return 0;\n}", ['t_canon', 't_ast']),
- ('r5a_header_where_kept', 'mosaic_sig.h', "    while (x && x->kind == AK_WHERE) x = x->next;\n    return !x;", "    return 0;", ['t_canon']),
+ ('signature_order_of_the_where', 'mosaic_sig.h', 'if (n > 1) qsort(', 'if (0) qsort(', ['t_canon']),
  # ('r5a_cross_where_kept' removed: L47-b, the where(...) right after a cross is no longer a line; at the end of its header it is, as r5a_header_where_kept tests)
  # ('r5a_candidate_where_as_a_cross' removed: L47-b, a where(...) at the end of the header is a line under every set that is not a pick: the rule of the cross is gone)
- ('l47b_where_at_the_end_of_a_cross_not_a_line', 'mosaic_sig.h', "if (x->kind != AK_WHERE || (set >= 0 && PICK_NAME[set])) return 0;", "if (x->kind != AK_WHERE || (set >= 0 && (PICK_NAME[set] || COMPOSITE[set]))) return 0;", ['t_canon']),
  # L47-b: the where lines of a cross hold after its functions; their conjuncts on the columns are still checked on the pieces (mosaic_combread.h: comb_clauses, comb_apart)
- ('l47b_lines_before_the_functions', 'mosaic_combread.h', "int nb = fn ? cs->nwu - cs->wfront : 0;", "int nb = 0;", ['t_syntax', 't_pickset']),
- ('l47b_columns_after_the_functions_lost', 'mosaic_combread.h', "for (int q = 0; q < nv; q++) st->wx = xn_and(sx, (XN *)st->wx, v[q]);", "", ['t_syntax']),
+ ('l47b_columns_after_the_functions_lost', 'mosaic_combread.h', 'if (!on && (b & 6)) w->wcol = 1;', '', ['t_syntax']),
  # L47-c: a where(...) after a function of the header names the columns as the where lines do (comb_apart), in a cross and in the candidate (filt_chain)
- ('l47c_where_of_the_header_without_columns', 'mosaic_combread.h', "(fn && comb_apart(sx, &STEPS[i], i, cs, st))", "0", ['t_syntax']),
+ ('l47c_where_after_a_function_without_columns', 'mosaic_combread.h', 'if (comb_apart(sx, &STEPS[i], i, cs, cs->wstep)) return -2;', '', ['t_syntax']),
  ('l47c_where_of_the_candidate_without_columns', 'mosaic_reader.h', " || (j == sx->cfn - 1 && filt_chain(sx))", "", ['t_syntax']),
- ('l47c_text_of_the_where_lost', 'mosaic_combread.h', "    if (!w->wx) { *at = (Step *)s->next;", "    if (1) { *at = (Step *)s->next;", ['t_syntax']),
- ('l47c_columns_of_the_candidate_lost', 'mosaic_combread.h', "st->wx = xn_and(sx, (XN *)l.wx, (XN *)st->wx);", "st->wx = l.wx;", ['t_syntax']),
+ ('l47c_text_of_the_where_lost', 'mosaic_combread.h', 'w->wx = rest; if (!rest) {', 'w->wx = rest; if (1) {', ['t_syntax']),
+ ('l47c_columns_of_the_candidate_lost', 'mosaic_combread.h', 'st->wx = xn_and(sx, (XN *)st->wx, h); comb_nsplit(', 'comb_nsplit(', ['t_syntax']),
  # E32: the sets that the functions of the candidate name get their elements when the candidate is built (mosaic_build.h: filt_bind)
  ('e32_functions_of_the_candidate_without_their_sets', 'mosaic_build.h', "    if (sx->cfn) fx_resolve_change(sx, sx->cfn - 1);\n", "", ['t_syntax']),
  # E33: --set (only_set) on a component of the candidate written as a cross is that set without the functions of the candidate; --set with its name, the candidates
- ('e33_set_alone_after_the_functions_of_the_candidate', 'mosaic_reader.h', "if (STEPS[c] && !sx->only_set) sx->cfn = c + 1;", "if (STEPS[c]) sx->cfn = c + 1;", ['t_stringmosaic']),
+ ('e33_the_set_alone_ignored', 'mosaic_reader.h', 'if (sx->only_set) {   ', 'if (0) {   ', ['t_stringmosaic']),
  # E34: the hidden set of the functions of the candidate is named as the candidate (mosaic_sets.h: set_lbl); V3: how= names a set in parentheses as the summary (mosaic_compose.h)
  ('e34_the_functions_of_the_candidate_by_their_text', 'mosaic_sets.h', "if (i < 0 || i == sx->cfn - 1) return", "if (i < 0) return", ['t_syntax']),
  ('v3_how_with_the_internal_name', 'mosaic_compose.h', "return si < 0 ? \"?\" : set_lbl(sx, o >= 0 ? o : si);", "return si < 0 ? \"?\" : SETNAME[o >= 0 ? o : si];", ['t_api']),
- ('e33_the_name_of_the_candidate_no_set', 'mosaic_reader.h', "if (sx->only_set && name_eq(sx->only_set, SETNAME[c])) { free(sx->only_set); sx->only_set = NULL; }", "", ['t_stringmosaic']),
+ ('e33_the_set_alone_stays_off', 'mosaic_reader.h', '        USER_OFF[c] = 0;\n', '', ['t_stringmosaic']),
  # ---- L44: the candidate written as a cross, lowered to the plan of the candidate (mosaic_reader.h: lw_lower; mosaic_sig.h: its canonical form)
  ('candidate_optional_component_required', C, 'REQUIRED[j] = r < it->lo;', 'REQUIRED[j] = 1;', ['t_syntax'] + STD),
  ('candidate_tail_ignored', C, 'for (int i = 0; cs && i < cs->nsl + cs->ntl && !rc; i++) {', 'for (int i = 0; cs && i < cs->nsl && !rc; i++) {', ['t_syntax']),
  # L44-g: the functions written after the cross of the candidate (mosaic_compose.h: cm_final); L44 3b: tail and directions both under a cross that is not the candidate
  # (mosaic_composite.h: comb_rec, comb_shape); the columns of the candidate are its components (mosaic_combread.h: filt_colspec)
  ('candidate_functions_ignored', C, 'if (__builtin_expect(k->sx->cfn != 0, 0)) cm_variants(k, s);', 'if (0) cm_variants(k, s);', ['t_syntax', 't_examples']),
- ('nested_tail_not_written', C, 'if (g->tail) { size_t tl = strlen(g->tail);', 'if (0) { size_t tl = strlen(g->tail);', ['t_syntax']),
+ ('nested_tail_not_written', 'mosaic_composite.h', 'g->tail ? g->tail : ""; size_t', '""; size_t', ['t_syntax']),
  ('nested_directions_both_one_order', C, '(long double)(cs->dir == 2 && g->npc - g->nf > 1 ? 2 : 1)', '(long double)1', ['t_syntax']),
- ('candidate_columns_every_set', C, 'if (t && t[0] != \'<\') cs->it[sx->lw_ord[q]].tok = xstrdup(t);', 'if (t && t[0] != \'<\') cs->it[sx->lw_ord[q]].tok = xstrdup(t); for (int i = 0; i < NSETS; i++) if (!cs->it[i].tok && SETNAME[i][0] != \'<\') cs->it[i].tok = xstrdup(SETNAME[i]);', ['t_syntax', 't_filters_pieces']),
- ('candidate_directions_not_in_the_canonical_form', C, 'const CombSpec *cs = i < 0 ? sx->lw_cs : COMPOSITE[i];', 'const CombSpec *cs = i < 0 ? NULL : COMPOSITE[i];', ['t_canon']),
- ('candidate_header_where_not_a_line', C, 'if (STEPS[c] && !STEPS[c]->next) comb_front(sx, c, cs);', '', ['t_syntax', 't_filters_pieces', 't_count_filters']),
- ('candidate_header_where_before_the_functions_a_line', C, 'if (STEPS[c] && !STEPS[c]->next) comb_front(sx, c, cs);', 'comb_front(sx, c, cs);', ['t_syntax']),
+ ('candidate_columns_every_set', 'mosaic_combread.h', "if (t && t[0] != '<') cs->it[2 + sx->lw_ord[q]].tok = xstrdup(t);", "if (t && t[0] != '<') cs->it[2 + sx->lw_ord[q]].tok = xstrdup(t); for (int i = 0; i < NSETS; i++) if (!cs->it[2 + i].tok && SETNAME[i][0] != '<') cs->it[2 + i].tok = xstrdup(SETNAME[i]);", ['t_syntax', 't_filters_pieces']),
  ('unit_prefix_first_slot_first', C, 'for (int t = P->pk[*d] - 1; t >= 0; t--) { int si = P->dir[*d][t], radix', 'for (int t = 0; t < P->pk[*d]; t++) { int si = P->dir[*d][t], radix', ['t_examples', 't_alt_stream']),   # L44-i: the last set varies first
  ('candidate_repeated_component_not_copied', C, 'cp[k] = j < 0 || cs->it[k].hi > 1 ||', 'cp[k] = j < 0 ||', ['t_syntax'] + STD),
  # L44 4b: the conditions of a cross and of the candidate split by column with one rule
  # (mosaic_combread.h: comb_split): a conjunct on two columns is checked on the concatenation, one on a column and on the whole text where the pieces are not at hand is an error
  ('candidate_empty_list_lost', C, "if (it->inl) { c->inl = (char **)xmalloc", "if (c->ninl) { c->inl = (char **)xmalloc", ['t_syntax']),
  ('candidate_empty_piece_without_warning', C, "(SETNAME[i][0] == '<' && !cand)) return;", "SETNAME[i][0] == '<') return;", ['t_syntax']),
- ('columns_two_on_the_first_one', C, "? &wcol : &filt[k];", "? &filt[k] : &filt[k];", ['t_syntax']),
- ('column_and_whole_text_allowed', C, "else if (w && !mix) { *bad = (int)(k - r); free(c); return -1; }", "else if (0) { *bad = (int)(k - r); free(c); return -1; }", ['t_syntax', 't_filters_pieces']),
+ ('columns_two_on_the_last_one', 'mosaic_combread.h', 'm == 1 && k < cs->nit', 'm >= 1 && k < cs->nit', ['t_syntax']),
  # ---- L49: a condition of the candidate on a piece and on the whole text is checked on the finished candidate, with its text (mosaic_compose.h: cm_plate)
  ('l49_mixed_checked_early', 'mosaic_compose.h', "f->late = P->cat != NULL || f->whole;", "f->late = P->cat != NULL;", ['t_filters_pieces', 't_count_filters']),
- ('l49_mixed_without_the_text', 'mosaic_compose.h', "if ((f->late || !k->early) && !cm_peval(k, f, s)) return 0;", "if ((f->late || !k->early) && !cm_peval(k, f, \"\")) return 0;", ['t_filters_pieces']),
- ('l49_mixed_an_error', 'mosaic_combread.h', "comb_split(sx, st, nc, 1, &v, &u, &bad);", "comb_split(sx, st, nc, 0, &v, &u, &bad);", ['t_filters_pieces']),
+ ('l49_mixed_without_the_text', 'mosaic_compose.h', 'if ((f->late || !k->early) && !cm_peval(k, f, s, np)) return 0;', 'if ((f->late || !k->early) && !cm_peval(k, f, "", np)) return 0;', ['t_filters_pieces']),
  # L49-b: under a cross that another set uses it is checked on the concatenation, with its text (mosaic_combread.h: comb_pushdown)
- ('l49b_mixed_an_error', 'mosaic_combread.h', "comb_split(sx, st, cs->nit, 1, &v, &u, &bad)", "comb_split(sx, st, cs->nit, 0, &v, &u, &bad)", ['t_syntax']),
- ('l49b_mixed_pushed_onto_its_column', 'mosaic_combread.h', "XN **to = w || memchr(", "XN **to = memchr(", ['t_syntax']),
+ ('l49b_mixed_pushed_onto_its_column', 'mosaic_combread.h', 'else if (!(b & 3) && m == 1', 'else if (m == 1', ['t_syntax']),
  # ---- M3-a: in the where lines of the candidate sep and tail are its separator and its tail (mosaic_bind.h: bd_column; mosaic_compose.h: cm_tails)
- ('m3a_sep_and_tail_swapped', 'mosaic_bind.h', "return cs->nit - 2 + (kw == LXK_TAIL); }", "return cs->nit - 2 + (kw == LXK_SEP); }", ['t_filters_pieces']),
- ('m3a_words_not_the_words', 'mosaic_bind.h', "if (!B->owner1 && (kw == LXK_SEP || kw == LXK_TAIL))", "if (0)", ['t_filters_pieces']),
- ('m3a_one_piece_with_a_separator', 'mosaic_compose.h', "k->cv[NSETS] = np > 1 && k->ex_sep >= 0 ?", "k->cv[NSETS] = k->ex_sep >= 0 ?", ['t_filters_pieces']),
- ('m3a_tail_of_the_first', 'mosaic_compose.h', "k->cv[NSETS + 1] = TAILS[k->ex_tail];", "k->cv[NSETS + 1] = TAILS[0];", ['t_filters_pieces']),
+ ('m3a_sep_and_tail_swapped', 'mosaic_bind.h', 'return cs->colsep - 1 + (kw == LXK_TAIL);', 'return cs->colsep - 1 + (kw == LXK_SEP);', ['t_filters_pieces']),
+ ('m3a_words_not_the_words', 'mosaic_bind.h', 'if (cs->colsep && (kw == LXK_SEP || kw == LXK_TAIL))', 'if (0)', ['t_filters_pieces']),
+ ('m3a_one_piece_with_a_separator', 'mosaic_compose.h', 'k->cv[0] = np > 1 && k->ex_sep >= 0 &&', 'k->cv[0] = k->ex_sep >= 0 &&', ['t_filters_pieces']),
+ ('m3a_tail_of_the_first', 'mosaic_compose.h', 'k->cv[1] = TAILS[k->ex_tail];', 'k->cv[1] = TAILS[0];', ['t_filters_pieces']),
  # ---- B4b-6: a function can give the empty text (mosaic_expand.h: exp_add_x), a length computed to 0 is the empty text (mosaic_steps.h: fx_resolve; mosaic_onefn.h: fn_apply)
  ('b4b6_the_empty_text_dropped', 'mosaic_expand.h', "1 = new, 0 = already present. It no longer has a cap: it grows as long as there is memory (if it runs out, a clear error) */\n", "1 = new, 0 = already present. It no longer has a cap: it grows as long as there is memory (if it runs out, a clear error) */\n    if (!s[0]) return 0;\n", ['t_syntax'] + STD),
- ('b4b6_left_of_zero_nothing', 'mosaic_steps.h', "if (x->lx[LX_SN0].n) { if (LXV(LX_SN0) || v < 0) return -1;", "if (x->lx[LX_SN0].n) { if (LXV(LX_SN0) || v < 1) return -1;", ['t_lenargs', 't_examples']),
- ('b4b6_chain_left_of_zero_as_it_is', 'mosaic_onefn.h', "if (a < 0 || a >= nch) a = nch;", "if (a < 1 || a >= nch) a = nch;", ['t_lenargs', 't_onefn', 't_api']),
- ('b4b6_left_of_the_empty_text_nothing', 'mosaic_functions.h', "hi = x->sn1 > L ? L : x->sn1; len <= hi; len++) {", "hi = L < 1 ? -1 : x->sn1 > L ? L : x->sn1; len <= hi; len++) {", ['t_lenargs', 't_examples', 't_syntax']),
+ ('b4b6_left_of_zero_as_it_is', 'mosaic_onefn.h', 'if (a < 0) a += n;', 'if (a <= 0) a += n;', ['t_lenargs', 't_examples']),
+ ('b4b6_left_of_the_empty_text_nothing', 'mosaic_functions.h', 'hi = fn_len(x->mx, L); ', 'hi = L < 1 ? -1 : fn_len(x->mx, L); ', ['t_lenargs', 't_examples', 't_syntax']),
  # D10-b: the number options of the tool and of the program, read by one reader of the module (mosaic_countf.h: mosaic_read_number)
  ('d10b_reader_takes_a_plus', 'mosaic_countf.h', "if ((*d >= '0' && *d <= '9') || (!whole", "if ((*d >= '0' && *d <= '9') || *d == '+' || (!whole", ['t_count_filters']),
  # D10-c: digits, a point and an exponent only, a minus only when the lowest value is below 0
@@ -118,8 +106,8 @@ MUT = [
  ('d10c_reader_takes_a_minus_always', 'mosaic_countf.h', "const char *d = v + (*v == '-' && lo < 0);", "const char *d = v + (*v == '-');", ['t_count_filters']),
  ('d10b_mb_without_its_unit', 'mosaic_countf.h', "x *= u == 'k' ? 1.0L / 1024 : u == 'g' ? 1024 : 1;", "x *= 1;", ['t_count_filters']),
  # B6-a: a repeat computed to 0 times is the empty text, in a set (mosaic_steps.h: fx_resolve) and in a chain (mosaic_onefn.h: fn_apply)
- ('b6a_repeat_of_zero_nothing', 'mosaic_steps.h', "if ((o->rep0 || o->rep1) && (!fn_ok_rep(o->rep0)", "if (1 && (!fn_ok_rep(o->rep0)", ['t_lenargs']),
- ('b6a_chain_repeat_of_zero_as_it_is', 'mosaic_onefn.h', "ok = !a || fn_ok_rep(a);", "ok = fn_ok_rep(a);", ['t_api']),
+ ('b6a_repeat_beyond_the_limit_nothing', 'mosaic_steps.h', 'if (x->mn > FN_MAXREP) x->mn = FN_MAXREP;', '', ['t_lenargs']),
+ ('b6a_chain_repeat_of_zero_as_it_is', 'mosaic_onefn.h', 'case MOSAIC_RS_REPEAT: for (long q = 0; q < a; q++)', 'case MOSAIC_RS_REPEAT: if (!a) a = 1; for (long q = 0; q < a; q++)', ['t_api']),
  # L44 4a: the templates of a cross decoded from their number (mosaic_composite.h: comb_tpl), and the element k of a cross generated on the fly (lz_seed: its template kept for the next ones)
  ('floating_first_one_only', C, "while (!g->bfl[q] || g->used[q] || j-- > 0) q++;", "while (!g->bfl[q] || g->used[q]) q++;", ['t_syntax'] + STD),
  ('lazy_template_kept', C, "if (k < z->k0 || k >= z->k1) {", "if (!z->k1) {", ['t_syntax'] + STD),
@@ -141,7 +129,7 @@ MUT = [
  ('comb_optional_required', C, "    if (a->kind == AK_OPTQ) { it.lo = 0; a = a->kid; }  ", "    if (a->kind == AK_OPTQ) { it.lo = 1; a = a->kid; }  ", STD),
  # ('comb_inverted_range_ok' removed: name*N and the ranges in the components no longer exist (4.0))
  ('comb_too_many_shapes_ok', C, "if (shapes > 1e6) {", "if (shapes > 1e15) {", ['t_functions_random'] + STD),
- ('comb_too_many_strings_ok', C, "> (double)ram_room(sx)) || tot > 2e9;", "> (double)ram_room(sx)) || tot > 2e15;", ['t_functions_random'] + STD),
+ ('comb_too_many_strings_ok', 'mosaic_composite.h', '|| tot > 2e9, forced', '|| tot > 2e15, forced', ['t_functions_random'] + STD),
  # STALE (code moved or rewritten, to be rewritten on the new code): ('comb_estimate_without_separators', C, "            if (g->npc > 1) p *= (double)(cs->nsep + 1);                                        /* one separator per concatenation", "            /* one separator per concatenation", ['t_functions_random'] + STD),
  ('comb_estimate_without_repeats', C, "for (int c = 0; c < g->cp[k]; c++) {", "for (int c = 0; c < (g->cp[k] > 0); c++) {", STD),
  # ('comb_ambiguous_name_ok' removed: two sets with the same name are an error: an ambiguous name can no longer exist)

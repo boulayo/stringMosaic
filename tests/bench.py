@@ -34,7 +34,7 @@ RUNS = int(opt('--runs', 3)); ONLY = (opt('--only') or '').split(','); OUT = opt
 THREADS = opt('--threads', '0')
 # the default folder carries a hash of the code that generates the data (from `rnd = ...` to `build_inputs()`): a change of the generator, so of the format of the data, makes another folder
 _src = open(os.path.abspath(__file__), encoding='utf-8').read(); _gen = _src[_src.index('rnd = random.Random('):_src.index('\nbuild_inputs()\n')]
-DATA = opt('--data', os.path.join(tempfile.gettempdir(), 'bench_stringmosaic_data_' + hashlib.sha1(_gen.encode('utf-8')).hexdigest()[:10]))
+DATA = os.path.abspath(opt('--data', os.path.join(tempfile.gettempdir(), 'bench_stringmosaic_data_' + hashlib.sha1(_gen.encode('utf-8')).hexdigest()[:10])))
 if len(args) != 1: sys.exit(open(os.path.abspath(__file__), encoding='utf-8').read().split('\nimport ')[0].replace('# ', ''))
 TOOL = os.path.abspath(args[0]); os.makedirs(DATA, exist_ok=True)
 def p(name): return os.path.join(DATA, name)
@@ -55,74 +55,48 @@ def words_file(name, n, seed, lo=2, hi=4):
     return write_once(name, mk)
 
 def sets_file(name, body): return write_once(name, lambda fh: fh.write(body))
+def words(r, n, lo=2, hi=4): return '{' + ', '.join(word(r, lo, hi) for _ in range(n)) + '}'
+DECK = '[value] {range(2, 10), J, Q, K, A}\n[suit] {c, d, h, s}\n[hand] pick 5 from cross(value, suit)\n'
+POINTS = 'sum(case value ' + ' '.join('when %s then %s' % (v, v) for v in range(2, 11)) + ' when "J" then 10 when "Q" then 10 when "K" then 10 when "A" then 11 else 0 end)'
 
 # ---- the input files
 def build_inputs():
     r = random.Random(1)
-    s = '# 4.0\n'
-    for i in range(30):
-        s += '[s%d] lowercase uppercase capitalize leet(1)\n' % i + '{' + ', '.join(word(r) for _ in range(6000)) + '}\n' + '\n'
-    sets_file('read_sets.txt', s)
-    s = '# 4.0\n[w] leet(1, 2) only swapcase(1) replace({a => 4, e => 3, o => 0}) insert(1, {!, 1})\n' + '{' + ', '.join(word(r, 2, 3) for _ in range(2000)) + '}\n'
-    sets_file('chain.txt', s)
-    s = '# 4.0\n'
-    for n in 'abc': s += '[%s]\n' % n + '{' + ', '.join(word(r) for _ in range(200)) + '}\n' + '\n'
-    s += '[x] cross(a, b, c)\n[candidate] cross(x)\n'
-    # the three ingredient sets are hidden by the composite
-    sets_file('cross_ram.txt', s)
-    s = '# 4.0\n'
-    for n in 'abcde': s += '[%s]\n' % n + '{' + ', '.join(word(r, 1, 2) for _ in range(9)) + '}\n' + '\n'
-    s += '[p] permute(a, b, c, d, e)\n[candidate] cross(p)\n'
-    sets_file('permute.txt', s)
+    sets_file('read_sets.txt', ''.join('[s%d] %s lowercase uppercase capitalize leet(0, 1)\n' % (i, words(r, 6000)) for i in range(30)) + '[c] cross(%s)\n' % ', '.join('s%d' % i for i in range(30)))
+    sets_file('chain.txt', '[w] %s leet(1, 2) only swapcase(0, 1) replace(0, 1, {a => 4, e => 3, o => 0}) insert(0, 1, {!, 1})\n' % words(r, 2000, 2, 3))
+    sets_file('cross_ram.txt', ''.join('[%s] %s\n' % (n, words(r, 200)) for n in 'abc') + '[x] cross(a, b, c)\n[c2] cross(x)\n')
+    sets_file('permute.txt', ''.join('[%s] %s\n' % (n, words(r, 9, 1, 2)) for n in 'abcde') + '[p] permute(a, b, c, d, e)\n[c2] cross(p)\n')
     f = words_file('words3m.txt', 3000000, 7)
-    sets_file('file_count.txt', '# 4.0\n[w] file(%s)\n' % f)
-    sets_file('file_list.txt', '# 4.0\n[w] capitalize file(%s)\n' % f)
+    sets_file('file_count.txt', '[w] file(%s)\n' % f)
+    sets_file('file_list.txt', '[w] file(%s) capitalize\n' % f)
     def mk_text(fh):
         r2 = random.Random(3); size = 0
         vocab = [word(r2, 1, 3) for _ in range(3000)]
         while size < 4000000:
             line = ' '.join(r2.choice(vocab) for _ in range(r2.randint(6, 14))) + '\n'; fh.write(line); size += len(line)
     t = write_once('text4m.txt', mk_text)
-    sets_file('text_index.txt', '# 4.0\n[k] text(%s, max = 20, min = 6, max_words = 3)\n' % t)
-    deck = '[value] {range(2, 10), J, Q, K, A}\n[suit] {c, d, h, s}\n\n'
-    points = 'case value ' + ' '.join('when %s then %s' % (v, v) for v in range(2, 11)) + ' when "J" then 10 when "Q" then 10 when "K" then 10 when "A" then 11 else 0 end'
-    pick = ('[hand] pick 5 from cross(value, suit)\n  sep {"", "-"}\n  where count(value in {J, Q, K}) >= 1\n  where sum(%s) in {range(30, 45)}\n  where groups(value, 2) >= 1\n'
-            '  where ascending(idx, strict) or count(in {As}) >= 1\n  where count(suit = "h") <= 3\n' % points)
-    sets_file('picks.txt', '# 4.0\n' + deck + pick)
-    s = '# 4.0\n[a]\n' + '{' + ', '.join(word(r) for _ in range(300)) + '}\n' + '\n[b]\n' + '{' + ', '.join(word(r) for _ in range(300)) + '}\n' + '\n[c]\n' + '{' + ', '.join(word(r) for _ in range(300)) + '}\n' + '\n'
-    s += '[t] {1, 2, !, ?}\n\n[candidate] cross(a, b, c)\n  tail {""}\n  tail [t]\n'
-    sets_file('product.txt', s)
-build_inputs()
-# (written after the generating code that names the data folder: adding a case does not make the data of the others be generated again)
-def build_prefix_input():
-    r = random.Random(11)
+    sets_file('text_index.txt', '[k] text(%s, max = 20, min = 6, max_words = 3)\n' % t)
+    sets_file('picks.txt', DECK + '  sep {"", "-"}\n  where count(value in {J, Q, K}) >= 1\n  where %s in {range(30, 45)}\n  where groups(value, 2) >= 1\n'
+              '  where ascending(idx, strict) or count(in {As}) >= 1\n  where count(suit = "h") <= 3\n' % POINTS)
+    sets_file('product.txt', ''.join('[%s] %s\n' % (n, words(r, 300)) for n in 'abc') + '[d] cross(a, b, c)\n  tail {"", 1, 2, !, ?}\n')
     f = words_file('words3k.txt', 3000, 12)
-    sets_file('file_prefix.txt', '# 4.0\n[a]\n' + '{' + ', '.join(word(r) for _ in range(100)) + '}\n' + '\n[f] leet(1, 2) only swapcase(1) file(%s)\n[candidate] cross(a?, f)\n' % f)
-build_prefix_input()
-# the conditions evaluated string after string (they too after the code that names the data folder)
-def build_cond_inputs():
-    r = random.Random(13)
-    sets_file('cond_cross.txt', '# 4.0\n[l] {range(a, z)}\n[w] cross(l, l, l, l, l)\n  where like "ab%" and count(in vowels) = 2\n[candidate] cross(w)\n')
-    s = '# 4.0\n'
-    for n in 'abc': s += '[%s]\n' % n + '{' + ', '.join(word(r) for _ in range(300)) + '}\n' + '\n'
-    s += '[candidate] cross(a, b, c)\n  where a like "%a" or b like "ka%"\n  where c != a and len(c) <= 6\n'
-    sets_file('cond_filters.txt', s)
-    sets_file('cond_lenarg.txt', '# 4.0\n[w] left(len - 2) only right(len / 2 + 1) only\n' + '{' + ', '.join(word(r, 2, 5) for _ in range(600000)) + '}\n')
-    deck = '[value] {range(2, 10), J, Q, K, A}\n[suit] {c, d, h, s}\n\n'
-    points = 'case value ' + ' '.join('when %s then %s' % (v, v) for v in range(2, 11)) + ' when "J" then 10 when "Q" then 10 when "K" then 10 when "A" then 11 else 0 end'
-    sets_file('cond_pick.txt', '# 4.0\n' + deck + '[hand] pick 5 from cross(value, suit)\n  where count(*) <= 2 per suit\n  where sum(%s) in {range(40, 50)}\n  where ascending(idx)\n'
-              '\n' % points)
-build_cond_inputs()
+    sets_file('file_prefix.txt', '[a] %s\n[f] file(%s) leet(1, 2) only swapcase(0, 1)\n[d] cross(a?, f)\n' % (words(r, 100), f))
+    # the conditions evaluated string after string
+    sets_file('cond_cross.txt', '[l] {range(a, z)}\n[w] cross(l, l, l, l, l)\n  where like "ab%" and count(in vowels) = 2\n[d] cross(w)\n')
+    sets_file('cond_filters.txt', ''.join('[%s] %s\n' % (n, words(r, 300)) for n in 'abc') + '[d] cross(a, b, c)\n  where a like "%a" or b like "ka%"\n  where c != a and len(c) <= 6\n')
+    sets_file('cond_lenarg.txt', '[w] %s left(len - 2) only right(len / 2 + 1) only\n' % words(r, 600000, 2, 5))
+    sets_file('cond_pick.txt', DECK + '  where count(*) <= 2 per suit\n  where %s in {range(40, 50)}\n  where ascending(idx)\n' % POINTS)
+build_inputs()
 
-def sh(cmd, **kw):
-    t0 = time.perf_counter()
-    r = subprocess.run(cmd, capture_output=True, text=True, errors='replace', **kw)
-    return time.perf_counter() - t0, r
-def count_fp(r):
-    m = re.search(r'^candidates: (?:about |fewer than )?(\d+)', r.stdout, re.M)
-    return m.group(1) if m else 'rc%d:%s' % (r.returncode, r.stderr.strip()[-80:])
-def list_fp(r):
-    return '%d:%s' % (r.stdout.count('\n'), hashlib.sha1(r.stdout.encode('utf-8', 'surrogateescape')).hexdigest()[:12])
+def sh(cmd):                              # the seconds of the tool alone: its stdout goes into a file, read after the clock stops. An error ends the measures
+    o = p('stdout.txt')
+    with open(o, 'wb') as fh:
+        t0 = time.perf_counter(); r = subprocess.run(cmd, stdout=fh, stderr=subprocess.PIPE); dt = time.perf_counter() - t0
+    if r.returncode: sys.exit('%s: exit code %d\n%s' % (' '.join(cmd), r.returncode, r.stderr.decode('utf-8', 'replace')[-600:]))
+    with open(o, 'rb') as fh: b = fh.read()
+    os.remove(o); return dt, b
+def count_fp(b): return re.search(rb'^candidates: (?:about |fewer than )?(\d+)', b, re.M).group(1).decode()
+def list_fp(b): return '%d:%s' % (b.count(b'\n'), hashlib.sha1(b).hexdigest()[:12])
 Q = ['--quiet']
 def case_count(f, extra=()): return lambda: (lambda t_r: (t_r[0], count_fp(t_r[1])))(sh([TOOL, '--sets', p(f), '--count'] + Q + list(extra)))
 def case_list(f, n, extra=()): return lambda: (lambda t_r: (t_r[0], list_fp(t_r[1])))(sh([TOOL, '--sets', p(f), '--list', str(n)] + Q + list(extra)))
@@ -136,8 +110,7 @@ def case_out(f, threads):                 # every candidate into a file (--out):
     def run():
         o = p('out.txt')
         try:
-            dt, r = sh([TOOL, '--sets', p(f), '--out', o, '--threads', threads] + Q)
-            if r.returncode: return dt, 'rc%d' % r.returncode
+            dt, _ = sh([TOOL, '--sets', p(f), '--out', o, '--threads', threads] + Q)
             n = 0; h = hashlib.sha1()
             with open(o, 'rb') as fh:
                 for b in iter(lambda: fh.read(1 << 22), b''):
@@ -172,11 +145,8 @@ for name, fn in CASES:
     if ONLY != [''] and name not in ONLY: continue
     best = None; fps = set()
     for _ in range(RUNS):
-        out = fn()
-        if out is None: best = None; break
-        dt, fp = out; fps.add(fp)
+        dt, fp = fn(); fps.add(fp)
         best = dt if best is None else min(best, dt)
-    if best is None: print('%-14s %9s' % (name, 'skipped')); continue
     fp = sorted(fps)[0] if len(fps) == 1 else 'UNSTABLE ' + ','.join(sorted(fps))
     if len(fp) > 48: fp = 'h:' + hashlib.sha1(fp.encode()).hexdigest()[:12]
     res[name] = {'seconds': round(best, 3), 'fp': fp}
