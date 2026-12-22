@@ -146,6 +146,7 @@ from any thread.
 
 The work is cut into **units of work**: `view->nunits` of them, numbered from 0. Their number and their size depend only on the sets file and on the memory
 plan, never on the threads, so another run, or another machine, cuts the work in the same way.
+For the sets in memory they are cut on the fixed components of the candidate, or on the floating ones when no component is fixed (a `permute`).
 
 - **One composer per thread.** A context is shared by the threads that compose (after `mosaic_prepare` it is only read); each thread has its own
   composer, and its own cursor of the stream when a set is not in memory. `mosaic_build` and `mosaic_prepare` must not run on the same context at the same time

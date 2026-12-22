@@ -147,6 +147,13 @@ MUT = [
  ('vp1_every_piece_to_the_end', 'mosaic_compose.h', "*e1 = *e0 + P->ch[*d] < n ? *e0 + P->ch[*d] : n;", "*e1 = n;", ['t_list']),
  ('vp1_check_counts_the_whole_slot', 'mosaic_compose.h', "lo = t == k->rt ? k->r0 : 0, hi = t == k->rt ? k->r1 : NEL[si],", "lo = 0, hi = NEL[si],", ['t_count_filters', 't_api']),
  ('left_out_without_the_empty_text', 'mosaic_compose.h', "few = n + np == 0 ? allopt + one_floating", "few = n + np == 0 ? one_floating", ['t_count_filters', 't_api']),
+ # EF11: the units of a candidate with no backbone (mosaic_compose.h: cm_placed, cm_unit, mosaic_compose_unit), their pieces in the walk and in what a check leaves out
+ ('units_floating_position_lost', 'mosaic_compose.h', 'at = e % (n + 1); e /= n + 1;', 'at = 0; e /= n + 1;', ['t_list']),
+ ('units_floating_absent_lost', 'mosaic_compose.h', 'int si = FLOATING[j]; return (REQUIRED[si] ? 0 :', 'int si = FLOATING[j]; return (1 ? 0 :', ['t_list']),
+ ('units_floating_piece_ignored', 'mosaic_compose.h', 'cut = k->rt == MBK + jo, e0 = cut ? k->r0 : 0', 'cut = k->rt == MBK + jo, e0 = 0', ['t_list']),
+ ('units_floating_piece_left_out_whole', 'mosaic_compose.h', 'if (cut) all = ', 'if (0) all = ', ['t_api']),
+ ('units_floating_never_cut', 'mosaic_compose.h', 'm = MBK ? MBK : NFLOATING;', 'm = MBK;', ['t_api']),
+ ('floating_walk_never_stops', 'mosaic_compose.h', 'for (int e = e0; e < e1 && !STOP && !k->stop; e++) {\n        const char *el', 'for (int e = e0; e < e1; e++) {\n        const char *el', ['t_api']),
  # L44 step 2: the bounds of the candidate cut a prefix while the candidates are composed (mosaic_compose.h: cm_prune_*; mosaic_pushdown.h: CombPrune, shared with cross ... where)
  ('prune_bound_off_by_one', 'mosaic_pushdown.h', "if (lo > pr->b[k].hi || hi < pr->b[k].lo) return 0;", "if (lo >= pr->b[k].hi || hi < pr->b[k].lo) return 0;", ['t_list']),
  ('prune_optional_slot_required', 'mosaic_pushdown.h', "        if (opt && opt[i]) mn = 0;\n", "", ['t_list']),

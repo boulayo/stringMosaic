@@ -43,7 +43,7 @@ const char *mosaic_device_source(void);                   /* the decoder, OpenCL
 /* the host's side of a device: what the composer would give it, to check the tasks of a unit against it, and the candidates around the pieces of a task (a candidate that
  * the device found is composed again on the CPU, for mosaic_explain) */
 typedef void (*MosaicPrefixFn)(void *user, const char *const *p, const int *l, int n, const char *sep, int seplen, int first_cell);   /* a prefix of the backbone: n pieces, the separator, the first cell */
-void mosaic_composer_hook(MosaicComposer *k, MosaicPrefixFn hook);    /* the prefixes of the backbone instead of the candidates (NULL: back to the candidates) */
+void mosaic_composer_hook(MosaicComposer *k, MosaicPrefixFn hook);    /* the prefixes of the backbone instead of the candidates (NULL: back to the candidates); without a backbone, one empty prefix for each separator */
 void mosaic_compose_prefix(MosaicComposer *k, const char *const *p, const int *l, int n, const char *sep, int seplen, int first_cell);   /* the floating sets around given pieces of the backbone (l may be NULL) */
 
 #ifdef __cplusplus

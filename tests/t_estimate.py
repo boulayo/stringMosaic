@@ -99,6 +99,9 @@ def stream_count(text, budget='1k'):
 for cond, exact in (('like "%z"', 676), ('like "a%" or like "%z"', 1326)):
     c, r = stream_count('[l] {range(a, z)}\n[w] cross(l, l, l) where(%s)\n' % cond)
     check('a streamed cross(l, l, l) where(%s): estimated %s, exact %d' % (cond, c, exact), c is not None and 0.7 * exact <= c <= 1.4 * exact, (r.stdout[-200:], r.stderr[-200:]))
+# EF11: a permute too big to compose: the sample takes a little of many units, and ends (it once walked all of the only unit)
+c, r = stream_count('[w] permute(%s)\n  where like "%%ab%%"\n' % ', '.join('{%s}' % c for c in 'abcdefghijklmno'), '100'); m = re.search(r'error about (\d+)%', r.stdout + r.stderr); exact = math.factorial(14)
+check('EF11: the estimate of a permute of 15 sets, within 3 times its error of the exact 14!', m and c and abs(c - exact) <= 3 * int(m.group(1)) / 100 * exact, (r.returncode, r.stdout[-200:], r.stderr[-200:]))
 # RV-b: the error declared, recomputed from the rounds that --pick-stats prints (the particles N of each round and the estimates of its 8 replicas): the rounds after the
 # first, weighted by N; the variance of a replica, the larger of that of the replicas and the one measured on their logarithms (e^v - 1, relative: an estimate of a replica
 # is a product, close to lognormal); the variance of the mean grown by Birge's ratio when the means of the rounds (the first too) differ more than their errors say.

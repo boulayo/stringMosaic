@@ -28,11 +28,14 @@ Per decidere basta rispondere con i codici.
 - **Proposta:** `extract(in V)` prende tutti i pezzi di `V`, `drop(in V)` li toglie tutti. `all` sparisce del tutto dal linguaggio.
 - **Raccomando:** sì. Finché non decidi, `= all` resta valido in `extract` e `drop`.
 
-**SL19 · I doppioni di `text(…)`**
-- Quando l'indice di un testo non entra in memoria, il modulo legge le sottostringhe per posizione, e una stringa che compare due volte esce due volte.
-  Avevo proposto un'opzione `distinct = false` per chiederlo apposta.
-- Con SL1 hai deciso di lasciare com'è lo stesso comportamento nei `cross`. La proposta andrebbe nella direzione opposta.
-- **Raccomando:** lasciare `text` com'è, coerente con SL1.
+**SL4c · Un numero calcolato in `extract` e `drop`**
+- Avevi chiesto se con `len` si può estrarre una quantità che dipende dalla lunghezza della parola. Oggi:
+  - **lettere qualsiasi: sì,** con `remove`. `[w] {cane} remove(len / 2) only` dà `ca`, `cn`, `ce`, `an`, `ae`, `ne`;
+  - **lettere di una classe, in proporzione alla classe: sì,** in due passi. `… extract(count(in V) = all) only remove(len / 2) only` tiene prima le vocali e
+    poi ne toglie la metà;
+  - **lettere di una classe, in proporzione alla parola intera: no.** `extract(count(in V) = len / 2)` è un errore, perché lì il numero va scritto.
+- **Proposta:** accettare un calcolo anche lì, come già fanno `left`, `right` e `remove`. Circa 15–20 istruzioni in più (stima).
+- **Raccomando:** sì, per coerenza. Non sostituisce SL4b: `len` è la lunghezza della parola, non il numero delle sue vocali.
 
 **EF8 · Un file come ultimo pezzo di un `cross`**
 - `cross(a, file)` costa 24 ns per candidata; con le stesse parole in memoria 14 ns. Il file arriva una riga alla volta, e per ogni riga si ripete tutto
@@ -40,13 +43,6 @@ Per decidere basta rispondere con i codici.
 - **Proposta:** passare le righe al compositore a blocchi (per esempio 64). Guadagno stimato fino a 1,6 volte, con circa 20 istruzioni in più (stima).
   Cambia l'ordine di `--list`.
 - **Raccomando:** sì, se usi spesso un file grande come ultimo pezzo; altrimenti no.
-
-**EF11 · Un `permute` come candidata usa un thread solo**
-- Le unità di lavoro si tagliano sui pezzi fissi. In un `permute` tutti i pezzi si spostano, quindi l'unità è una: 9 milioni di candidate in 0,19 s, con 1
-  thread come con 4. Per lo stesso motivo una ricerca interrotta riparte da capo.
-- **Proposta:** quando i pezzi fissi non bastano, tagliare le unità anche sugli elementi del primo pezzo mobile. Vale per i thread, per la ripresa e per
-  più macchine. Circa 15–20 istruzioni in più (stima).
-- **Raccomando:** sì.
 
 ---
 
@@ -109,16 +105,23 @@ misura e l'altra questi rapporti si spostano anche del 20–25%: contano gli ord
 | un file dietro un insieme opzionale | 1,20 | 2,34 |
 | lettura di 180 000 parole con quattro funzioni | 1,58 | – |
 | condizioni, `permute`, testi | da 1,02 a 1,08 | da 0,96 a 1,12 |
+| un `permute` come candidata (EF11) | 1,0 | da 2,7 a 4,0 |
+
+**EF11:** in un `permute` tutti i pezzi si spostano, e il lavoro era un'unità sola: un thread, e una ricerca interrotta ripartiva da capo. Ora le unità si
+tagliano anche sui pezzi mobili, quindi valgono i thread, la ripresa e più macchine. L'ordine di `--list` è lo stesso, tranne che con più separatori:
+si alternano a ogni gruppo di candidate, come già in un `cross`.
 
 ### Il codice
 
-- Da 13 642 a 13 047 istruzioni, da 12 446 a 11 957 righe.
+- Da 13 642 a 13 069 istruzioni, da 12 446 a 11 976 righe.
 - **CD1:** un `cross` in memoria lo compone lo stesso codice delle candidate. **CD2:** gli strumenti delle prove sono fuori dalla libreria. **CD7:** tolti i
   resti mai usati.
 - **CD8:** ogni funzione del modulo è eseguita da almeno una prova. Scrivendo queste prove è uscito un difetto vecchio, corretto (sotto).
 
 ### I difetti corretti
 
+- **La stima di `--count` su un `permute` grande** non finiva: 38 secondi con 12 pezzi, senza fine con 15. Il percorso dei pezzi mobili non guardava il segnale
+  di stop. Ora 0,07 secondi, con l'errore dichiarato.
 - **BG1–BG8, BG9b, BG10a–BG10e:** ognuno ha la sua prova in `tests/`.
 - **`sep … at` oltre il 63° punto di unione:** nel `cross` della candidata il separatore spariva in silenzio; ora è l'errore che c'era già negli altri `cross`.
 - **Un pool vuoto** ha un messaggio solo, «'…' has no elements», invece di quattro.
@@ -137,10 +140,16 @@ CD1 ed EF10 sono conclusioni mie, dalle misure che avevi chiesto: se non ti conv
   - toglie circa 75 righe e ne aggiunge circa 40 (stima);
   - il compositore va solo in ordine, mentre il `cross` al volo sa dare l'elemento numero *k*. Senza, le stime di `--count` guarderebbero solo l'inizio
     di ogni unità, e sarebbero sbagliate in silenzio;
-  - un `permute` al volo oggi usa tutti i thread (da 0,68 a 0,18 s con 4); dentro il compositore ne userebbe uno (EF11);
   - il guadagno di velocità sarebbe al più 1,3 volte (stima dalle istruzioni contate): il 60% del lavoro è fuori da quel pezzo.
 
-  Se si fa EF11 cade il terzo punto, e la domanda si può riaprire.
+  Con EF11 è caduto un quarto motivo: un `permute` nel compositore ora userebbe tutti i thread. Resta decisivo il secondo.
+- **EF11, la parte lasciata fuori:** un `cross` con pochissimi elementi fissi e il resto `floating`, come `cross({x}, floating(w))`, resta un'unità sola. Quelle
+  candidate le può comporre la scheda grafica, che riceve i pezzi fissi e fa da sé i mobili: tagliarli darebbe unità diverse fra CPU e GPU. Con un solo
+  pezzo fisso c'è il rimedio: `permute({x}, w)` dà le stesse candidate con tutti i thread.
+- **SL18, `or` dopo una funzione:** in un pick la condizione sugli oggetti si controlla mentre si pesca, prima della funzione; quella sulla stringa dopo. Con `and`
+  ognuna si controlla al suo momento; con `or` bisognerebbe ricordare per ogni stringa da quali oggetti viene. L'errore lo dice, e il rimedio è scrivere il
+  `where` prima della funzione.
+- **SL19, i doppioni di `text(…)`:** restano come sono, come quelli dei `cross` (SL1).
 - **EF9, le funzioni su un file:** il costo è distribuito, e nessun pezzo supera il 10%. Anche togliendo tutta la tabella dei doppioni si guadagna il 3%.
   Un percorso a parte dà 1,4 volte, ma sarebbe una seconda copia delle funzioni.
 - **EF10, la compilazione guidata dai dati (PGO):** da 0 a 18%, di solito dal 5 al 10%, misurata sugli stessi file dell'allenamento, cioè nel caso migliore. Vuole

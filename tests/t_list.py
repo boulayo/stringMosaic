@@ -147,4 +147,16 @@ check('--list: a tab, a control character (C0 and C1) and a backslash are escape
 r = run('[n] {range(1, 70000)}\n[z] {x, y}\n\n[candidate] cross(n, z)'); got = r.stdout.split('\n')[:-1]
 check('VP1: a set of 70000 elements first, walked by the units in pieces: the 140000 candidates once each, in order', r.returncode == 0 and got == ['%d%s' % (i, z) for i in range(1, 70001) for z in 'xy'],
       (r.returncode, len(got), len(set(got)), got[:3], got[-3:]))
+# EF11: no backbone (permute, or every component floating): the units of work are cut on the floating sets, each absent or an element at a position (cm_placed), and a big one is walked in
+# pieces; the order is that of the walk with one thread, whatever the units are: the first set varies slowest, first absent, then each element at each position
+def orders(sets):
+    out = [()]
+    for opt, els in sets: out = [q for p in out for q in ([p] if opt else []) + [p[:i] + (e,) + p[i:] for e in els for i in range(len(p) + 1)]]
+    return [''.join(p) for p in out]
+for name, sets in (('8 sets of one element', [(0, c) for c in 'abcdefgh']), ('6 sets, two of them optional, one of 5 elements', [(0, 'ab'), (1, 'c'), (0, 'defgh'), (1, 'ij'), (0, 'k'), (0, 'l')]),
+                   ('a set of 40000 elements after one of one', [(0, 'x'), (0, [str(i) for i in range(1, 40001)])]), ('an optional set of 40000 elements, then one of one', [(1, [str(i) for i in range(1, 40001)]), (0, 'x')])):
+    txt = ''.join('[s%d] {%s}\n' % (i, 'range(1, 40000)' if len(e) == 40000 else ', '.join(e)) for i, (o, e) in enumerate(sets)); pcs = ['s%d' % i for i in range(len(sets))]
+    for head, one in (('permute', '%s'), ('cross', 'floating(%s)')):
+        r = run(txt + '[candidate] %s(%s)\n' % (head, ', '.join(one % p + '?' * o for p, (o, e) in zip(pcs, sets)))); got = r.stdout.split('\n')[:-1]; exp = orders(sets)
+        check('EF11: %s of %s: the %d candidates in the order of the walk' % (head, name, len(exp)), r.returncode == 0 and got == exp, (r.returncode, len(got), len(exp), got[:3], got[-3:], r.stderr[-200:]))
 print('\n=== %d OK, %d FAIL ===' % (ok, bad)); sys.exit(1 if bad else 0)

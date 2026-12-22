@@ -193,8 +193,10 @@ static void left_out(void) {
     static const struct { const char *text; uint64_t pass; } T[] = {
         { "[a] {p, q}\n[n] {range(1, 70000)}\n[z] {x, y}\n[candidate] cross(a, n, z)\n  where a = \"p\"\n", 140000 },
         { "[a] {x, y}\n[b] {1, 2}\n[candidate] cross(a?, b?)\n  sep {\"\", -}\n  where a = \"x\"\n", 5 },
-        { "[a] {x, y}\n[b] {1, 2}\n[j] {Z}\n[candidate] cross(a?, b?, floating(j?))\n  sep {\"\", -}\n  where b = \"1\"\n", 21 } };
-    for (int i = 0; i < 3; i++) {
+        { "[a] {x, y}\n[b] {1, 2}\n[j] {Z}\n[candidate] cross(a?, b?, floating(j?))\n  sep {\"\", -}\n  where b = \"1\"\n", 21 },
+        { "[a] {p, q}\n[n] {range(1, 70000)}\n[candidate] permute(a?, n?)\n  sep {\"\", -}\n  where a = \"p\"\n", 280001 },          /* (no backbone: the units walk n in pieces) */
+        { "[a] {p, q}\n[n] {range(1, 70000)}\n[candidate] permute(a, n)\n  sep {\"\", -}\n  where a = \"p\"\n", 280000 } };
+    for (int i = 0; i < (int)(sizeof T / sizeof *T); i++) {
         MosaicOptions o; mosaic_options_init(&o); o.sets_text = T[i].text; MosaicCtx *m = mosaic_new(&o); char what[160];
         if (!m || mosaic_build(m) || mosaic_prepare(m, 1)) { CHECK(0, "the sets of the count of what is left out build"); return; }
         inv_pass = inv_skip = 0; MosaicComposer *k = mosaic_composer_new(m, inv_cand, inv_skip_fn, NULL, 0); mosaic_compose_all(k); mosaic_composer_free(k);
@@ -203,6 +205,19 @@ static void left_out(void) {
         CHECK((!T[i].pass || inv_pass == T[i].pass) && inv_pass + inv_skip == (uint64_t)mosaic_count_candidates(m), what);
         mosaic_free(m);
     }
+}
+/* EF11: a candidate with no backbone (permute): its units are cut on the floating sets; the hook gives its only prefix, the empty one, once for each separator; a stop from the callback
+ * ends the walk of the floating sets too */
+static void stop_at_once(void *u, const char *s, int len) { (void)s; (void)len; inv_pass++; mosaic_composer_stop(*(MosaicComposer **)u); }
+static void no_backbone(void) {
+    MosaicOptions o; mosaic_options_init(&o); o.sets_text = "[x] {a}\n[n] {range(1, 40000)}\n[candidate] permute(x, n)\n  sep {\"\", -}\n"; MosaicCtx *m = mosaic_new(&o);
+    if (!m || mosaic_build(m) || mosaic_prepare(m, 1)) { CHECK(0, "the sets of a permute build"); return; }
+    const MosaicView *v = mosaic_view(m); MosaicComposer *k = NULL; k = mosaic_composer_new(m, stop_at_once, NULL, &k, 0);
+    prefixes.n = 0; npfx = 0; mosaic_composer_hook(k, prefix); for (long u = 0; u < v->nunits; u++) mosaic_compose_unit(k, u);
+    CHECK(v->nunits >= 8 && npfx == 2 && !pfx[0].n && !pfx[1].n && pfx[0].first && !pfx[1].first && !strcmp(pfx[1].sep, "-"), "a permute: more than one unit for each separator, one empty prefix for each");
+    mosaic_composer_hook(k, NULL); inv_pass = 0; mosaic_compose_unit(k, 1);
+    CHECK(inv_pass >= 1 && inv_pass <= 2, "mosaic_composer_stop from the callback: the walk of the floating sets ends at the element it is at");
+    mosaic_composer_free(k); mosaic_free(m);
 }
 /* SM-c: every candidate with several threads (mosaic_compose_parallel): whole lines, one block at a time; with 1 thread the order of mosaic_compose_all; fn stops it */
 typedef struct { char *s; size_t n; uint64_t lines, calls; int whole, stop_at; } Lines;
@@ -319,6 +334,6 @@ int main(int argc, char **argv) {
       CHECK(mosaic_new(&o) == NULL, "options not prepared by mosaic_options_init are refused"); }
     CHECK(oom_in_a(0) == 40, "out of memory in mosaic_candidate_ok on A, B made after it: the message and on_oom of A");
     CHECK(oom_in_a(1) == 40, "out of memory in mosaic_render on A, B made after it: the message and on_oom of A");
-    interface(argc > 1 ? argv[1] : "."); explain_and_renders(); left_out(); parallel(); on_request(); hashes();
+    interface(argc > 1 ? argv[1] : "."); explain_and_renders(); left_out(); no_backbone(); parallel(); on_request(); hashes();
     return bad;
 }
