@@ -10,14 +10,14 @@ typedef void (*PeFn)(void *u, const char *s, int len);                     /* a 
 
 /* THE PLAN OF THE ASSEMBLY (cm_prepare) */
 typedef struct {
-    int ndir; int *dir[2];                                   /* the directions and the order of the backbone in each one */
+    int ndir; int *dir[2];                                   /* the directions and the order of the slots in each one: the backbone, then the floating sets */
     int nsep; const char *const *seps; int *seplen;          /* the separators of the cells (with 'sep ... at': one cell per layout, separator and separator of 'at') */
     const char **cseps, **cat; uint64_t *cmask; int np;      /* the cells of the 'sep ... at' lines of the candidate: the separator, that of 'at', the joints that take it (np: the most pieces of a candidate) */
     int *taillen, maxtaillen;                                /* the tails: their lengths, the longest */
     int lfilt, nonascii, lwin, nelen; int **elen;            /* the length window; the elements and their lengths */
     int npc, fww; long double *fw; unsigned char *nok;       /* npc: the conditions of the candidate on the pieces; fw: the placements of the floating sets (fww wide), to count what an early check leaves out; nok[k]: its conditions on n hold with k pieces (NULL: none) */
     struct CombPrune *pr;                                    /* the bounds of the candidate that a prefix of the candidate can already break (mosaic_pushdown.h; NULL: none) */
-    int pk[2], nch[2], ch[2]; long ubase[2], nunits;         /* the units of work: the prefix of the backbone of each direction, the pieces of the next slot each unit of the prefix is cut into (nch of ch elements; 1: none), where its units begin, how many */
+    int pk[2], nch[2], ch[2]; long ubase[2], nunits;         /* the units of work: the slots of the prefix of each direction (of the floating sets when there is no backbone), the pieces of the next slot each unit of the prefix is cut into (nch of ch elements; 1: none), where its units begin, how many */
 } MosaicCompPlan;
 #define CM_SKIP UINT64_MAX                                                  /* a cell of the 'sep ... at' lines of the candidate that gives no candidate of that many pieces */
 typedef struct MosaicCtx {
