@@ -31,7 +31,6 @@ typedef struct HdrCanon {
     unsigned __int128 pk_mask;        /* the sizes of the pick (the bit of each) */
     SepLine *sl; int nsl;             /* the 'sep' of the pick */
     int pf;                           /* the item before: 0 not a function, 1 a function, 2 where (no only after it), 4 only */
-    int pxtr;                         /* where the first extract or drop is written (the place of a message) */
 } HdrCanon;
 typedef struct { int pos, end; char name[16]; char *text; HdrCanon h; } BHid;     /* a hidden set: where it is written, its name, its text (HEADER_TEXT), what it is */
 typedef struct { MosaicCtx *sx; AstTree *t; int line, n0, epos; BHid *hid; int nhid; } HB;   /* a header being built: its tree, the line of the item, the hidden sets numbered before it (n0), the place of an error */
@@ -517,10 +516,10 @@ static int hc_word(HB *H, HdrCanon *o, const HcFn *f, AstNode *nd) {
     if (kw != LXK_CLASSES && hc_names_ok(sx, &g, lineno, w)) goto out;                     /* NAME = value: the names of its row */
     if (f->arg[0] == HA_BODY) {                                                 /* classes(...), units(...), extract(...), drop(...): what is between the brackets, read by part_resolve */
         const char *op = hc_ws(src + nd->pos + nd->n), *ce = src + nd->te - 1, *cs = hc_ws(op + 1); while (ce > cs && lx_space(ce[-1])) ce--;
-        if (ce == cs) { hc_err(sx, lineno, HC_NARGS, w); goto out; }
+        if (ce == cs || (kw != LXK_CLASSES && n > 1)) { hc_err(sx, lineno, HC_NARGS, w); goto out; }
         if (kw == LXK_CLASSES && n) { H->epos = g.nd[0]->pos; hc_err(sx, lineno, LX_SYNTAX); goto out; }                 /* (each class is NAME = condition) */
         if (kw == LXK_UNITS) { char *u = hc_plain(cs, (size_t)(ce - cs)); int empty = !*u; free(u); if (empty) { hc_err(sx, lineno, "units: the separator is empty"); goto out; } }
-        if (f->fl & HF_STEP) { hc_fn(o); if (!o->pxtr) o->pxtr = nd->pos + 1; }   /* extract / drop are functions (a step); classes / units are definitions */
+        if (f->fl & HF_STEP) hc_fn(o);                              /* extract / drop are functions (a step); classes / units are definitions */
         o->pbr = (PBr *)xrealloc(o->pbr, sizeof(PBr) * (size_t)(o->npbr + 1)); PBr *b = &o->pbr[o->npbr++]; b->kind = f->off; b->stage = f->fl & HF_STEP ? o->nsteps - 1 : 0; b->u = (AstUnit){ H->t, kw == LXK_CLASSES ? nd : nd->kid, (int)(cs - src), (int)(ce - src) };   /* (the classes: the call, whose arguments they are) */
         o->pf = f->fl & HF_STEP ? 1 : 0; rc = 0; goto out;
     }
@@ -598,13 +597,6 @@ static int hc_pick(HB *H, HdrCanon *o, AstNode *P) {
     if (!(o->pk_from = hc_setname(H, pool))) return -2;
     o->pk_repl = (P->fl & AF_REPL) != 0; o->pf = 0; return hc_parts(H, P, &o->sl, &o->nsl, NULL, NULL, NULL);
 }
-/* the end of a header: extract and drop need the classes */
-static int hc_end(HB *H, HdrCanon *o) {
-    MosaicCtx *sx = H->sx; int lineno = H->line;
-    int cls = 0; for (int k = 0; k < o->npbr; k++) cls |= o->pbr[k].kind == PK_CLASSES;
-    if (o->pxtr && !cls) { H->epos = o->pxtr - 1; return hc_err(sx, lineno, "extract and drop need classes(...) in the same header"); }
-    return 0;
-}
 /* ---- THE SETS OF THEIR OWN: a set written where a set goes that is not a name is a hidden set <N>, with its own header; its text (HEADER_TEXT) is the text it is written with,
  * the hidden sets inside it replaced by their names */
 static int bh_items(HB *H, AstNode *first, AstNode *stop, HdrCanon *o);
@@ -660,7 +652,6 @@ static int bh_items(HB *H, AstNode *first, AstNode *stop, HdrCanon *o) {
         H->epos = it->pos; H->line = ast_line(H->t, it->pos);
         if (it->kind == AK_WHERE) hc_where(H, o, it); else rc = hc_word(H, o, hc_row(lx_kw(it->s, (size_t)it->n)), it);      /* where, a function, only */
     }
-    if (!rc) rc = hc_end(H, o);
     if (rc) hc_free(o);
     return rc;
 }

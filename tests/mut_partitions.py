@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Usage: python3 tests/mut_partitions.py [number_of_cases] [mutation_name ...]
 # "Test of the tests" for the PARTITIONS (classes(...) as subsets of the pieces, units("-"), extract, drop, substring over the pieces, count(in CLASS)): deliberately breaks, one at a time, the delicate points
-# (membership of the classes, positions and len, ranges, strings as pieces, the separator, the counts 'all' / open / reduced to the element, the search pruning, the identical adjacent pieces, the order of
+# (membership of the classes, positions and len, ranges, strings as pieces, the separator, the counts open / reduced to the element, the search pruning, the identical adjacent pieces, the order of
 # the operations) in a COPY of the module, rebuilds the tool and runs tests/t_classes.py (the random cases against a Python model) and tests/t_partitions.py (the classes written as a partition, each class excluding the previous ones) in quick mode:
 # every mutation must be detected (at least one FAIL). If one survives, the tests have a hole. The mutations are one line long.
 # Mutations that change only the SPEED (the pruning of the search, the skipping of identical pieces) are detected by the speed tests (timeout) of t_partitions.py, not by the results.
@@ -37,7 +37,10 @@ MUT = [
  ('piece_one_byte', C, "if (px_match(s + i, tok, ix, &len) < 0) len = u8_clen((const unsigned char *)s + i, slen - i);", "if (px_match(s + i, tok, ix, &len) < 0) len = 1;"),
  ('count_len_one_less', C, 'px_objects(text, bs, be, un, pc, ps, &z, &e);', 'px_objects(text, bs, be, un, pc, ps, &z, &e); z.n--;'),
  # ('count_continuation_bytes' removed: equivalent. A continuation byte (0x80..0xBF) has u8_clen 1, so the next line already skips it: the guard it mutated was redundant and is gone from the code)
- ('range_of_counts_open', C, "case 2: hi = (long)v; break;", "case 2: hi = (long)v - 1; break;"),
+ ('numbers_of_a_list_one_side', C, "bd_count(op, cls, AO_LE, L->v[L->n - 1], NULL);", ""),
+ ('conditions_on_a_piece_only_the_first', C, "int cls = np ? bd_pclass(B, cj, np, \"\", d) : 0;", "int cls = np ? bd_pclass(B, cj, 1, \"\", d) : 0;"),
+ ('conditions_on_a_piece_ignored', C, "if (np && cls >= 0) bd_count(op, cls, AO_IN, 0, NULL);", ""),
+ ('classes_of_extract_for_the_whole_set', C, "op->def = (PartDef *)xcalloc(1, sizeof *d);\n        if (d) {", "op->def = (PartDef *)xcalloc(1, sizeof *d);\n        if (0) {"),
  ('class_defined_twice', C, "for (int i = 0; i < d->ncls; i++) if (name_eq(d->name[i], w)) return bd_fail(B, k->pos, \"class defined twice: %s\", w);", ""),
  # ---- the application (mosaic_expand.h)
  ('first_class_only', C, 'if (pe_xobj(d->cx[c], &e)) u->mem[k] |= (uint64_t)1 << c; }', 'if (pe_xobj(d->cx[c], &e) && !u->mem[k]) u->mem[k] |= (uint64_t)1 << c; }'),
@@ -59,11 +62,16 @@ MUT = [
  ('full_never_counted', C, "D->cnt[c]++; if (D->cnt[c] == D->khi[c]) D->nfull++; }", "D->cnt[c]++; }"),
  ('class_count_lowest_only', C, "for (int k = 0; k < u.n; k++) for (uint64_t b = u.mem[k]; b; b &= b - 1) cn[__builtin_ctzll(b)]++;", "for (int k = 0; k < u.n; k++) for (uint64_t b = u.mem[k] & -u.mem[k]; b; b &= b - 1) cn[__builtin_ctzll(b)]++;"),
  ('suffix_counts_zero', C, "suf[(size_t)(k + 1) * nc + c] + (int)((u.mem[k] >> c) & 1); }", "suf[(size_t)(k + 1) * nc + c]; }"),
- ('named_only_the_first', C, "for (int q = 0; q < op->ncon; q++) named |= (uint64_t)1 << op->cls[q];", "for (int q = 0; q < 1; q++) named |= (uint64_t)1 << op->cls[q];"),
- ('all_is_not_all', C, "long L = op->all[q] ? cn[c] : op->lo[q], H = op->all[q] ? cn[c] :", "long L = op->lo[q], H = op->all[q] ? cn[c] :"),
- ('open_count_is_zero', C, "(op->hi[q] < 0 ? cn[c] : op->hi[q])", "(op->hi[q] < 0 ? 0 : op->hi[q])"),
- ('drop_as_extract', C, "klo[c] = (int)(cn[c] - H); khi[c] = (int)(cn[c] - L); }", "klo[c] = (int)L; khi[c] = (int)H; }"),
- ('drop_range_swapped', C, "klo[c] = (int)(cn[c] - H); khi[c] = (int)(cn[c] - L); }", "klo[c] = (int)(cn[c] - L); khi[c] = (int)(cn[c] - H); }"),
+ ('named_only_the_first', C, "khi[c] = cn[c]; named |= (uint64_t)1 << c; }", "khi[c] = cn[c]; if (!named) named |= (uint64_t)1 << c; }"),
+ ('every_is_not_every', C, "if (o == AO_IN) L = H;", ""),
+ ('more_than_as_at_least', C, "L = v + (o == AO_GT);", "L = v;"),
+ ('less_than_as_at_most', C, "H = v - (o == AO_LT);", "H = v;"),
+ ('open_count_is_zero', C, "L = 0, H = cn[c];", "L = 0, H = 0;"),
+ ('drop_as_extract', C, "if (op->kind == PK_DROP) { v = cn[c] - L; L = cn[c] - H; H = v; }", ""),
+ ('second_limit_replaces_the_first', C, "if (L > klo[c]) klo[c] = (int)L; if (H < khi[c]) khi[c] = (int)H;", "klo[c] = (int)L; khi[c] = (int)H;"),
+ ('number_of_the_string_ignored', C, "v = C->x ? nx_eval(C->x, s) : C->v,", "v = C->v,"),
+ ('sets_of_the_counts_not_filled', C, "if (op->con[q].x) fx_srefs(sx, op->con[q].x->n, i, 0);", ";"),
+ ('sets_of_extract_not_filled', C, "const PartOp *op = s->pops[k]; fx_srefs_parts(sx, op->def, i);", "const PartOp *op = s->pops[k];"),
  ('always_keep_count', C, "s3[k] = s3[k + 1] + (op->kind == PK_DROP && !(u.mem[k] & named));", "s3[k] = s3[k + 1];"),
  ('operation_loses_the_original', 'mosaic_expand.h', 'if (p->fns->only) { if (!c->arena)', 'if (1) { if (!c->arena)'),
  ('operation_with_only_adds', C, "        if (p->fns->only) { if (!c->arena)", "        if (0) { if (!c->arena)"),                               # H5-u: with only the results take the place of the variants

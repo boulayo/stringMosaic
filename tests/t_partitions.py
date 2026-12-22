@@ -137,15 +137,17 @@ def classes_txt(classes):
         out.append('%s = %s' % (name, e)); prev.append(name)
     out.append('other = not (%s)' % ' or '.join('in ' + p for p in prev))
     return 'classes(%s)' % ', '.join(out)
-def count_txt(c, spec, n_word):
-    if spec[0] == 'all': return 'count(not in %s) = 0' % c if n_word == 'n' else 'count(in %s) = all' % c        # in a where: every piece is of that class
+def count_txt(c, spec):
+    if spec[0] == 'all': return 'count(not in %s) = 0' % c        # in a where: every piece is of that class
     lo, hi = spec
     if hi is None: return 'count(in %s) >= %d' % (c, lo)
     if lo == hi: return 'count(in %s) = %d' % (c, lo)
     return 'count(in %s) >= %d and count(in %s) <= %d' % (c, lo, c, hi)
 def op_txt(kind, cons, classes, sep):
-    if kind == 'filter': return 'where(%s)' % ' and '.join(count_txt(c, sp, 'n') for c, sp in cons)        # filter 'all' = all the pieces of the string are of that class
-    conds = ' and '.join(count_txt(c, sp, 'all') for c, sp in cons)
+    if kind == 'filter': return 'where(%s)' % ' and '.join(count_txt(c, sp) for c, sp in cons)        # filter 'all' = all the pieces of the string are of that class
+    every = ' or '.join('in ' + c for c, sp in cons if sp[0] == 'all'); counts = [count_txt(c, sp) for c, sp in cons if sp[0] != 'all' or kind == 'substring']
+    if kind == 'substring': every = ''
+    conds = ' and '.join((['(%s)' % every if counts else every] if every else []) + counts)
     if kind == 'substring': return 'substring(1, 1000) where(%s)' % conds
     return '%s(%s) only' % ('extract' if kind == 'extract' else 'drop', conds)
 
@@ -186,11 +188,11 @@ hand('example: the same, semicolon and comma interchangeable', '[s] {%s} classes
 hand('example: every substring found really has 7 M and 20 F', '[s] {%s} classes(M = in range(a, d), F = in range(e, i) and not in M) substring(1, 1000) where(count(in M) = 7 and count(in F) = 20)' % D, want)
 check('example: content checked by hand', all(sum(c in 'abcd' for c in x) == 7 and sum(c in 'efghi' for c in x) == 20 for x in want) and all(x in D for x in want))
 hand('suits: extract one red and one black', '[s] {♠♣♥♦} classes(reds = in {♥, ♦}, blacks = in {♠, ♣} and not in reds) extract(count(in reds) = 1 and count(in blacks) = 1) only', {'♠♥', '♠♦', '♣♥', '♣♦'})
-hand('suits: drop all the red ones', '[s] {♠♥♣♦♠} classes(reds = in {♥, ♦}) drop(count(in reds) = all) only', {'♠♣♠'})
+hand('suits: drop all the red ones', '[s] {♠♥♣♦♠} classes(reds = in {♥, ♦}) drop(in reds) only', {'♠♣♠'})
 hand('suits: substrings with one red and two black', '[s] {♠♣♥♦♠} classes(reds = in range(♥, ♦), blacks = in {♠, ♣} and not in reds) substring(1, 1000) where(count(in reds) = 1 and count(in blacks) = 2)', {'♠♣♥'})
 hand('suits: position and character together (and)', '[s] {♠♠♣♠} classes(first = pos = 1, black = (in {♠} and pos % 2 = 0) and not in first) extract(count(in black) = 1 and count(in first) = 1) only', {'♠♠'})
-hand('positions: the first two and the last two', '[s] {abcdef} classes(front = pos >= 1 and pos <= 2, back = (pos >= n - 1 and pos <= n) and not in front) extract(count(in front) = all and count(in back) = all) only', {'abef'})
-hand('positions: odd ones dropped', '[s] {abcdef} classes(d = pos % 2 = 1) drop(count(in d) = all) only', {'bdf'})
+hand('positions: the first two and the last two', '[s] {abcdef} classes(front = pos >= 1 and pos <= 2, back = (pos >= n - 1 and pos <= n) and not in front) extract(in front or in back) only', {'abef'})
+hand('positions: odd ones dropped', '[s] {abcdef} classes(d = pos % 2 = 1) drop(in d) only', {'bdf'})
 hand('positions: open to the right @3..', '[s] {abcde} classes(r = pos >= 3) extract(count(in r) = 2) only', {'cd', 'ce', 'de'})
 hand('strings as pieces: ab and 10 are whole pieces (the longest wins)', '[s] {ab10a} classes(x = in {ab}, y = in {10} and not in x, z = in {a} and not (in x or in y)) extract(count(in x) = 1 and count(in y) = 1) only', {'ab10'})
 hand('strings as pieces: between two that match the longest wins', '[s] {abcab} classes(x = in {ab}, y = in {abc} and not in x) extract(count(in x) = 1 and count(in y) = 1) only', {'abcab'})
@@ -199,7 +201,7 @@ hand('strings as pieces: substrings of pieces', '[s] {ab10ab10} classes(x = in {
 hand('units with a separator: extract two pieces', '[s] {aa-bb-aa-cc} classes(x = in {aa}, y = in {bb} and not in x) units("-") extract(count(in x) = 1 and count(in y) = 1) only', {'aa-bb', 'bb-aa'})
 hand('units with a separator: drop and keep the others', '[s] {aa-bb-aa-cc} classes(x = in {aa}) units("-") drop(count(in x) = 1) only', {'bb-aa-cc', 'aa-bb-cc'})
 hand('units with a separator: substrings keep the separators', '[s] {aa-bb-aa-cc} classes(x = in {aa}) units("-") substring(1, 1000) where(count(in x) = 1)', {'aa', 'aa-bb', 'bb-aa', 'aa-cc', 'bb-aa-cc'})
-hand('units with the special separator \\s (space)', '[s] {a b a c} classes(x = in {a}) units(" ") extract(count(in x) = all) only', {'a a'})
+hand('units with the special separator \\s (space)', '[s] {a b a c} classes(x = in {a}) units(" ") extract(in x) only', {'a a'})
 hand('other: the implicit class', '[s] {abcab} classes(x = in {a}, other = not in x) extract(count(in other) = 2) only', {'bc', 'bb', 'cb'})
 hand('other together with a named class', '[s] {abca} classes(x = in {a}, other = not in x) extract(count(in x) = 1 and count(in other) = 1) only', {'ab', 'ac', 'ba', 'ca'})
 hand('count A..B', '[s] {aaab} classes(x = in {a}) extract(count(in x) in {1, 2}) only', {'a', 'aa'})
@@ -211,17 +213,17 @@ hand('count 0 with a free class: substrings without x', '[s] {aab} classes(x = i
 hand('substrings with no useful constraint (x=0..): all of them', '[s] {ab} classes(x = in {a}) substring(1, 1000) where(count(in x) >= 0)', {'a', 'b', 'ab'})
 hand('classes in order: the first that matches wins', '[s] {ab} classes(x = in range(a, c), y = in {b} and not in x) extract(count(in y) = 1) only', set())
 hand('classes: AND of position and character', '[s] {aba} classes(x = in {a} and pos = 1) extract(count(in x) = 1) only', {'a'})
-hand('classes: a range with accents (è..ì)', '[s] {àèéìò} classes(x = in range(è, ì)) extract(count(in x) = all) only', {'èéì'})
+hand('classes: a range with accents (è..ì)', '[s] {àèéìò} classes(x = in range(è, ì)) extract(in x) only', {'èéì'})
 hand('two operations in a row, in the written order: drop then extract', '[s] {abcc} classes(x = in range(a, b), y = in {c} and not in x) drop(count(in y) = 1) only extract(count(in x) = 1) only', {'a', 'b'})
 hand('two operations in a row, in the written order: extract then drop (the other way gives nothing)', '[s] {abcc} classes(x = in range(a, b), y = in {c} and not in x) extract(count(in x) = 1) only drop(count(in y) = 1) only', set())
 hand('extract and then drop in a row', '[s] {aab} classes(x = in {a}, y = in {b} and not in x) extract(count(in x) = 1 and count(in y) = 1) only drop(count(in x) = 1) only', {'b'})
 hand('order: the position depends on what happened before (reverse extract)', '[s] {ab} classes(p = pos = 1) reverse extract(count(in p) = 1) only', {'a', 'b'})
 hand('order: extract reverse', '[s] {ab} classes(p = pos = 1) extract(count(in p) = 1) only reverse', {'a'})
-hand('order: drop then substrings (concatenated)', '[s] {abcbab} classes(x = in {a}, y = in {b} and not in x) drop(count(in x) = all) only substring(1, 1000) where(count(in y) = 2)', {'bcb', 'cbb', 'bb'})
+hand('order: drop then substrings (concatenated)', '[s] {abcbab} classes(x = in {a}, y = in {b} and not in x) drop(in x) only substring(1, 1000) where(count(in y) = 2)', {'bcb', 'cbb', 'bb'})
 hand('replace first, then the partition', '[s] {xa} replace({x => a}) classes(M = in {a}) extract(count(in M) = 2) only', {'aa'})
 hand('remove after the partition', '[s] {aab} classes(x = in {a}) extract(count(in x) = 2) only remove(0, 1)', {'aa', 'a'})
 hand('case after the partition', '[s] {ab} classes(x = in {a}) extract(count(in x) = 1) only lowercase uppercase', {'a', 'A'})
-hand('the partition after another step works on everything', '[s] {ab} lowercase uppercase classes(u = in range(A, Z)) drop(count(in u) = all) only', {'ab'} | set())
+hand('the partition after another step works on everything', '[s] {ab} lowercase uppercase classes(u = in range(A, Z)) drop(in u) only', {'ab'} | set())
 hand('several elements in the same set', '[s] {aab, ba, bb} classes(x = in {a}) extract(count(in x) = 1) only', {'a'})
 hand('a set without the function does not change', '[s] {aab, ba} classes(x = in {a})', {'aab', 'ba'})
 hand('classes defined in two lists of the same set', '[s] {ab} classes(x = in {a}, y = in {b} and not in x) extract(count(in x) = 1 and count(in y) = 1) only', {'ab'})
@@ -289,14 +291,12 @@ def watch_warning(text, timeout=60):                                      # laun
     pr.kill(); pr.wait(); return out
 import random as _random
 _r = _random.Random(3)
-hand('a range with accented ends in quotes (range("à", "è"))', '[s] {àbéè} classes(M = in range("à", "è")) extract(count(in M) = all) only', {'àè'})
+hand('a range with accented ends in quotes (range("à", "è"))', '[s] {àbéè} classes(M = in range("à", "è")) extract(in M) only', {'àè'})
 r = run_sets('[s] {ab} classes(x = in {a}}) extract(count(in x) = 1) only\n')
 check('one } too many before a keyword: a clear error, no control bytes in the message', sane(r) and r.returncode != 0 and "line 1, column 28: syntax error" in r.stderr and '\x02' not in r.stderr, repr(r.stderr[-200:]))
 # errors
-err('error: extract without classes', '[s] {ab} extract(count(in x) = 1) only', 'extract and drop need classes(...) in the same header')
-err('error: an undefined class', '[s] {ab} classes(x = in {a}) extract(count(in y) = 1) only', 'the class is not defined')
+err('error: an undefined class', '[s] {ab} classes(x = in {a}) extract(count(in y) = 1) only', 'is not a set or a class defined before')
 err('error: a class defined twice', '[s] {ab} classes(x = in {a}, x = in {b} and not in x) extract(count(in x) = 1) only', 'defined twice')
-err('error: the same class twice in the count', '[s] {ab} classes(x = in {a}) extract(count(in x) = 1 and count(in x) = 2) only', 'can never hold together')
 hand('one comma too many between the entries is not an error', '[s] {abc} classes(x = in {a, b}) extract(count(in x) = 1) only', {'a', 'b'})
 err('error: units with an empty separator', '[s] {ab} classes(x = in {a}) units("") extract(count(in x) = 1) only', 'the separator is empty')
 
@@ -392,9 +392,9 @@ if nf == 0: check('random: %d cases (RAM and file) equal to the reference' % N, 
 # ------------------------------------------------------------------------------------------------ 3. sizes and robustness
 big = 'ab' * 400
 if not QUICK:
-    r = run_sets('[s] {%s} classes(x = in {a}) extract(count(in x) = all) only' % big)
+    r = run_sets('[s] {%s} classes(x = in {a}) extract(in x) only' % big)
     check('extract all the 400 on a string of 800 (a single variant)', sane(r) and got(r) == ['a' * 400])
-    r = run_sets('[s] {%s} classes(x = in {a}) drop(count(in x) = all) only' % big)
+    r = run_sets('[s] {%s} classes(x = in {a}) drop(in x) only' % big)
     check('drop all the 400 on a string of 800', sane(r) and got(r) == ['b' * 400])
     r = run_sets('[s] {%s} classes(x = in {a}, y = in {b} and not in x) substring(1, 1000) where(count(in x) = 100 and count(in y) = 100)' % big)
     check('substrings with 100 and 100 on a string of 800 (101 windows of equal length, all distinct)', sane(r) and len(got(r)) == 2 and all(len(x) in (199, 200, 200, 201) for x in got(r)), (len(got(r)), r.stderr[-200:]))

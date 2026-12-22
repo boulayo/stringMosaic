@@ -78,7 +78,7 @@ MUT = [
  ('nested_tail_not_written', 'mosaic_composite.h', 'g->tail ? g->tail : ""; size_t', '""; size_t', ['t_syntax']),
  ('nested_directions_both_one_order', C, '(long double)(cs->dir == 2 && g->npc - g->nf > 1 ? 2 : 1)', '(long double)1', ['t_syntax']),
  ('candidate_columns_every_set', 'mosaic_combread.h', "if (t && t[0] != '<') cs->it[2 + sx->lw_ord[q]].tok = xstrdup(t);", "if (t && t[0] != '<') cs->it[2 + sx->lw_ord[q]].tok = xstrdup(t); for (int i = 0; i < NSETS; i++) if (!cs->it[2 + i].tok && SETNAME[i][0] != '<') cs->it[2 + i].tok = xstrdup(SETNAME[i]);", ['t_syntax', 't_filters_pieces']),
- ('unit_prefix_first_slot_first', C, 'for (int t = P->pk[*d] - 1; t >= 0; t--) { int si = P->dir[*d][t], radix', 'for (int t = 0; t < P->pk[*d]; t++) { int si = P->dir[*d][t], radix', ['t_examples', 't_alt_stream']),   # L44-i: the last set varies first
+ ('unit_prefix_first_slot_first', C, 'for (int t = pk - 1; MBK && t >= 0; t--) { int radix', 'for (int t = 0; MBK && t < pk; t++) { int radix', ['t_examples', 't_alt_stream']),   # L44-i: the last set varies first
  ('candidate_repeated_component_not_copied', C, 'cp[k] = j < 0 || cs->it[k].hi > 1 ||', 'cp[k] = j < 0 ||', ['t_syntax'] + STD),
  # L44 4b: the conditions of a cross and of the candidate split by column with one rule
  # (mosaic_combread.h: comb_split): a conjunct on two columns is checked on the concatenation, one on a column and on the whole text where the pieces are not at hand is an error
@@ -96,7 +96,7 @@ MUT = [
  ('m3a_one_piece_with_a_separator', 'mosaic_compose.h', 'k->cv[0] = np > 1 && k->ex_sep >= 0 &&', 'k->cv[0] = k->ex_sep >= 0 &&', ['t_filters_pieces']),
  ('m3a_tail_of_the_first', 'mosaic_compose.h', 'k->cv[1] = TAILS[k->ex_tail];', 'k->cv[1] = TAILS[0];', ['t_filters_pieces']),
  # ---- B4b-6: a function can give the empty text (mosaic_expand.h: exp_add_x), a length computed to 0 is the empty text (mosaic_steps.h: fx_resolve; mosaic_onefn.h: fn_apply)
- ('b4b6_the_empty_text_dropped', 'mosaic_expand.h', "1 = new, 0 = already present. It no longer has a cap: it grows as long as there is memory (if it runs out, a clear error) */\n", "1 = new, 0 = already present. It no longer has a cap: it grows as long as there is memory (if it runs out, a clear error) */\n    if (!s[0]) return 0;\n", ['t_syntax'] + STD),
+ ('b4b6_the_empty_text_dropped', 'mosaic_expand.h', "1 = new, 0 = already present. It grows as long as there is memory (if it runs out, a clear error) */\n", "1 = new, 0 = already present. It grows as long as there is memory (if it runs out, a clear error) */\n    if (!s[0]) return 0;\n", ['t_syntax'] + STD),
  ('b4b6_left_of_zero_as_it_is', 'mosaic_onefn.h', 'if (a < 0) a += n;', 'if (a <= 0) a += n;', ['t_lenargs', 't_examples']),
  ('b4b6_left_of_the_empty_text_nothing', 'mosaic_functions.h', 'hi = fn_len(x->mx, L); ', 'hi = L < 1 ? -1 : fn_len(x->mx, L); ', ['t_lenargs', 't_examples', 't_syntax']),
  # D10-b: the number options of the tool and of the program, read by one reader of the module (mosaic_countf.h: mosaic_read_number)

@@ -46,7 +46,7 @@ static const char *hc_ws(const char *p) { while (*p == ' ' || *p == '\t') p++; r
 #define LW_C (LW_COND)
 #define LW_R (LW_COND | LW_RES)
 #define LX_WORDS(X) \
-    X(ABS, "abs", LW_C) X(ADJACENT, "adjacent", LW_C | LW_AGG) X(ALL, "all", LW_C) X(AND, "and", LW_R) \
+    X(ABS, "abs", LW_C) X(ADJACENT, "adjacent", LW_C | LW_AGG) X(AND, "and", LW_R) \
     X(ASCENDING, "ascending", LW_C | LW_AGG) X(AT, "at", 0) X(BOTH, "both", 0) \
     X(BYTES, "bytes", LW_C | LW_SPROP) X(CAPITALIZE, "capitalize", 0) X(CASE, "case", LW_R) X(CHANGE, "change", 0) X(CIRCULAR, "circular", LW_C) X(CLASSES, "classes", 0) \
     X(COUNT, "count", LW_C | LW_AGG) X(CROSS, "cross", 0) \

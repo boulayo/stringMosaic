@@ -4,7 +4,8 @@
 #  - the table of docs/INTEGRATION.md that lists the fields of MosaicOptions has exactly its fields, the paragraph on MosaicView names exactly the fields of
 #    the view, and the section on the device names only fields of MosaicDevicePlan;
 #  - every name of the interface that a document or a comment of the module writes (mosaic_*, Mosaic*, MOSAIC_*, and Struct.field) exists today;
-#  - the guide names the version of stringmosaic.h, which is also the version of the language (Y11).
+#  - the guide names the version of stringmosaic.h, which is also the version of the language (Y11);
+#  - the documents describe what there is: no other version, nothing that was, changed or is converted.
 import glob, os, re, sys
 MOD = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ok = bad = 0
@@ -44,4 +45,10 @@ for doc in (os.path.join('docs', 'INTEGRATION.md'),):
 # Y11: one version, of the module and of the language: the guide names the version of stringmosaic.h
 V = re.search(r'#define STRINGMOSAIC_VERSION "([\d.]+)"', PUBLIC[0]).group(1)
 check('docs/LANGUAGE.md names the version of the module, %s' % V, ('as StringMosaic **%s** reads it' % V) in DOCS[os.path.join('docs', 'LANGUAGE.md')])
+PAST = re.compile(r'\b0\.\d+\.\d+\b|\b(?:formerly|previously|deprecated|legacy|changelog|convert_sets|used to be|in the past|is gone)\b|\b(?:older|newer|previous|earlier|old|new) (?:version|syntax|form|language|notation)s?\b'
+                  r'|\b(?:has|have|was|were) (?:been )?(?:renamed|replaced by|dropped|introduced)\b|\b(?:since|from|until|before|for) version 0|\b(?:versione|sintassi) (?:precedente|vecchia)\b|\bnon (?:c\'è|esiste) più\b', re.I)
+for name, text in DOCS.items():
+    if not name.endswith('.md'): continue
+    past = ['%d: %s' % (text.count('\n', 0, m.start()) + 1, m.group(0)) for m in PAST.finditer(text) if m.group(0) != V]
+    check('%s: it describes what there is, not what there was' % name, not past, past)
 print('\n=== %d OK, %d FAIL ===' % (ok, bad)); sys.exit(1 if bad else 0)

@@ -731,11 +731,13 @@ static int bd_count_pairs(BindCx *B, BCall *c, const char *fn, AstNode *n) {
     if (cd->bt != T_B) return bd_fail(B, cd->pos, "%s(): a condition on the two items is expected", fn);
     c->cond = cd; return 0;
 }
+/* the condition of count(*): every piece */
+static AstNode *bd_every(BindCx *B, const AstNode *n) { AstNode *p = (AstNode *)ast_alloc(B->t, sizeof *p); memset(p, 0, sizeof *p); p->kind = AK_BOOL; p->fl = AF_TRUE; p->pos = n->pos; return p; }
 /* count(P) of the text of the object; count(COLUMN, P) under a cross: P is a condition on a piece (an object of the pool of the texts), which sees the classes of the set */
 BD_DEEP int bd_tcount(BindCx *B, BCall *c, AstNode *n) {
     MosaicCtx *sx = B->sx; int na = bd_nkids(n); AstNode *p = n->kid;
     n->bw = 0;
-    if (!na) { p = n->kid = (AstNode *)ast_alloc(B->t, sizeof *p); memset(p, 0, sizeof *p); p->kind = AK_BOOL; p->fl = AF_TRUE; p->pos = n->pos; }                /* count(*): every piece */
+    if (!na) p = n->kid = bd_every(B, n);                                                      /* count(*): every piece */
     else if (na == 2 && B->D->strmode && B->colcs && (p->kind == AK_NAME || p->kind == AK_QNAME)) {                          /* count(COLUMN, in CLASS): the characters of one piece */
         const char *w = bd_text(B, p); int nk, k = bd_column(B, w, p->kind == AK_NAME ? bd_kw(B, w) : 0, &nk);
         if (k < 0) return bd_fail(B, p->pos, "count(%s, ...): '%s' is not a column of the cross", w, w);
@@ -1148,69 +1150,32 @@ static XN *bd_cut_line(MosaicCtx *sx, const PePick *E, const AstUnit *u) {
     XN *x = bd_cut(&B, u->n, E == NULL); if (!x) bd_report(sx, &B, NULL, NULL);
     return x;
 }
+static int pd_add(PartDef *d, const char *name, XN *x) {
+    d->name = (char **)xrealloc(d->name, sizeof(char *) * (size_t)(d->ncls + 1)); d->cx = (XN **)xrealloc(d->cx, sizeof(XN *) * (size_t)(d->ncls + 1));
+    d->name[d->ncls] = xstrdup(name); d->cx[d->ncls] = x; return d->ncls++;
+}
+/* a class of d: the pieces where the n conditions c hold (one after the other, joined with 'and'); its number, or -1 with the error. Without a name (extract, drop) the class it names, if it is one */
+static int bd_pclass(BindCx *B, AstNode *const *c, int n, const char *name, PartDef *d) {
+    const char *nm = !*name && n == 1 && c[0]->kind == AK_IN && (c[0]->fl & (AF_IMPLIED | AF_NOT)) == AF_IMPLIED && (c[0]->kid->kind == AK_NAME || c[0]->kid->kind == AK_QNAME) ? bd_text(B, c[0]->kid) : NULL;
+    for (int i = 0; nm && i < d->ncls; i++) if (name_eq(d->name[i], nm)) return i;
+    if (d->ncls >= 63) return bd_fail(B, c[0]->pos, "at most 63 classes");
+    XN *x = NULL; int lv = B->lvl; B->lvl = LVL_PIECE; B->pd = d;
+    for (int i = 0; i < n; i++) { XN *y = bd_piece(B, c[i]) ? NULL : bd_lower(B, c[i]); if (!y) return -1; x = x ? pe_bin(B->sx, X_AND, T_B, x, y) : y; }
+    B->lvl = lv; return pd_add(d, name, x);
+}
 /* CLASSES(NAME = expression, ...): the classes of the set cur (the arguments of the call c, NAME = value as in every call), added to d (a class can name the ones before it).
  * 0, or -1 with the error */
 static int bd_classes(BindCx *B, AstNode *c, PartDef *d) {
     for (AstNode *k = c->kid; k; k = k->next) {
-        AstNode *x = k->kid; const char *w = k->s; int nw = *w == '[' ? ast_qtrim(k, &w) : k->n; w = bd_dup(B, w, (size_t)nw);
+        const char *w = k->s; int nw = *w == '[' ? ast_qtrim(k, &w) : k->n; w = bd_dup(B, w, (size_t)nw);
         for (int i = 0; i < d->ncls; i++) if (name_eq(d->name[i], w)) return bd_fail(B, k->pos, "class defined twice: %s", w);
-        if (d->ncls >= 63) return bd_fail(B, k->pos, "at most 63 classes");
-        B->pd = d; if (bd_piece(B, x)) return -1;
-        XN *cx = bd_lower(B, x); if (!cx) return -1;
-        d->name = (char **)xrealloc(d->name, sizeof(char *) * (size_t)(d->ncls + 1)); d->cx = (XN **)xrealloc(d->cx, sizeof(XN *) * (size_t)(d->ncls + 1));
-        d->name[d->ncls] = xstrdup(w); d->cx[d->ncls++] = cx;
+        if (bd_pclass(B, &k->kid, 1, w, d) < 0) return -1;
     }
     return 0;
 }
 static int bd_classes_line(MosaicCtx *sx, int cur, PartDef *d, const AstUnit *u) {
     fxw_init(sx); BindCx B; bd_init(&B, sx, u->t, FXW_D, NULL, LVL_PIECE, cur + 1, NULL);
     return bd_classes(&B, u->n, d) ? bd_report(sx, &B, NULL, "classes: ") : 0;
-}
-/* THE COUNTS OF EXTRACT AND DROP: count(in CLASS) compared with a number (= >= > <= <), = all, in {consecutive numbers}, joined with 'and' (two limits of a class add up) */
-static int bd_counts(BindCx *B, AstNode *root, const PartDef *d, PartOp *op) {
-    int nc = bd_conj(root, NULL, 0, 0); AstNode **cj = (AstNode **)ast_alloc(B->t, sizeof(AstNode *) * (size_t)nc); bd_conj(root, cj, 0, nc);
-    for (int i = 0; i < nc; i++) {
-        AstNode *c = cj[i], *l = c->kind == AK_BIN || (c->kind == AK_IN && !(c->fl & AF_IMPLIED)) ? c->kid : NULL, *r = l ? l->next : NULL;
-        AstNode *a = l && l->kind == AK_CALL && bd_nkids(l) == 1 && l->kid->kind == AK_IN && (l->kid->fl & AF_IMPLIED) ? l->kid->kid : NULL;     /* count(in CLASS) */
-        if (c->fl & AF_PAREN || !a || (l->fl & AF_PAREN) || bd_kw(B, bd_dup(B, l->s, (size_t)l->n)) != LXK_COUNT || (a->kind != AK_NAME && a->kind != AK_QNAME))
-            return bd_syntax(B, c->pos);                                                          /* (count(in CLASS) compared with a number is the form of each part) */
-        const char *nm = bd_text(B, a);
-        int ci = -1; for (int k = 0; k < d->ncls; k++) if (name_eq(d->name[k], nm)) ci = k;
-        if (ci < 0) return bd_fail(B, a->pos, "the class is not defined in 'classes(...)': %s", nm);
-        int dup = -1; for (int k = 0; k < op->ncon; k++) if (op->cls[k] == ci) dup = k;
-        long lo = 0, hi = -1; int all = 0;
-        if (c->kind == AK_IN) {
-            if (c->fl & AF_NOT) return bd_syntax(B, c->pos);
-            BList *L = NULL;
-            if (r->kind != AK_LIST || bd_codes(B, r, &L) || !L->n || L->v[0] < 0) { B->bad = 0; return bd_fail(B, r->pos, "count(in CLASS) in: a list of numbers is expected: %s", nm); }
-            if (L->v[L->n - 1] - L->v[0] + 1 != L->n) return bd_fail(B, r->pos, "count(in CLASS) in {...}: the numbers must be consecutive: %s", nm);
-            lo = (long)L->v[0]; hi = (long)L->v[L->n - 1];
-        } else {
-            int o = c->op == AO_EQ ? 0 : c->op == AO_GE ? 1 : c->op == AO_LE ? 2 : c->op == AO_GT ? 3 : c->op == AO_LT ? 4 : -1;
-            if (o < 0) return bd_syntax(B, (int)(c->s - B->t->src));
-            long long v;
-            if (o == 0 && r->kind == AK_NAME && bd_kw(B, bd_text(B, r)) == LXK_ALL) all = 1;
-            else if (ast_const(r, &v) && v >= 0 && v <= INT_MAX) {
-                switch (o) { case 0: lo = hi = (long)v; break; case 1: lo = (long)v; break; case 2: hi = (long)v; break; case 3: lo = (long)v + 1; break; default: if (v == 0) return bd_fail(B, r->pos, "count(in CLASS) < 0 can never hold: %s", nm); hi = (long)v - 1; break; }
-            } else return bd_fail(B, r->pos, "count(in CLASS) is compared with a number: %s", nm);
-        }
-        if (dup >= 0) {
-            if (all || op->all[dup]) return bd_fail(B, c->pos, "count(in CLASS) = all cannot be combined with another limit of the same class: %s", nm);
-            if (lo > op->lo[dup]) op->lo[dup] = lo;
-            if (hi >= 0 && (op->hi[dup] < 0 || hi < op->hi[dup])) op->hi[dup] = hi;
-            if (op->hi[dup] >= 0 && op->lo[dup] > op->hi[dup]) return bd_fail(B, c->pos, "the limits of this class can never hold together: %s", nm);
-            continue;
-        }
-        op->cls = (int *)xrealloc(op->cls, sizeof(int) * (size_t)(op->ncon + 1)); op->lo = (long *)xrealloc(op->lo, sizeof(long) * (size_t)(op->ncon + 1));
-        op->hi = (long *)xrealloc(op->hi, sizeof(long) * (size_t)(op->ncon + 1)); op->all = (int *)xrealloc(op->all, sizeof(int) * (size_t)(op->ncon + 1));
-        op->cls[op->ncon] = ci; op->lo[op->ncon] = lo; op->hi[op->ncon] = hi; op->all[op->ncon] = all; op->ncon++;
-    }
-    return 0;
-}
-static int bd_counts_line(MosaicCtx *sx, PartOp *op, const PartDef *d, const AstUnit *u) {
-    fxw_init(sx); BindCx B; bd_init(&B, sx, u->t, FXW_D, NULL, LVL_PIECE, 0, NULL);
-    if (u->n->xerr) bd_syntax(&B, u->n->xpos);                                  /* (extract(count(in V) == 1 && ...): the error of its text read alone) */
-    return B.bad || bd_counts(&B, u->n, d, op) ? bd_report(sx, &B, NULL, NULL) : 0;
 }
 /* A NUMERIC ARGUMENT of a function: a number on the text of the element (len, bytes, count(...), numbers, + - * / %) */
 static NumX *bd_numx(BindCx *B, AstNode *root) {
@@ -1223,6 +1188,38 @@ static NumX *bd_numx(BindCx *B, AstNode *root) {
     XN *n = bd_lower(B, root); if (!n) return NULL;
     NumX *x = (NumX *)xcalloc(1, sizeof *x); x->n = n; x->D = B->D;
     return x;
+}
+/* EXTRACT AND DROP: conditions joined with 'and'. Those on a piece (in V, not in V, pos = 1...) hold together, and take every piece where they do; count(CONDITION ON A PIECE) compared
+ * with a number of the element (= >= > <= <), or in {consecutive numbers}, says how many of those pieces are taken. A condition on a piece is a class with no name */
+static void bd_count(PartOp *op, int cls, int o, long long v, NumX *x) { op->con = (PartCon *)xrealloc(op->con, sizeof *op->con * (size_t)(op->ncon + 1)); op->con[op->ncon++] = (PartCon){ cls, o, v, x }; }
+static int bd_counts(BindCx *B, AstNode *root, PartOp *op) {
+    PartDef *d = op->def; int nc = bd_conj(root, NULL, 0, 0), np = 0; AstNode **cj = (AstNode **)ast_alloc(B->t, sizeof(AstNode *) * (size_t)nc); bd_conj(root, cj, 0, nc);
+    for (int i = 0; i < nc; i++) {
+        AstNode *c = cj[i], *l = ap_is_test(c) && !(c->fl & AF_IMPLIED) ? c->kid : NULL, *r = l ? l->next : NULL;
+        if (!l || l->kind != AK_CALL || bd_kw(B, bd_dup(B, l->s, (size_t)l->n)) != LXK_COUNT) { cj[np++] = c; continue; }
+        if (!l->kid) l->kid = bd_every(B, l);
+        if (l->kid->next) return bd_fail(B, l->kid->next->pos, "count(): too many arguments");
+        int cls = bd_pclass(B, &l->kid, 1, "", d); if (cls < 0) return -1;
+        if (c->kind == AK_IN) {
+            BList *L = NULL;
+            if (c->fl & AF_NOT) return bd_syntax(B, c->pos);
+            if (r->kind != AK_LIST || bd_codes(B, r, &L) || !L->n) { B->bad = 0; return bd_fail(B, r->pos, "count(...) in: a list of numbers is expected"); }
+            if (L->v[L->n - 1] - L->v[0] + 1 != L->n) return bd_fail(B, r->pos, "count(...) in {...}: the numbers must be consecutive");
+            bd_count(op, cls, AO_GE, L->v[0], NULL); bd_count(op, cls, AO_LE, L->v[L->n - 1], NULL);
+        } else {
+            long long v = 0; NumX *x = NULL; int lv = B->lvl; B->lvl = LVL_OBJ;
+            if (c->kind != AK_BIN || c->op == AO_NE) return bd_syntax(B, c->kind == AK_BIN ? (int)(c->s - B->t->src) : c->pos);
+            if (!ast_const(r, &v) && !(x = bd_numx(B, r))) return -1;
+            B->lvl = lv; bd_count(op, cls, c->op, v > INT_MAX ? INT_MAX : v < -INT_MAX ? -INT_MAX : v, x);
+        }
+    }
+    int cls = np ? bd_pclass(B, cj, np, "", d) : 0; if (np && cls >= 0) bd_count(op, cls, AO_IN, 0, NULL);
+    return cls < 0 ? -1 : 0;
+}
+static int bd_counts_line(MosaicCtx *sx, int cur, PartOp *op, const AstUnit *u) {
+    fxw_init(sx); BindCx B; bd_init(&B, sx, u->t, FXW_D, NULL, LVL_PIECE, cur + 1, NULL);
+    if (u->n->xerr) bd_syntax(&B, u->n->xpos);                                  /* (extract(count(in V) == 1 && ...): the error of its text read alone) */
+    return B.bad || bd_counts(&B, u->n, op) ? bd_report(sx, &B, NULL, NULL) : 0;
 }
 /* the numeric argument u of a function of the set cur (-1: none) or of a chain (head: the beginning of its messages, what: the section); NULL after the error */
 static NumX *bd_numx_line(MosaicCtx *sx, const AstUnit *u, int cur, const char *head, const char *what) {

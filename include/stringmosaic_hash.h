@@ -247,7 +247,7 @@ static int mh_hex(const uint8_t *d, int dl, char *hx) {
     hx[2 * dl] = 0; return 2 * dl;
 }
 /* the lowercase hexadecimal digest of s with the hash kind (1 sha256, 2 md5, 3 sha1, 4 sha512: MOSAIC_HASH_* of stringmosaic.h) into hx (at least 129 bytes), with the compressions of c; returns the length */
-static int mosaic_hash_hex(const MhCpu *c, int kind, const char *s, size_t n, char *hx) {
+static inline int mosaic_hash_hex(const MhCpu *c, int kind, const char *s, size_t n, char *hx) {
     uint8_t d[64]; int dl;
     switch (kind) {
     case 2:  mh_md5((const uint8_t *)s, n, d); dl = 16; break;

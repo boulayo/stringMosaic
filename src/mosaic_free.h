@@ -68,16 +68,12 @@ static void rel_stepfns(PtrSet *s, StepFns *x) {
     if (x->one.op == MOSAIC_RS_REPLACE) rel_replacelist(s, (ReplaceList *)x->one.code);
     free(x);
 }
-static void rel_partop(PtrSet *s, PartOp *o) {
-    if (!o || !ps_new(s, o)) return;
-    rel_free(s, o->cls); rel_free(s, o->lo); rel_free(s, o->hi); rel_free(s, o->all); free(o);
-}
 /* a chain of steps (Step): the functions, the tables of replace and the extract/drop operations of every step */
 static void rel_steps(PtrSet *s, Step *p) {
     while (p) {
         Step *nx = (Step *)p->next;
         rel_replacelist(s, (ReplaceList *)p->rl);
-        for (int k = 0; k < p->npops; k++) rel_partop(s, (PartOp *)p->pops[k]);
+        for (int k = 0; k < p->npops; k++) if (ps_new(s, p->pops[k])) partop_free((PartOp *)p->pops[k]);
         rel_free(s, (void *)p->pops); rel_stepfns(s, (StepFns *)p->fns);
         rel_free(s, p); p = nx;
     }
@@ -89,11 +85,6 @@ static void rel_comb(PtrSet *s, CombSpec *c) {
     for (int k = 0; k < c->nsl + c->ntl; k++) { SepLine *l = k < c->nsl ? &c->sl[k] : &c->tl[k - c->nsl]; rel_strs(s, l->v, l->n); rel_free(s, l->name); }
     rel_free(s, c->sl); rel_free(s, c->tl);
     rel_free(s, c->it); rel_strs(s, c->sep, c->nsep); rel_strs(s, c->tail, c->ntail); rel_strs(s, c->atsep, c->natsep); rel_free(s, c->atu); rel_free(s, c->atx); rel_stepfns(s, c->wstep); rel_stepfns(s, c->wcols); free(c);
-}
-static void rel_partdef(PtrSet *s, PartDef *d) {
-    if (!d || !ps_new(s, d)) return;
-    for (int c = 0; c < d->ncls; c++) rel_free(s, d->name[c]);                       /* (the conditions of the classes are nodes of the context) */
-    rel_free(s, d->name); rel_free(s, d->cx); rel_free(s, d->sep); rel_strs(s, d->tok, d->ntok); rel_free(s, d->ix); free(d);
 }
 /* Frees everything the context owns and zeroes it (it can be used again after mosaic_init). */
 static void mosaic_release(MosaicCtx *sx) {
@@ -126,7 +117,7 @@ static void mosaic_release(MosaicCtx *sx) {
         if (STEPS) rel_steps(s, STEPS[i]);
         if (COMPOSITE) rel_comb(s, COMPOSITE[i]);
         if (PART_LISTS) rel_free(s, PART_LISTS[i]);
-        if (PART_DEF) rel_partdef(s, PART_DEF[i]);
+        if (PART_DEF && PART_DEF[i] && ps_new(s, PART_DEF[i])) partdef_free(PART_DEF[i]);
     }
     pk_free(sx);
     rel_free(s, COPIES); rel_free(s, NCOPIES); rel_free(s, SET); rel_free(s, TRACE_IN); rel_free(s, TRACE_K); rel_free(s, NEL); rel_free(s, SET_CAP); rel_free(s, ARENAS); rel_free(s, NARENAS); rel_free(s, SETNAME); rel_free(s, HEADER_TEXT); rel_free(s, PICK_NAME); rel_free(s, REQUIRED);
