@@ -9,7 +9,7 @@ What it changes:
   * the source comes first, then sep, tail and directions, then the functions and the conditions in the order in which they are applied;
   * the candidates are the elements of the last set: a [candidate] cross(...) is added when the old file did not write it, and a '?' goes there;
   * after in, sep, tail a set made of more than one operand goes in parentheses; a name with a hyphen in brackets;
-  * one number is exact: remove(2) is remove(0, 2), leet is leet(0, 1000); 'all' is a big number;
+  * one number is exact: remove(2) is remove(0, 2), leet is leet(0, 1000); 'all' is a big number, and extract(count(in V) = all) is extract(in V);
   * a '"' attached to a letter is written \\";
   * in a pick a column compared by its place in the list (value >= 10) becomes value in {...}, sum(value) the sum of the places.
 What it cannot rewrite is reported on the standard error."""
@@ -25,6 +25,7 @@ EDITS = {'remove': 1, 'swap': 1, 'change': 2, 'insert': 2, 'leet': 1, 'swapcase'
 NUMBERS = set('left right substring rotate pad interleave repeat remove swap change insert replace leet swapcase'.split())
 COMPUTED = re.compile(r'(?i)(?<![\w"])(len|bytes|count|case)\b')
 MANY = '1000'
+EVERY = re.compile(r'(?i)count\s*\(\s*(in\s+(?:\[[^\]\n]*\]|[\w\u0080-\U0010ffff#]+))\s*\)\s*=\s*all(?![\w#])')      # in extract and drop: every piece of a class
 TEXTUAL = re.compile(r'(?i)\bwhere\b.*\bcount\s*\(', re.S)      # after a pick in its header: a count of the pieces of the text, not of the objects
 
 
@@ -188,6 +189,10 @@ class Reader:
         if w not in ('extract', 'drop', 'classes'): a = [re.sub(r'(?i)^all(?=\s*,?$)', MANY, x) for x in a]
         if w in NUMBERS and any(COMPUTED.search(x) for x in (a[:-1] if w in ('change', 'insert', 'replace') else a)):
             self.c.warn('%s with a computed number: where it is out of range (0, negative, too big) it now has its natural value, and an element that was left out can be there' % w)
+        if w in ('extract', 'drop') and a:
+            parts = re.split(r'(?i)\s+and\s+', a[0]); every = [m[1] for m in map(EVERY.fullmatch, parts) if m]; more = [p for p in parts if not EVERY.fullmatch(p)]
+            if len(every) == 1: a[0] = EVERY.sub(r'\1', a[0])
+            elif every: a[0] = ' and '.join([('(%s)' if more else '%s') % ' or '.join(every)] + more)
         if w in EDITS and len(a) == EDITS[w] and a: a[0] = '0, ' + a[0]
         elif w == 'leet' and not a: a = ['0, ' + MANY]; seps = ['', '']
         self.src = ('cross', cols) if w == 'cross' else None

@@ -1,4 +1,4 @@
-/* mosaic_ctx.h - the CONTEXT of the sets module: all the state that used to be in global variables. One MosaicCtx = one loaded sets file.
+/* mosaic_ctx.h - the CONTEXT of the sets module: all its state. One MosaicCtx = one loaded sets file.
  *   It is zeroed and prepared with mosaic_init(), freed with mosaic_release(). Several contexts in the same process are independent (also in different threads).
  *   Inside the module one writes  SET[i]  (macro of mosaic_state.h = sx->set[i]); the host sees only the public interface (stringmosaic.h) and the view. */
 #ifndef MOSAIC_CTX_H

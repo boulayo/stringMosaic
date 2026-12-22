@@ -35,8 +35,9 @@ static int part_resolve(MosaicCtx *sx, int cur) {
         PBr *b = &PART_LISTS[cur][k];
         if (b->kind < PK_EXTRACT) continue;
         PartOp *op = (PartOp *)xcalloc(1, sizeof *op);
-        op->kind = b->kind; op->def = d;
-        if (bd_counts_line(sx, op, d, &b->u)) { partop_free(op); return -2; }
+        op->kind = b->kind; op->def = (PartDef *)xcalloc(1, sizeof *d);
+        if (d) { for (int c = 0; c < d->ncls; c++) pd_add(op->def, d->name[c], d->cx[c]); if (d->sep) { op->def->sep = xstrdup(d->sep); op->def->seplen = d->seplen; } }
+        if (bd_counts_line(sx, cur, op, &b->u)) { partop_free(op); return -2; }
         Step *s = STEPS[cur]; for (int q = 0; q < b->stage; q++) s = (Step *)s->next;              /* (the step of extract / drop: the header made it) */
         const PartOp **na = (const PartOp **)xrealloc((void *)s->pops, sizeof(PartOp *) * (size_t)(s->npops + 1));
         na[s->npops++] = op; s->pops = na;

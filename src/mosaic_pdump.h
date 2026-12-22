@@ -191,11 +191,17 @@ static void pd_rlist(FILE *o, const ReplaceList *L, int ind) {
         fputc('\n', o);
     }
 }
-static int pd_def_set(MosaicCtx *sx, const PartDef *d) { for (int i = 0; i < NSETS; i++) if (PART_DEF && PART_DEF[i] == d) return i; return -1; }
+static void pd_partdef(MosaicCtx *sx, FILE *o, const PartDef *d, int ind) {
+    pd_ind(o, ind); fprintf(o, "partitions: classes=%d tokens=%d\n", d->ncls, d->ntok);
+    for (int c = 0; c < d->ncls; c++) { char r[32]; snprintf(r, sizeof r, "class %d", c); pd_kv(o, ind + 1, r, d->name ? d->name[c] : NULL); if (d->cx) pd_xn(sx, o, d->cx[c], ind + 2, "x", 0, 0); }
+    if (d->sep) { pd_ind(o, ind + 1); fputs("sep: ", o); pd_strn(o, d->sep, (size_t)d->seplen); fputc('\n', o); }
+    for (int t = 0; t < d->ntok; t++) { pd_ind(o, ind + 1); fprintf(o, "token %d: ", t); pd_strn(o, d->tok[t], strlen(d->tok[t])); fputc('\n', o); }
+}
 static const char *const PD_PK[] = { "?", "classes", "units", "extract", "drop" };
 static void pd_partop(MosaicCtx *sx, FILE *o, const PartOp *p, int ind, int k) {
-    pd_ind(o, ind); fprintf(o, "partop %d: %s def=set %d ncon=%d\n", k, PD_NAME(PD_PK, p->kind), pd_def_set(sx, p->def), p->ncon);
-    for (int c = 0; c < p->ncon; c++) { pd_ind(o, ind + 1); fprintf(o, "class=%d lo=%ld hi=%ld all=%d\n", p->cls ? p->cls[c] : 0, p->lo ? p->lo[c] : 0, p->hi ? p->hi[c] : 0, p->all ? p->all[c] : 0); }
+    pd_ind(o, ind); fprintf(o, "partop %d: %s\n", k, PD_NAME(PD_PK, p->kind)); pd_partdef(sx, o, p->def, ind + 1);
+    static const char *const OP[AO_IN + 1] = { [AO_EQ] = "=", [AO_LT] = "<", [AO_LE] = "<=", [AO_GT] = ">", [AO_GE] = ">=", [AO_IN] = "all" };
+    for (const PartCon *c = p->con; c < p->con + p->ncon; c++) { pd_ind(o, ind + 1); fprintf(o, "class=%d %s %lld\n", c->cls, OP[c->op], c->v); if (c->x) pd_numx(sx, o, c->x, ind + 2, "number"); }
 }
 static void pd_steps(MosaicCtx *sx, FILE *o, const Step *s, int ind) {
     for (int k = 0; s; s = s->next, k++) {
@@ -204,12 +210,6 @@ static void pd_steps(MosaicCtx *sx, FILE *o, const Step *s, int ind) {
         if (s->rl) pd_rlist(o, s->rl, ind + 1);
         for (int t = 0; t < s->npops; t++) pd_partop(sx, o, s->pops[t], ind + 1, t);
     }
-}
-static void pd_partdef(MosaicCtx *sx, FILE *o, const PartDef *d, int ind) {
-    pd_ind(o, ind); fprintf(o, "partitions: classes=%d tokens=%d\n", d->ncls, d->ntok);
-    for (int c = 0; c < d->ncls; c++) { char r[32]; snprintf(r, sizeof r, "class %d", c); pd_kv(o, ind + 1, r, d->name ? d->name[c] : NULL); if (d->cx) pd_xn(sx, o, d->cx[c], ind + 2, "x", 0, 0); }
-    if (d->sep) { pd_ind(o, ind + 1); fputs("sep: ", o); pd_strn(o, d->sep, (size_t)d->seplen); fputc('\n', o); }
-    for (int t = 0; t < d->ntok; t++) { pd_ind(o, ind + 1); fprintf(o, "token %d: ", t); pd_strn(o, d->tok[t], strlen(d->tok[t])); fputc('\n', o); }
 }
 static void pd_comb(MosaicCtx *sx, FILE *o, const CombSpec *cs, int ind) {
     pd_ind(o, ind); fprintf(o, "composite: %s items=%d line=%d", cs->uni ? "union" : cs->perm ? "permute" : "cross", cs->nit, cs->lineno);

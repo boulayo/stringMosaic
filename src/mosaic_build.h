@@ -95,10 +95,15 @@ static int fx_srefs(MosaicCtx *sx, XN *n, int owner, int pc) {
     return fx_srefs(sx, n->a, owner, pc) | fx_srefs(sx, n->b, owner, pc) | fx_srefs(sx, n->c, owner, pc);
 }
 static void fx_srefs_where(MosaicCtx *sx, const StepFns *w, int owner) { for (; w; w = w->wnext) fx_srefs(sx, (XN *)w->wx, owner, 0); }   /* the same for a chain of where */
+static void fx_srefs_parts(MosaicCtx *sx, PartDef *d, int i) { for (int c = 0; c < d->ncls; c++) fx_srefs(sx, d->cx[c], i, 1); pd_tokens(d); }
 static void fx_srefs_steps(MosaicCtx *sx, int i) {
-    if (PART_DEF[i]) { for (int c = 0; c < PART_DEF[i]->ncls; c++) fx_srefs(sx, PART_DEF[i]->cx[c], i, 1); pd_tokens(PART_DEF[i]); }       /* the classes first: count(...) reads their pieces */
+    if (PART_DEF[i]) fx_srefs_parts(sx, PART_DEF[i], i);                                 /* the classes first: count(...) reads their pieces */
     for (const Step *s = STEPS[i]; s; s = s->next) fx_srefs_where(sx, s->fns, i);
     for (const Step *s = STEPS[i]; s; s = s->next) if (s->fns) for (int k = 0; k < LX_N; k++) if (s->fns->lxn[k]) fx_srefs(sx, s->fns->lxn[k]->n, i, 0);      /* count(in NAME) in the numeric arguments */
+    for (const Step *s = STEPS[i]; s; s = s->next) for (int k = 0; k < s->npops; k++) {
+        const PartOp *op = s->pops[k]; fx_srefs_parts(sx, op->def, i);
+        for (int q = 0; q < op->ncon; q++) if (op->con[q].x) fx_srefs(sx, op->con[q].x->n, i, 0);
+    }
 }
 static void fx_resolve_change(MosaicCtx *sx, int i) {
     fx_srefs_steps(sx, i);

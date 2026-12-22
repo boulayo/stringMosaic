@@ -1,11 +1,9 @@
 # The StringMosaic language: guide to the sets file
 
 A sets file describes a list of strings, the **candidates**: it declares sets of words, says how
-each word is transformed (the **functions**) and how the words are put together. This guide describes all of it, as StringMosaic **0.18.0** reads it (the version of the
-module is also the version of the language).
+each word is transformed (the **functions**) and how the words are put together. This guide describes all of it, as StringMosaic **0.18.0** reads it.
 Nothing is added by default (no separator, tail or order), so what `--list` prints is exactly what the program that uses the module receives. The grammar of the file,
-in EBNF, is the appendix (§ A). For a first look, [`TOUR.md`](TOUR.md) shows the language in ten short examples. A file written for version 0.17 is rewritten by
-`python3 tools/convert_sets.py FILE` (§ 9.4).
+in EBNF, is the appendix (§ A). For a first look, [`TOUR.md`](TOUR.md) shows the language in ten short examples.
 
 **To try an example**, copy the block into a file (for instance `test.txt`) and run
 
@@ -656,8 +654,8 @@ The functions are written one after the other, separated by spaces (`reverse lee
 
 ### 3.2 `only`; the counts
 
-Every function **adds** its results to the strings it works on (`S` becomes `S ∪ f(S)`), also the ones that take a part of the string (`substring`, `left`, `right`, the
-partitions `extract` and `drop`). **`only`**, written right after a function, puts the results **in the place** of the strings (`S` becomes `f(S)`): a string stays only if the
+Every function **adds** its results to the strings it works on (`S` becomes `S ∪ f(S)`), also the ones that take a part of the string (`substring`, `left`, `right`,
+`extract` and `drop`). **`only`**, written right after a function, puts the results **in the place** of the strings (`S` becomes `f(S)`): a string stays only if the
 function itself gives it. `where` (§ 3.5) takes no `only`: it keeps some of the strings.
 
 ```sets
@@ -738,7 +736,7 @@ mapping of Unicode (one character becomes one character: `ß` stays `ß`, `İ` b
 | `right(n)`, `right(min, max)` | the last n (min to max) characters: the suffixes; `right(-2)` is everything but the first 2 |
 | `left(len / 2)`, `right(len - len / 2)` | the first / the second half of the characters (§ 3.4); on an odd number of characters the middle one goes to the second half (`abcde` → `ab`, `cde`) |
 | `where COND` | **keeps** the strings that satisfy the condition (§ 3.5): it adds nothing |
-| `classes(…)`, `units(…)`, `extract(…)`, `drop(…)` | the partitions (§ 3.7) |
+| `classes(…)`, `units(…)`, `extract(…)`, `drop(…)` | the pieces of a word (§ 3.7, § 3.8, § 3.9) |
 
 `mirror`, `double` and every repetition of `repeat` add one variant for each string. `left` and `right` longer than the element give the whole element, as `LEFT('anna', 5)`
 in SQL and `'anna'[:5]` in Python (`left(3)` of `ab` is `ab`); `substring` gives nothing for an element that is too short for it. With `only` the element itself goes away.
@@ -923,7 +921,7 @@ Without a count `replace` replaces every occurrence; `replace(1, …)` one occur
 Wherever a function takes a whole number you can write a calculation instead: numbers, `len` (the characters of the element at that point of the
 chain, after the steps written before), `bytes`, `count(in vowels)`, `count(in {a, e})`, `count(in digits)`… with `+ - * / %` and brackets: the expressions of the conditions
 (§ 4.2; `/` keeps the integer part). It is made for each element. The same holds wherever a number is written: the size of a pick (`pick 1 + 1 from POOL`), the ends and the
-step of `range` (`range(1, 1 + 2, 1 + 1)`), the numbers of `extract`, `drop`, `groups`, `values` and `run`. A calculation that is a condition (`len > 2`) is an error: it must
+step of `range` (`range(1, 1 + 2, 1 + 1)`), the counts of `extract` and `drop` (§ 3.8), the numbers of `groups`, `values` and `run`. A calculation that is a condition (`len > 2`) is an error: it must
 be a number.
 
 ```sets
@@ -1039,16 +1037,13 @@ A `where` before the functions chooses the words, one after them the variants; h
 #> elements: sofa | lake
 ```
 
-### 3.7 Partitions: working "by class" on the pieces of a word
+### 3.7 The pieces of a word: `classes`
 
-Partitions name **subsets** of the **pieces** of each word (the *classes*) and then work per class. They are useful when what matters is *how many* pieces of a kind there are,
-or *where* they are, rather than which ones they are: for example "a string with exactly 7 letters of alphabet A and 20 of alphabet B". A piece can belong to several classes at
-once, or to none: the classes are subsets, not a partition in the strict sense.
+`extract` and `drop` (§ 3.8) choose some **pieces** of a word. The pieces are its characters, or the parts between separators (`units`, § 3.9); which ones to choose is said by a
+condition on each piece, the same as in `count(P)` (§ 4.3). They are useful when what matters is *how many* pieces of a kind there are, or *where* they are, rather than which
+ones they are: for example "a string with exactly 7 letters of alphabet A and 20 of alphabet B".
 
-A class is `NAME = expression`, an argument with a name (§ 1.4), and the classes are separated by `,` (`classes(V == in {a})` is a syntax error). The expression is a
-condition (§ 4) on each piece, the same as in `count(P)` (§ 4.3): the piece belongs to the class when it is true.
-
-| expression | meaning |
+| condition | meaning |
 |---|---|
 | `in {a, e, i}` | the piece is in a set of pieces: a character (UTF-8 too, `{♠, ♣}`) or a **string** of several characters, which counts as **one** piece (if two elements match at the same point the longest wins); an element with spaces or special characters is written in quotes (`{"a b"}`) |
 | `in range(a, d)` | as in every list (§ 1.4): between two characters those between them by code (`range(A, Z)`, `range(0, z)`), between two integers the numbers (`range(1, 12)`) |
@@ -1056,32 +1051,87 @@ condition (§ 4) on each piece, the same as in `count(P)` (§ 4.3): the piece be
 | `in kinds` | a set declared in the file |
 | `pos = 1`, `pos % 2 = 0`, `pos = n`, `pos <= 3`, `pos > n - 2` | the **position** of the piece, counted **from 1**; `n` is the number of pieces of the word, given by the program for every word (so `pos = n` is the last piece of any word, `pos = n - 1` the last but one) |
 | `len > 3`, `like "a%"`, `matches "^[0-9]+$"` | the text of the piece (with `units`, § 3.9, a piece can be long) |
-| `in V` | a class defined before in the same `classes(…)` |
-| `pos - 1 in B`, `pos + 1 in B` | the piece that comes right **after** (or right **before**) a piece of the class `B` (defined before) |
+| `in V` | the pieces of the class `V` |
+| `pos - 1 in B`, `pos + 1 in B` | the piece that comes right **after** (or right **before**) a piece of the class `B` |
 | `in A and in B`, `in A or pos = 1`, `not in A`, `( … )` | the combinations: `not` binds tighter than `and`, and `and` tighter than `or` |
 
-A set alone is not a condition (§ 4.3): a class is `V = in vowels`, not `V = vowels`. The name of a class does not distinguish upper and lower case (`count(in v)` is
-the class `V`). There is no reserved class "other": the pieces that are in no class are `not (in A or in B)`, a class like any other: `classes(V = in vowels, N = not in V)`.
+**`classes(NAME = CONDITION, …)`** gives a name to a condition, a **class**, to write it once and use it in `extract`, in `drop`, in `count(…)` and in the classes after it:
+`classes(V = in vowels, N = not in V)`. A piece can belong to several classes at once, or to none. A set alone is not a condition (§ 4.3): a class is `V = in vowels`. The name
+of a class does not distinguish upper and lower case (`count(in v)` is the class `V`).
 
-### 3.8 The functions per class: `extract` and `drop`
+The strings of several characters written in a class are pieces for all the steps of the set (`substring` and `count(…)` too); those written directly in `extract` or `drop`
+only there.
 
-After `classes(…)` these functions take the **counts** per class between brackets, conditions `count(in CLASS) = K` joined by `and`:
+### 3.8 Choosing the pieces: `extract` and `drop`
 
-| function | what it does |
+**`extract(CONDITIONS)`** keeps some pieces of the word, in their order, and throws away **all the others**. **`drop(CONDITIONS)`** throws those pieces away and keeps all the others.
+The conditions are joined by `and`, and are of two kinds:
+
+| condition | the pieces it takes |
 |---|---|
-| `extract(count(in M) = 2 and count(in F) = 1)` | **keeps** 2 pieces of M and 1 of F (any, in the original order) and throws away **all the others** (those that are in none of the named classes included) |
-| `drop(count(in M) = 2 and count(in F) = 1)` | **throws away** 2 pieces of M and 1 of F (any) and keeps all the others |
+| on a piece: `in vowels`, `not in V`, `pos > 2`, `in A or in B` | **all** the pieces where it is true; when there are several of them, all the pieces where they are all true |
+| on how many: `count(in V) = 2` | **two** of the pieces where `in V` is true, in every possible way |
 
-The **counts**: `count(in C) = K` is exactly K, `count(in C) >= A` / `<=` / `>` / `<` at least / at most, `count(in C) in {2, 3, 4}` one of consecutive
-numbers, `count(in C) = all` all those that are there; two limits on the same class are joined with `and` (`count(in C) >= 2 and count(in C) <= 4`). They count the pieces that are kept
-(`extract`) or thrown away (`drop`); a piece that is in two of the named classes counts for both. `extract` and `drop` **add** their results, like every function, and with
-`only` the results take the place of the element (§ 3.2): the examples below have it. On `abef`, where `a` and `b` are the pieces of M and `e` and `f` those of F, `extract`
-keeps both pieces of M and one of F, `drop` throws them away and keeps the other piece of F:
+Like every function they **add** their results, and with `only` the results take the place of the word (§ 3.2):
 
 ```sets
-[s] {abef} classes(M = in range(a, d), F = in range(e, i)) extract(count(in M) = 2 and count(in F) = 1)
-#> elements: abef | abe | abf
+[s] {palace} extract(in vowels)
+#> elements: palace | aae
 ```
+
+```sets
+[s] {palace, island} extract(in vowels) only
+#> elements: aae | ia
+```
+
+```sets
+[s] {palace, island} drop(in vowels) only
+#> elements: plc | slnd
+```
+
+```sets
+[s] {palace} extract(count(in vowels) = 2) only
+#> elements: aa | ae
+```
+
+```sets
+[s] {palace} drop(count(in vowels) = 1) only
+#> elements: palac | palce | place
+```
+
+**How many.** `count(…) = K` is exactly K, `>= K`, `> K`, `<= K`, `< K` at least and at most, `count(…) in {2, 3, 4}` one of some consecutive numbers; between brackets goes any
+condition on a piece, and `count(*)` is any piece. A word that has not that many pieces gives nothing.
+
+```sets
+[s] {palace} extract(count(in vowels) in {0, 1}) only
+#> elements: a | e | ""
+```
+
+```sets
+[s] {palace} extract(count(in vowels) >= 2 and count(in vowels) < 3) only
+#> elements: aa | ae
+```
+
+**K can be a calculation on the word** (§ 3.4): with `len` the number depends on how long the word is, with `count(…)` on what it is made of. Below: as many letters as half of
+the word; as many vowels as half of the word; as many vowels as the other letters.
+
+```sets
+[s] {abcd, xyz} extract(count(*) = len / 2) only
+#> elements: ab | ac | ad | bc | bd | cd | x | y | z
+```
+
+```sets
+[s] {idea, sofa} extract(count(in vowels) = len / 2) only
+#> elements: ie | ia | ea | oa
+```
+
+```sets
+[s] {idea, sofa} extract(count(in vowels) = count(not in vowels)) only
+#> elements: i | e | a | oa
+```
+
+**Pieces of more than one kind.** Every condition adds its pieces to the choice; a piece that satisfies two of them counts for both. On `abef`, where `a` and `b` are the
+pieces of M and `e` and `f` those of F, `extract` keeps both pieces of M and one of F, `drop` throws them away and keeps the other piece of F:
 
 ```sets
 [s] {abef} classes(M = in range(a, d), F = in range(e, i)) extract(count(in M) = 2 and count(in F) = 1) only
@@ -1093,19 +1143,16 @@ keeps both pieces of M and one of F, `drop` throws them away and keeps the other
 #> elements: e | f
 ```
 
+All the vowels and one of the other letters; the vowels and the digits:
+
 ```sets
-[s] {palace} classes(V = in {a, e, i, o, u}) extract(count(in V) = 2) only
-#> elements: aa | ae
+[s] {palace} extract(in vowels and count(not in vowels) = 1) only
+#> elements: paae | alae | aace
 ```
 
 ```sets
-[s] {palace} classes(V = in vowels) drop(count(in V) = 1) only
-#> elements: palac | palce | place
-```
-
-```sets
-[s] {palace} classes(V = in vowels) extract(count(in V) in {0, 1}) only
-#> elements: a | e | ""
+[s] {route66b} extract(in vowels or in digits) only
+#> elements: oue66
 ```
 
 The pieces can be any UTF-8 character: here the classes are the two colours of the suits of playing cards, and `extract` keeps one red suit and one black one, in the order of the
@@ -1116,33 +1163,33 @@ string.
 #> elements: ♠♥ | ♠♦ | ♣♥ | ♣♦
 ```
 
-**The positions**, even/odd, `and` and `not`, one per block:
+**The positions**, even and odd, `and` and `not`, one per block:
 
 ```sets
-[s] {palace} classes(P = pos = 1) drop(count(in P) = 1) only
+[s] {palace} drop(pos = 1) only
 #> elements: alace
 ```
 
 ```sets
-[s] {abcdef} classes(P = pos % 2 = 0) extract(count(in P) = all) only
+[s] {abcdef} extract(pos % 2 = 0) only
 #> elements: bdf
 ```
 
 ```sets
-[s] {abcdefnop} classes(m = in range(a, m) and pos % 2 = 1) extract(count(in m) = all) only
+[s] {abcdefnop} extract(in range(a, m) and pos % 2 = 1) only
 #> elements: ace
 ```
 
 ```sets
-[s] {palace} classes(V = in vowels, N = not in V) extract(count(in N) = all) only
-#> elements: plc
+[s] {palace} extract(not in vowels and pos > 1) only
+#> elements: lc
 ```
 
 **Classes that overlap.** In `abcde` let `V` be the vowels (`a`, `e`) and `O` the odd positions (`a`, `c`, `e`): the pieces in `V` **or** in `O` are `a`, `c`, `e`, and in the
 second block the single piece `a` is at the same time one piece of `V` and one of `O`, so it satisfies both counts (`ac` would have 1 piece of V but 2 of O):
 
 ```sets
-[s] {abcde} classes(V = in {a, e}, O = pos % 2 = 1, U = in V or in O) extract(count(in U) = all) only
+[s] {abcde} classes(V = in {a, e}, O = pos % 2 = 1) extract(in V or in O) only
 #> elements: ace
 ```
 
@@ -1151,21 +1198,21 @@ second block the single piece `a` is at the same time one piece of `V` and one o
 #> elements: a | e
 ```
 
-**The pieces next to another class**: `pos - 1 in B` is true for the piece whose predecessor is in `B`, `pos + 1 in B` for the piece whose successor is in `B`. In `abcbd` the
+**The pieces next to a class**: `pos - 1 in B` is true for the piece whose predecessor is in `B`, `pos + 1 in B` for the piece whose successor is in `B`. In `abcbd` the
 pieces after a `b` are `c` and `d`, the pieces before a `b` are `a` and `c`:
 
 ```sets
-[s] {abcbd} classes(B = in {b}, A = pos - 1 in B) extract(count(in A) = all) only
+[s] {abcbd} classes(B = in {b}) extract(pos - 1 in B) only
 #> elements: cd
 ```
 
 ```sets
-[s] {abcbd} classes(B = in {b}, A = pos + 1 in B) extract(count(in A) = all) only
+[s] {abcbd} classes(B = in {b}) extract(pos + 1 in B) only
 #> elements: ac
 ```
 
-**Windows and filters need no function of their own**: a window (a contiguous substring with certain counts) is `substring` followed by `where` with `count(in CLASS)`, and a
-filter (the whole string, only if it has certain counts) is a `where`. Here `a`…`d` are the "males" and `e`…`i` the "females": the string contains a single substring with 7 M
+**Windows and filters**: a window (a contiguous substring with certain counts) is `substring` followed by `where` with `count(in CLASS)`, and a filter (the whole string, only
+if it has certain counts) is a `where`. Here `a`…`d` are the "males" and `e`…`i` the "females": the string contains a single substring with 7 M
 and 20 F. `substring(1, 1000)` makes every contiguous substring and `where` keeps those with the counts (the `where` is used while the substrings are generated, § 3.5).
 `substring` follows the pieces, so it also works with the classes of several characters and with `units` (§ 3.9).
 
@@ -1197,24 +1244,24 @@ the position. After `substring` the positions count **inside the window**, not i
 ### 3.9 An ordered set of elements, even repeated ones: `units("-")`
 
 Normally the pieces of a word are its **characters**. With `units("-")` the pieces are those separated by the given text: `alpha-beta-alpha-gamma` has 4 pieces (with `alpha`
-repeated). In the result the pieces that are kept are joined again with the same separator. The classes recognize the pieces by name or by position.
+repeated). In the result the pieces that are kept are joined again with the same separator. The conditions recognize the pieces by their text or by their position.
 
 ```sets
-[list] {alpha-beta-alpha-gamma} classes(A = in {alpha}) units("-") drop(count(in A) = 1) only
+[list] {alpha-beta-alpha-gamma} units("-") drop(count(in {alpha}) = 1) only
 #> elements: alpha-beta-gamma | beta-alpha-gamma
 ```
 
 A piece is a text like the others: of the lists below, those with two parts longer than three characters, and of their parts those that do not start with `b`.
 
 ```sets
-[list] {anna-bob-carla, al-bo, bruno-elena-bob} units("-") where count(len > 3) = 2 classes(N = not like "b%") extract(count(in N) = all) only
+[list] {anna-bob-carla, al-bo, bruno-elena-bob} units("-") where count(len > 3) = 2 extract(not like "b%") only
 #> elements: anna-carla | elena
 ```
 
-### 3.10 How the partitions combine with the rest
+### 3.10 `extract`, `drop` and the other steps
 
-* The class functions are **functions like the others**: they are applied in the written order. Positions (`pos = 3`, …) count on the text *as it is at that moment*, so
-  `classes(…) reverse extract(…)` and `classes(…) extract(…) reverse` are different things.
+* `extract` and `drop` are **functions like the others**: they are applied in the written order. Positions (`pos = 3`, …) count on the text *as it is at that moment*, so
+  `reverse extract(…)` and `extract(…) reverse` are different things.
 * `classes` and `units` are **definitions**: they hold for the whole set wherever you write them among its steps.
 * The pools of the picks (§ 6.3) accept them like the other functions: the pieces after them are the objects.
 * The choices can be very many: the program **warns** when the search exceeds about 2·10⁸ steps.
@@ -1225,11 +1272,11 @@ A piece is a text like the others: of the lists below, those with two parts long
 ```
 
 ```sets
-[s] {abc} classes(first = pos = 1) reverse extract(count(in first) = 1) only
+[s] {abc} reverse extract(pos = 1) only
 #> elements: a | c
 ```
 
-`reverse` comes first, so `extract` takes the first piece of `abc` and of `cba`; written the other way round (`extract(count(in first) = 1) only reverse`) the result is `a` only.
+`reverse` comes first, so `extract` takes the first piece of `abc` and of `cba`; written the other way round (`extract(pos = 1) only reverse`) the result is `a` only.
 
 After a composite, `where count(…)` keeps only the concatenations that follow a rule: all the strings of 4 letters among `a`, `b`, `c` with exactly two `a`, 24 out of 81 (6
 ways of placing the two `a` × 2 × 2 choices for the other two letters). Other counts are written the same way: `count(in A) in {1, 2}`, `count(in A) <= 1`, `count(in A) = len` (all the
@@ -1260,7 +1307,7 @@ write `select col from`, and the column is implied (`where like "K%"`, `where in
 | … after `cross(…)` / `permute(…)` (§ 5.2) | also the names of the components, which are **columns** (§ 4.4), and `n` = the components present |
 | … after `pick N from POOL` (§ 6.7) | with `count`, `sum`… the objects picked (`count(P)` is how many satisfy `P`, and `P` speaks of one object); without them, the string |
 | `sep SET at COND` of a composite or a pick (§ 5.2, § 6.4) | every joint: `pos` = the components (objects) before it, `n` = all of them |
-| `classes(NAME = COND, …)` (§ 3.7) | every piece of the word, with its position `pos` and the number of pieces `n` |
+| `classes(NAME = COND, …)`, `extract(COND)`, `drop(COND)`, `count(COND)` (§ 3.7, § 3.8) | every piece of the word, with its position `pos` and the number of pieces `n` |
 
 The columns and the objects can be named in every `where` of the chain, also after functions: `cross(name, year) uppercase where year > 1990` looks at the year as it was
 picked.
@@ -1490,7 +1537,7 @@ All the strings of three letters, 26 × 26 × 26 = 17 576:
 #> not contains: abcd
 ```
 
-There is no notation for a repetition: the component is written as many times as it is wanted, and an optional one gives strings of different lengths in one go. All the
+To repeat a component, write it as many times as it is wanted; an optional one gives strings of different lengths in one go. All the
 strings of 3 or 4 binary digits:
 
 ```sets
@@ -2036,8 +2083,8 @@ put the pick in parentheses, which make it a set like the others: `(pick 2 from 
 
 **`n` is a word of the language, not a number you write**: it is the number of objects of the pick **that is being built**. With `pick 7 from …` it is always 7; with
 `pick {4, 6} from …` it is 4 while a hand of 4 objects is built and 6 while a hand of 6 is built, so `count(pos = n and P) >= 1` is "the **last** object satisfies P" for both
-sizes and `where (n = 4 and …) or (n != 4 and …)` gives the two sizes different rules. (Under a cross `n` is the number of components, § 5.2; in the classes the number of
-pieces of the word, § 3.7.) Here the last object must be `A`: for the pairs `n` is 2, for the triples 3.
+sizes and `where (n = 4 and …) or (n != 4 and …)` gives the two sizes different rules. (Under a cross `n` is the number of components, § 5.2; in a condition on the pieces of a
+word the number of its pieces, § 3.7.) Here the last object must be `A`: for the pairs `n` is 2, for the triples 3.
 
 ```sets
 [l] {A, B, C}
@@ -2922,25 +2969,6 @@ The warnings (`WARNING: …`) and the notes (`note: …`) are not errors: the fi
 
 The messages of the picks are in § 6.11.
 
-### 9.4 From version 0.17 to 0.18
-
-`python3 tools/convert_sets.py FILE` (in the module; `--in-place` rewrites the file and keeps the old one in `FILE.old`) rewrites a sets file of version 0.17 so that it gives the same candidates, and says what it cannot rewrite or what
-is worth a look. What changed:
-
-| 0.17 | 0.18 |
-|---|---|
-| the source anywhere: `[a] uppercase {x}` | first the source, then the steps: `[a] {x} uppercase` |
-| `where` on its own line, always after the functions (before them for a pick) | a step like the functions: it takes what precedes it |
-| `sep`, `tail`, `directions` on lines of their own, anywhere under the set | right after `cross`, `permute` or `pick` |
-| the candidates: one element of every set that nothing uses, `[a]?` if it can be missing | the elements of the last set: `[candidate] cross(a?, b)` |
-| `remove(2)`: from 0 to 2 characters (also `swap`, `change`, `insert`, `leet`, `swapcase`, `replace`) | `remove(0, 2)`; `remove(2)` is exactly 2 |
-| `all`: `remove(all)`, `substring(1, all)`, `rotate(all)` | a big number: `remove(0, 1000)`, `substring(1, 1000)`, `rotate(1, 1000)` |
-| a computed number out of range (`left(len - 8)` of a short word): the element as it is, the empty text or nothing, by function | its natural value (§ 3.4): `left(0)` is the empty text, `rotate(0)` the word |
-| `leet`: every combination | `leet(0, 1000)`; `leet` replaces every letter |
-| a column compared by the place in its list: `value >= "J"` | in alphabetical order, or as numbers with a number (§ 4.2); a list says the rest: `value in {J, Q, K, A}` |
-| `in a union b`, `sep a union b` | `in (a union b)`, `sep (a union b)` |
-| `bad-words`, `5"` | `[bad-words]`, `5\"` |
-
 ---
 
 ## 10. Recipes: how the pieces fit together
@@ -3080,12 +3108,11 @@ keeps only the variants with a digit or a capital letter: `islan` and `sland` go
 ### 10.6 An abbreviation: the word without its vowels, except the first letter
 
 ```sets
-[word] {island, palace} classes(V = in vowels and pos > 1) drop(count(in V) = all) only uppercase
+[word] {island, palace} drop(in vowels and pos > 1) only uppercase
 #> elements: islnd | plc | ISLND | PLC
 ```
 
-The class `V` is "a vowel that is not the first piece" (`pos` counts from 1); `drop(count(in V) = all) only` throws away all of them (and, with `only`, keeps only the
-result: `island` itself is gone). `uppercase`, written after, works on what `drop` left.
+The condition says "a vowel that is not the first piece" (`pos` counts from 1); `drop` throws away all of them and, with `only`, the result takes the place of `island`. `uppercase`, written after, works on what `drop` left.
 
 ### 10.7 A digit inside a word, never at its ends
 
@@ -3319,7 +3346,7 @@ raw       = { char } ;                                            (* a path or a
 They are read as the word of the call says, never by a name of the file: a component of `cross` and `permute` (also inside `floating(…)`) is a `component`; the set of `change` and `insert` and the argument
 of `distinct` a `set`; the paths of `file` and `text` and the dates of `dates` are `raw`; the rules
 of `replace` a `table`; the classes of `classes(…)` are all named (`classes(V = in vowels, N = not in V)`) and their value is a condition; the inside of `extract(…)` and `drop(…)` is a condition; the others are an expression
-when the whole argument is one, otherwise its text as an element of a list (`pad(5, -)`, `interleave(1, don't)`). `NAME = value` is read in every call, and a name that the
+when the whole argument is one, otherwise its text as an element of a list (`pad(5, -)`, `interleave(1, don't)`). `NAME = value` is read in every call except `extract` and `drop` (`extract(pos = 1)`), and a name that the
 word does not have is a syntax error at the name (`rotate(step = 2)`, § 1.4).
 
 ### A.5 The file

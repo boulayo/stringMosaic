@@ -191,18 +191,19 @@ for cls in ['V = in {a, e}', 'V = in {a, e}, O = pos % 2 = 1', 'V = in vowels, W
 case('%s classes(V = in {a}, V = in {b})\n' % CLS, ('classes', 'V = in {a}, V = in {b}', 'err', ('classes: class defined twice: V', 'V = in {b}', 1)))
 case('%s classes(V = in W)\n' % CLS, ('classes', 'V = in W', 'err', ('classes: "W" is not a set or a class defined before', 'W', 1)))
 case('%s classes(V = pos)\n' % CLS, ('classes', 'V = pos', 'err', ('classes: a condition is expected, not a number', None, 1)))
-for cnt in ['count(in V) = 2', 'count(in V) >= 1 and count(in V) <= 2', 'count(in V) in {1, 2}', 'count(in V) = all', 'count(in V) > 0', 'count(in V) < 3', 'count(in V) = 1']:
+for cnt in ['count(in V) = 2', 'count(in V) >= 1 and count(in V) <= 2', 'count(in V) in {1, 2}', 'in V', 'count(in V) > 0', 'count(in V) < 3', 'count(in V) = 1',
+            'in V and count(in V) >= 1', 'pos = 1 or in V', 'not in V and pos > 1 and count(like "b%") = 1', 'count(*) = len / 2', 'count(in V) = count(not in V) - 1']:
     case('%s classes(V = in {a, e}) extract(%s)\n' % (CLS, cnt), ('counts', cnt, S))
 case('%s classes(V = in {a, e}) drop(count(in V) = 1)\n' % CLS, ('counts', 'count(in V) = 1', S))
-case('%s classes(V = in {a, e}) extract(count(in W) = 1)\n' % CLS, ('counts', 'count(in W) = 1', 'err', ("the class is not defined in 'classes(...)': W", 'W', 1)))
-case('%s classes(V = in {a, e}) extract(count(in V) in {1, 3})\n' % CLS, ('counts', 'count(in V) in {1, 3}', 'err', ('count(in CLASS) in {...}: the numbers must be consecutive', '{', 1)))
-case('%s classes(V = in {a, e}) extract(count(in V) < 0)\n' % CLS, ('counts', 'count(in V) < 0', 'err', ('count(in CLASS) < 0 can never hold: V', '0', 1)))
-case('%s classes(V = in {a, e}) extract(count(in V) = all and count(in V) >= 1)\n' % CLS, ('counts', 'count(in V) = all and count(in V) >= 1', 'err', ('count(in CLASS) = all cannot be combined', 'count(in V) >=', 1)))
+case('%s classes(V = in {a, e}) extract(count(in W) = 1)\n' % CLS, ('counts', 'count(in W) = 1', 'err', ('"W" is not a set or a class defined before', 'W', 1)))
+case('%s classes(V = in {a, e}) extract(count(in V) in {1, 3})\n' % CLS, ('counts', 'count(in V) in {1, 3}', 'err', ('count(...) in {...}: the numbers must be consecutive', '{', 1)))
+case('%s classes(V = in {a, e}) extract(count(in V) = pos)\n' % CLS, ('counts', 'count(in V) = pos', 'err', ('a number on the text of the element can use only its properties and predicates', 'pos', 1)))
+case('%s classes(V = in {a, e}) extract(in V or count(in V) = 1)\n' % CLS, ('counts', 'in V or count(in V) = 1', 'err', ('count() is not allowed in a condition on a piece of a text', 'count(in V)', 1)))
 case('%s classes(V = in {a, e}) where(count(in V) = 2)\n' % CLS, ('where', 'count(in V) = 2', S))
 # N4 among the pieces: the old forms, refused with the one message
 case('%s classes(V = {a, e})\n' % CLS, ('classes', 'V = {a, e}', 'err', ('line 1, column 5: syntax error', '{a, e}', 1)))
 case('%s classes(V = in {a, e}, N = not V or pos = 1)\n' % CLS, ('classes', 'V = in {a, e}, N = not V or pos = 1', 'err', ("classes: 'V' is not a value", 'V or', 1)))
-case('%s classes(V = in {a, e}) extract(count(V) = 2)\n' % CLS, ('counts', 'count(V) = 2', 'err', ('line 1, column 1: syntax error', 'count', 1)))
+case('%s classes(V = in {a, e}) extract(count(V) = 2)\n' % CLS, ('counts', 'count(V) = 2', 'err', ("'V' is not a value", 'V', 1)))
 case('%s classes(V = in {a, e}) where(count(V) = 2)\n' % CLS, ('where', 'count(V) = 2', 'err', ("'V' is not a value", 'V', 1)))
 case('[w] {abcd, ef} left(len - count(not vowels))\n', ('int', 'len - count(not vowels)', 'err', ("'vowels' is not a value", 'vowels', 1)))
 # the numeric arguments of the functions
@@ -351,7 +352,7 @@ for h, msg, tok in [('a only', "'only' must come right after a function", 'only'
                     ('foo(1)', 'line 4, column 5: syntax error', 'foo'), ('a d', 'syntax error', 'd'),
                     ('distinct', 'line 4, column 5: syntax error', 'distinct'),
                     ('cross(a, b) file(a.txt)', 'syntax error', 'file'),
-                    ('a extract(count(in V) = 1)', 'extract and drop need classes(...) in the same header', 'extract'), ('(a floating)', 'syntax error', 'floating'),
+                    ('a extract(in {b}, in {c})', "'extract': wrong number of arguments", 'extract'), ('(a floating)', 'syntax error', 'floating'),
                     ('(a floating) union b', 'syntax error', 'floating'), ('cross(a, (a floating))', 'syntax error', 'floating'),
                     ('(b union (a ?))', 'line 4, column 17: syntax error', '?'), ('cross(a, b) range(1, 2)', 'syntax error', 'range'),
                     ('{x} pick 2 from a', 'syntax error', 'pick'), ('{x} tail', 'syntax error', 'tail'),

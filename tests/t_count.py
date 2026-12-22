@@ -92,8 +92,8 @@ for name, text, exp in (
         ('count(case ...)', '[a] {abe, ab, aei} where(count(case when in vowels then 2 else 1 end = 2) = 2)', ['abe']),
         ('count(not like ... and pos ...)', '[a] {x-a-x, x-a-b, a-x} units("-") where(count(not like "%x%" and pos > 1) = 1)', ['x-a-x']),
         ('a class with len and like', '[a] {anna-bob-al, beta-gamma} units("-") classes(L = len > 2 and not like "b%") extract(count(in L) = 1) only', ['anna', 'gamma']),
-        ('pos in a declared set of numbers', '[k] {1, 3}\n[a] {abcd} classes(O = pos in k) extract(count(in O) = all) only', ['ac']),
-        ('a class in a union after in', '[a] {axbe} classes(V = in vowels, W = in (V union {x})) extract(count(in W) = all) only', ['axe']),
+        ('pos in a declared set of numbers', '[k] {1, 3}\n[a] {abcd} classes(O = pos in k) extract(in O) only', ['ac']),
+        ('a class in a union after in', '[a] {axbe} classes(V = in vowels, W = in (V union {x})) extract(in W) only', ['axe']),
         ('in a pick, the pieces of an object', '[w] {a-b, ab-cd-ef, xy}\n[h] pick 1 from w\n  where count(count(true) = 2) = 1\n', ['xy'])):
     r = run(text, '--list', '100'); check(name, listed(r) == sorted(exp), (listed(r), r.stderr[-300:]))
 for cond, msg in (('count(count(in {a}) >= 1) >= 1', 'count() is not allowed in a condition on a piece of a text'), ('count(sum(1) > 0) >= 1', 'sum() is not allowed in a condition on a piece of a text'),

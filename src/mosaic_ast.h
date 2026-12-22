@@ -588,7 +588,7 @@ static AstNode *ap_hcall(AstP *P, AstNode *call) {
     ap_next(P); AstNode **tail = &call->kid; int named = 0;
     if (lx_sym(ap_peek(P), ')')) { ap_next(P); return call; }
     for (int i = 0;; i++) {
-        AstNode *a; int isn = ap_is_named(P), tb = (int)(ap_peek(P)->s - P->s0); const char *end = lx_scan(P->p, ",)");
+        AstNode *a; int isn = kw != LXK_EXTRACT && kw != LXK_DROP && ap_is_named(P), tb = (int)(ap_peek(P)->s - P->s0); const char *end = lx_scan(P->p, ",)");
         int k = hc_argkind(kw, i, end && *end == ')');
         if (isn) { a = ap_named(P, k == HA_BODY); if (a && !hc_argname(kw, lx_kw(a->s, (size_t)a->n))) return ap_fail(P, a->s); }
         else if (named) return ap_fail(P, ap_peek(P)->s);

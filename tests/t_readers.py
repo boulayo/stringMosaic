@@ -1,21 +1,12 @@
 #!/usr/bin/env python3
-# Usage: python3 tests/t_readers.py <stringmosaic> [--expect-fixed] [--table]
-# The cases of RESTAURO_LETTORI.md § 2, at db86b36 (the defects D1-D9 of the readers of the sets file) as a table FORM x PLACE: how a thing is written (a list with range, a set in
-# parentheses, a category, a quoted name, a name in brackets, a name with a hyphen, a signed number, a keyword in capitals, a '#', ...) and where it is written (in, sep under a
-# cross or a pick, change, cross, from, [@renders], the lines of the candidate, an argument, a line under a set...). Every case has the output of today and a label:
-#   ok            the behaviour is right and must be kept
-#   known-defect  the behaviour is wrong; 'fixed' is the right output after the restoration of the readers (the decisions of the language: [name] is always a
-#                 name, "..." always a text; division rounds down; under a plain set every line is an element; '#' starts a comment at the start of a line or after a space;
-#                 the hyphen is the minus where a calculation can be, a name with a hyphen needs no brackets where a set or a name goes; a category is a set; [a b] is a name;
-#                 the words of the language in any case)
-# By default the test passes when every case gives the output of today (so it is green before the restoration) and it prints how many known defects are still open; a defect that
-# gives its right output is reported as FIXED (move it to 'ok' with that output). With --expect-fixed every known defect must give its right output instead (the steps of the
-# restoration move the cases from 'known-defect' to 'ok'). --table prints the table of the cases (form, place, label, output of today, right output).
-# An output is the candidates of  stringmosaic --list 1000 --quiet  joined by ' | ' (as --list prints them: a backslash is \\), or the first line of the error. A right output that is an
-# error is checked by the words its message must contain, not by its whole text (the messages are not written yet).
+# Usage: python3 tests/t_readers.py <stringmosaic>
+# The readers of the sets file, as a table FORM x PLACE: how a thing is written (a list with range, a set in parentheses, a category, a quoted name, a name in brackets, a name with a
+# hyphen, a signed number, a keyword in capitals, a '#', ...) and where it is written (in, sep under a cross or a pick, change, cross, from, [@renders], the lines of the candidate,
+# an argument, a line under a set...). The expected output of a case is the candidates of  stringmosaic --list 1000 --quiet  joined by ' | ' (as --list prints them: a backslash is
+# \\), the first line of the error, or some words of its message.
 # It also checks that the word table of the lexicon (mosaic_lex.h) is in alphabetical order, each word once: lx_kw searches it by halves.
 import os, sys, subprocess, tempfile, shutil
-PROG = os.path.abspath(sys.argv[1]); FIXED = '--expect-fixed' in sys.argv[2:]; TABLE = '--table' in sys.argv[2:]
+PROG = os.path.abspath(sys.argv[1])
 WORK = tempfile.mkdtemp(prefix='readers_')
 open(os.path.join(WORK, 'bom.txt'), 'wb').write(b'\xef\xbb\xbfword\na\\,b\n')      # D9: a file with the BOM and an escape
 X600 = 'x' * 600
@@ -23,100 +14,99 @@ BIG = ', '.join('x%d' % i for i in range(5000))
 def L(s): return ('list', s)                     # the candidates, joined by ' | ' ('' = none)
 def E(s): return ('error', s)                    # an error whose first line is exactly this
 def Ew(*w): return ('error~', list(w))           # an error whose message contains these words
-OK, KD = 'ok', 'known-defect'
-# (case, defect, form, place, sets file, output of today, label, right output)
+# (case, group, form, place, sets file, expected output)
 CASES = [
-    ('D1.1', 'D1', '{range()}', 'in', '[a] {7, 8, 9, 10} where(in {range(7, 9)})', L('7 | 8 | 9'), OK, None),
-    ('D1.2', 'D1', '{range()}', 'sep cross', '[x] {a}\n[c] cross(x, x)\n  sep {range(1, 5, 2)}\n', L('a1a | a3a | a5a'), OK, None),
+    ('D1.1', 'D1', '{range()}', 'in', '[a] {7, 8, 9, 10} where(in {range(7, 9)})', L('7 | 8 | 9')),
+    ('D1.2', 'D1', '{range()}', 'sep cross', '[x] {a}\n[c] cross(x, x)\n  sep {range(1, 5, 2)}\n', L('a1a | a3a | a5a')),
     ('D1.3', 'D1', '{range()}', 'sep pick', '[x] {a, b}\n[c] pick 2 from x\n  sep {range(1, 5, 2)}\n  where ascending(idx)\n',
-     L('a1b | a3b | a5b'), OK, None),                                                         # R4c: one rule of range in every list
-    ('D1.12', 'D1', '{range()}', 'in', '[w] {-1, 0, 2} where in {range(-1, 1)}\n', L('-1 | 0'), OK, None),   # R4c: range as in a header; RL22: also negative
+     L('a1b | a3b | a5b')),                                                         # R4c: one rule of range in every list
+    ('D1.12', 'D1', '{range()}', 'in', '[w] {-1, 0, 2} where in {range(-1, 1)}\n', L('-1 | 0')),   # R4c: range as in a header; RL22: also negative
     ('D1.13', 'D1', '{range()}', 'pick where', '[value] {A, K, Q}\n[suit] {h}\n[p] pick 1 from cross(value, suit)\n  where count(value in {range(A, K)}) >= 1\n',
-     L('Ah | Kh'), OK, None),                                                                           # R4c: range(A, K) is the characters A..K, not the order of a column
-    ('D1.4', 'D1', '(union)', 'header', '[b] {x}\n[c] {y}\n[a] (b union (c union {z}))\n', L('x | y | z'), OK, None),
-    ('D1.5', 'D1', '(union)', 'in', '[b] {x}\n[c] {y}\n[a] {x, z, w} where(in (b union (c union {z})))', L('x | z'), OK, None),
-    ('D1.6', 'D1', 'category', 'count()', '[a] {ab, ae, bc} where(count(in vowels) = 1)', L('ab'), OK, None),
-    ('D1.7', 'D1', 'category', 'in', '[a] {a, b, e} where(in vowels)', L('a | e'), OK, None),
-    ('D1.8', 'D1', 'NAME', 'len in', '[sz] {2, 3}\n[a] {ab, abc, abcd} where(len in sz)', L('ab | abc'), OK, None),
-    ('D1.9', 'D1', '(union)', 'change', '[s] {x}\n[a] {ab} change(0, 1, (s union {y}))', L('ab | ax | ay | xb | yb'), OK, None),
-    ('D1.10', 'D1', 'NAME', 'sep cross', '[s] {-}\n[x] {a}\n[c] cross(x, x)\n  sep s\n', L('a-a'), OK, None),
-    ('D1.11', 'D1', '"text"', 'sep cross', '[x] {a}\n[c] cross(x, x)\n  sep {s}\n', L('asa'), OK, None),
-    ('I8.1', 'I8', '(cross)', 'in', '[w] {Ah, Kd} where in (cross({A}, {h}))\n', L('Ah'), OK, None),        # I8: a set in parentheses after in is as its name
-    ('I8.2', 'I8', '(set f)', 'in', '[a] {x}\n[w] {x, X, y} where in (a uppercase)\n', L('x | X'), OK, None),
+     L('Ah | Kh')),                                                                           # R4c: range(A, K) is the characters A..K, not the order of a column
+    ('D1.4', 'D1', '(union)', 'header', '[b] {x}\n[c] {y}\n[a] (b union (c union {z}))\n', L('x | y | z')),
+    ('D1.5', 'D1', '(union)', 'in', '[b] {x}\n[c] {y}\n[a] {x, z, w} where(in (b union (c union {z})))', L('x | z')),
+    ('D1.6', 'D1', 'category', 'count()', '[a] {ab, ae, bc} where(count(in vowels) = 1)', L('ab')),
+    ('D1.7', 'D1', 'category', 'in', '[a] {a, b, e} where(in vowels)', L('a | e')),
+    ('D1.8', 'D1', 'NAME', 'len in', '[sz] {2, 3}\n[a] {ab, abc, abcd} where(len in sz)', L('ab | abc')),
+    ('D1.9', 'D1', '(union)', 'change', '[s] {x}\n[a] {ab} change(0, 1, (s union {y}))', L('ab | ax | ay | xb | yb')),
+    ('D1.10', 'D1', 'NAME', 'sep cross', '[s] {-}\n[x] {a}\n[c] cross(x, x)\n  sep s\n', L('a-a')),
+    ('D1.11', 'D1', '"text"', 'sep cross', '[x] {a}\n[c] cross(x, x)\n  sep {s}\n', L('asa')),
+    ('I8.1', 'I8', '(cross)', 'in', '[w] {Ah, Kd} where in (cross({A}, {h}))\n', L('Ah')),        # I8: a set in parentheses after in is as its name
+    ('I8.2', 'I8', '(set f)', 'in', '[a] {x}\n[w] {x, X, y} where in (a uppercase)\n', L('x | X')),
     ('I8.3', 'I8', '(cross)', 'pick where', '[value] {A, K}\n[suit] {h, d}\n[p] pick 2 from cross(value, suit)\n  where count(value = "A") >= 1 and not in (cross({A}, {h}))\n  where ascending(idx)\n',
-     L('AhAd | AhKh | AhKd | AdKh | AdKd'), OK, None),
+     L('AhAd | AhKh | AhKd | AdKh | AdKd')),
     ('I8.4', 'I8', '(cross)', 'count()', '[value] {A, K}\n[suit] {h, d}\n[p] pick 2 from cross(value, suit)\n  where count(in (cross({A}, {h}))) = 0\n',
-     L('AdKh | AdKd | KhAd | KhKd | KdAd | KdKh'), OK, None),   # I2: the cross is its concatenations, as for the name
+     L('AdKh | AdKd | KhAd | KhKd | KdAd | KdKh')),   # I2: the cross is its concatenations, as for the name
     ('I8.5', 'I8', 'NAME', 'count()', '[value] {A, K}\n[suit] {h, d}\n[ah] cross({A}, {h})\n[p] pick 2 from cross(value, suit)\n  where count(in ah) = 0\n',
-     L('AdKh | AdKd | KhAd | KhKd | KdAd | KdKh'), OK, None),
-    ('D2.1', 'D2', '+N', 'argument', '[a] {abc} rotate(+1)', L('abc | bca'), OK, None),
-    ('D2.2', 'D2', '+N', 'argument', '[a] {ab} remove(0, +1)', L('ab | a | b'), OK, None),
-    ('D2.3', 'D2', 'N+M', 'argument', '[a] {ab} repeat(1+1)', L('ab | abab'), OK, None),
-    ('D2.4', 'D2', 'N+M', 'argument', '[a] {ab} swap(0, 1, 1+0)', L('ab | ba'), OK, None),
-    ('D2.5', 'D2', 'N+M', 'pick where', '[value] {A, K}\n[suit] {x, y}\n[h] pick 2 from cross(value, suit)\n  where groups(value, 1+1) = 1\n  where ascending(idx)\n', L('AxAy | KxKy'), OK, None),
-    ('D2.6', 'D2', 'a / b', 'argument', '[a] {abc} rotate((0 - len) / 2) only', L('cab'), OK, None),                       # L58: -3 / 2 = -1 (toward zero), rotate(-1)
-    ('D2.7', 'D2', 'a / b', 'where', '[a] {abc, abcd} where((0 - len) / 2 = -1)', L('abc'), OK, None),
-    ('D2.8', 'D2', 'case, not', 'argument', '[a] {abcd, ab} left(case when len > 3 then 1 else 2 end) only', L('ab | a'), OK, None),
-    ('D3.1', 'D3', 'CAPITALS', 'where', '[a] {ab, abc} where(CASE WHEN len > 2 THEN 1 ELSE 0 END = 1)', L('abc'), OK, None),
-    ('D3.2', 'D3', 'CAPITALS', 'in', '[b] {x}\n[a] {x, y, z} where(in (b UNION {y}))', L('x | y'), OK, None),
+     L('AdKh | AdKd | KhAd | KhKd | KdAd | KdKh')),
+    ('D2.1', 'D2', '+N', 'argument', '[a] {abc} rotate(+1)', L('abc | bca')),
+    ('D2.2', 'D2', '+N', 'argument', '[a] {ab} remove(0, +1)', L('ab | a | b')),
+    ('D2.3', 'D2', 'N+M', 'argument', '[a] {ab} repeat(1+1)', L('ab | abab')),
+    ('D2.4', 'D2', 'N+M', 'argument', '[a] {ab} swap(0, 1, 1+0)', L('ab | ba')),
+    ('D2.5', 'D2', 'N+M', 'pick where', '[value] {A, K}\n[suit] {x, y}\n[h] pick 2 from cross(value, suit)\n  where groups(value, 1+1) = 1\n  where ascending(idx)\n', L('AxAy | KxKy')),
+    ('D2.6', 'D2', 'a / b', 'argument', '[a] {abc} rotate((0 - len) / 2) only', L('cab')),                       # L58: -3 / 2 = -1 (toward zero), rotate(-1)
+    ('D2.7', 'D2', 'a / b', 'where', '[a] {abc, abcd} where((0 - len) / 2 = -1)', L('abc')),
+    ('D2.8', 'D2', 'case, not', 'argument', '[a] {abcd, ab} left(case when len > 3 then 1 else 2 end) only', L('ab | a')),
+    ('D3.1', 'D3', 'CAPITALS', 'where', '[a] {ab, abc} where(CASE WHEN len > 2 THEN 1 ELSE 0 END = 1)', L('abc')),
+    ('D3.2', 'D3', 'CAPITALS', 'in', '[b] {x}\n[a] {x, y, z} where(in (b UNION {y}))', L('x | y')),
     ('D3.3', 'D3', 'CAPITALS', 'pick where', '[value] {A, K}\n[suit] {x, y}\n[h] pick 2 from cross(value, suit)\n  where count(DISTINCT value) = 1\n  where ascending(idx)\n',
-     L('AxAy | KxKy'), OK, None),
+     L('AxAy | KxKy')),
     ('D3.4', 'D3', 'CAPITALS', 'pick where', '[value] {A, K, Q}\n[suit] {x}\n[h] pick 2 from cross(value, suit)\n  where run(value, 2, CIRCULAR) = 1\n  where ascending(idx)\n',
-     L('AxKx | AxQx | KxQx'), OK, None),
+     L('AxKx | AxQx | KxQx')),
     ('D3.5', 'D3', 'CAPITALS', 'pick where', '[value] {A, K}\n[suit] {x, y}\n[h] pick 2 from cross(value, suit)\n  where count(*) in {0, 2} PER value\n  where ascending(idx)\n',
-     L('AxAy | KxKy'), OK, None),
-    ('D3.6', 'D3', 'CAPITALS', 'pick where', '[s] {a, b, c}\n[p] pick 2 from s\n  WHERE DESCENDING(IDX)\n', L('ba | ca | cb'), OK, None),
-    ('D3.7', 'D3', 'CAPITALS', 'where', '[a] {x, yy, z} where(NOT IN {x} AND LIKE "y%")', L('yy'), OK, None),
-    ('D3.8', 'D3', 'CAPITALS', 'header', '[b] {x}\n[c] {y}\n[a] b UNION c\n', L('x | y'), OK, None),
-    ('D4.3', 'D4', '"name"', 'cross', '[bad w] {a}\n[s] {b}\n[c] cross("bad w", s)\n', Ew('line 3, column 11: syntax error'), OK, None),        # RL1 (R4b)
-    ('D4.4', 'D4', '[name]', 'cross', '[bad w] {a}\n[s] {b}\n[c] cross([bad w], s)\n', L('ab'), OK, None),
-    ('D4.5', 'D4', '"name"', 'from', '[bad w] {a, b}\n[p] pick 2 from "bad w"\n  where ascending(idx)\n', Ew('line 2, column 17: syntax error'), OK, None),
-    ('D4.6', 'D4', '[name]', 'from', '[bad w] {a, b}\n[p] pick 2 from [bad w]\n  where ascending(idx)\n', L('ab'), OK, None),
-    ('D4.7', 'D4', '"name"', 'in', '[bad w] {x}\n[a] {x, y} where(in "bad w")\n', Ew('line 2, column 21: syntax error'), OK, None),
-    ('D4.8', 'D4', '[name]', 'in', '[bad w] {x}\n[a] {x, y} where(in [bad w])', L('x'), OK, None),
-    ('D4.9', 'D4', '"name"', 'change', '[bad w] {x}\n[a] {ab} change(1, "bad w") only\n', Ew('line 2, column 20: syntax error'), OK, None),
-    ('D4.10', 'D4', '[name]', 'change', '[bad w] {x}\n[a] {ab} change(0, 1, [bad w]) only', L('ab | ax | xb'), OK, None),
-    ('D4.11', 'D4', 'name-hyphen', 'cross', '[v-a] {a, b}\n[s] {c}\n[p] cross([v-a], s)\n', L('ac | bc'), OK, None),
-    ('D4.12', 'D4', 'name-hyphen', 'pick cross', '[v-a] {a, b}\n[s] {c}\n[p] pick 2 from cross([v-a], s)\n  where ascending(idx)\n', L('acbc'), OK, None),
-    ('D4.13', 'D4', 'name-hyphen', 'in', '[bad-w] {x}\n[a] {x, y} where(in [bad-w])', L('x'), OK, None),
-    ('D4.14', 'D4', 'name-hyphen', 'from', '[v-a] {a, b}\n[p] pick 2 from [v-a]\n  where ascending(idx)\n', L('ab'), OK, None),
-    ('D4.16', 'D4', 'name-hyphen', 'header', '[v-a] {a}\n[b] {b}\n[u] [v-a] union b\n', L('a | b'), OK, None),
-    ('D4.17', 'D4', 'name-hyphen', 'where', '[len-1] {zz}\n[x] {a, ab} where(len-1 > 0)\n\n[candidate] cross([len-1], x)', L('zzab'), OK, None),       # RL5: the minus, whatever is declared (so the set len-1 is not cited: it is a piece of the candidates)
-    ('D4.18', 'D4', '"name"', 'classes', '[a] {ab, ae} classes("my v" = in {a, e}) extract(count(in "my v") = 1)', Ew('line 1, column 22: syntax error'), OK, None),
-    ('D4.19', 'D4', '[name]', 'classes', '[a] {ab, ae} classes([my v] = in {a, e}) extract(count(in [my v]) = 1) only', L('a | e'), OK, None),
-    ('D4.20', 'D4', '[a b]', 'declaration', '[a b] {x}\n', L('x'), OK, None),                                          # RL7
-    ('D4.21', 'D4', '"name"', 'declaration', '["bad w"] {x}\n', E('sets: line 1, column 1: syntax error'), OK, None),   # A8
-    ('D4.22', 'D4', '[name]', 'declaration', '[=value] {x}\n', E('sets: line 1, column 1: syntax error'), OK, None),       # B4e-2
-    ('D4.21', 'D4', '<N>', 'header', '[b] {x}\n[a] (b uppercase)\n[c] <1>\n', Ew('line 3', '<1>'), OK, None),   # R7: the internal names cannot be written
-    ('D5.1', 'D5', '"#"', 'renders', '[a] {ab}\n[@renders]\ninterleave(1, "#")\n', L('ab'), OK, None),
-    ('D5.3', 'D5', '"\\\\"', 'where', '[a] {a\\\\b, ab} where(matches "\\\\")', L('a\\\\b'), OK, None),
-    ('D5.4', 'D5', ' #', 'where', '[a] {a, ab} where(len > 1 # c)\n)\n', L('ab'), OK, None),   # RL4: '# c)' is a comment
-    ('D5.5', 'D5', ' #', 'header', '[a] {ab} reverse # comment', L('ab | ba'), OK, None),
-    ('D5.6', 'D5', 'word#', 'header', '[a] {ab} reverse#comment\n', E('sets: line 1, column 10: syntax error'), OK, None),        # RL4: '#' inside a word is part of it, so it is no function
-    ('D5.7', 'D5', 'word#', 'element', '[a] {ab#c}\n', L('ab#c'), OK, None),
-    ('D6.1', 'D6', 'where line', 'under a list', '[a] {ab, abcd}\nwhere len > 3\n', L('abcd'), OK, None),     # G3 (L31-a): a condition, as under every set
-    ('D6.2', 'D6', 'where line', 'under a union', '[b] {ab, abcd}\n[a] b union {x}\nwhere len > 3\n', L('abcd'), OK, None),
+     L('AxAy | KxKy')),
+    ('D3.6', 'D3', 'CAPITALS', 'pick where', '[s] {a, b, c}\n[p] pick 2 from s\n  WHERE DESCENDING(IDX)\n', L('ba | ca | cb')),
+    ('D3.7', 'D3', 'CAPITALS', 'where', '[a] {x, yy, z} where(NOT IN {x} AND LIKE "y%")', L('yy')),
+    ('D3.8', 'D3', 'CAPITALS', 'header', '[b] {x}\n[c] {y}\n[a] b UNION c\n', L('x | y')),
+    ('D4.3', 'D4', '"name"', 'cross', '[bad w] {a}\n[s] {b}\n[c] cross("bad w", s)\n', Ew('line 3, column 11: syntax error')),        # RL1 (R4b)
+    ('D4.4', 'D4', '[name]', 'cross', '[bad w] {a}\n[s] {b}\n[c] cross([bad w], s)\n', L('ab')),
+    ('D4.5', 'D4', '"name"', 'from', '[bad w] {a, b}\n[p] pick 2 from "bad w"\n  where ascending(idx)\n', Ew('line 2, column 17: syntax error')),
+    ('D4.6', 'D4', '[name]', 'from', '[bad w] {a, b}\n[p] pick 2 from [bad w]\n  where ascending(idx)\n', L('ab')),
+    ('D4.7', 'D4', '"name"', 'in', '[bad w] {x}\n[a] {x, y} where(in "bad w")\n', Ew('line 2, column 21: syntax error')),
+    ('D4.8', 'D4', '[name]', 'in', '[bad w] {x}\n[a] {x, y} where(in [bad w])', L('x')),
+    ('D4.9', 'D4', '"name"', 'change', '[bad w] {x}\n[a] {ab} change(1, "bad w") only\n', Ew('line 2, column 20: syntax error')),
+    ('D4.10', 'D4', '[name]', 'change', '[bad w] {x}\n[a] {ab} change(0, 1, [bad w]) only', L('ab | ax | xb')),
+    ('D4.11', 'D4', 'name-hyphen', 'cross', '[v-a] {a, b}\n[s] {c}\n[p] cross([v-a], s)\n', L('ac | bc')),
+    ('D4.12', 'D4', 'name-hyphen', 'pick cross', '[v-a] {a, b}\n[s] {c}\n[p] pick 2 from cross([v-a], s)\n  where ascending(idx)\n', L('acbc')),
+    ('D4.13', 'D4', 'name-hyphen', 'in', '[bad-w] {x}\n[a] {x, y} where(in [bad-w])', L('x')),
+    ('D4.14', 'D4', 'name-hyphen', 'from', '[v-a] {a, b}\n[p] pick 2 from [v-a]\n  where ascending(idx)\n', L('ab')),
+    ('D4.16', 'D4', 'name-hyphen', 'header', '[v-a] {a}\n[b] {b}\n[u] [v-a] union b\n', L('a | b')),
+    ('D4.17', 'D4', 'name-hyphen', 'where', '[len-1] {zz}\n[x] {a, ab} where(len-1 > 0)\n\n[candidate] cross([len-1], x)', L('zzab')),       # RL5: the minus, whatever is declared (so the set len-1 is not cited: it is a piece of the candidates)
+    ('D4.18', 'D4', '"name"', 'classes', '[a] {ab, ae} classes("my v" = in {a, e}) extract(count(in "my v") = 1)', Ew('line 1, column 22: syntax error')),
+    ('D4.19', 'D4', '[name]', 'classes', '[a] {ab, ae} classes([my v] = in {a, e}) extract(count(in [my v]) = 1) only', L('a | e')),
+    ('D4.20', 'D4', '[a b]', 'declaration', '[a b] {x}\n', L('x')),                                          # RL7
+    ('D4.21', 'D4', '"name"', 'declaration', '["bad w"] {x}\n', E('sets: line 1, column 1: syntax error')),   # A8
+    ('D4.22', 'D4', '[name]', 'declaration', '[=value] {x}\n', E('sets: line 1, column 1: syntax error')),       # B4e-2
+    ('D4.21', 'D4', '<N>', 'header', '[b] {x}\n[a] (b uppercase)\n[c] <1>\n', Ew('line 3', '<1>')),   # R7: the internal names cannot be written
+    ('D5.1', 'D5', '"#"', 'renders', '[a] {ab}\n[@renders]\ninterleave(1, "#")\n', L('ab')),
+    ('D5.3', 'D5', '"\\\\"', 'where', '[a] {a\\\\b, ab} where(matches "\\\\")', L('a\\\\b')),
+    ('D5.4', 'D5', ' #', 'where', '[a] {a, ab} where(len > 1 # c)\n)\n', L('ab')),   # RL4: '# c)' is a comment
+    ('D5.5', 'D5', ' #', 'header', '[a] {ab} reverse # comment', L('ab | ba')),
+    ('D5.6', 'D5', 'word#', 'header', '[a] {ab} reverse#comment\n', E('sets: line 1, column 10: syntax error')),        # RL4: '#' inside a word is part of it, so it is no function
+    ('D5.7', 'D5', 'word#', 'element', '[a] {ab#c}\n', L('ab#c')),
+    ('D6.1', 'D6', 'where line', 'under a list', '[a] {ab, abcd}\nwhere len > 3\n', L('abcd')),     # G3 (L31-a): a condition, as under every set
+    ('D6.2', 'D6', 'where line', 'under a union', '[b] {ab, abcd}\n[a] b union {x}\nwhere len > 3\n', L('abcd')),
     ('D6.3', 'D6', 'sep line', 'under a copy', '[reverse] {q}\n[x] [reverse]\nsep\n',
-     E('sets: line 3, column 1: syntax error'), OK, None),
-    ('D7.1', 'D7', 'where line', 'filters', '[a] {ab, abc}\n[candidate] cross(a)\n  where len > 1\n\n\n  where bogus > 2\n', Ew('line 6', 'bogus'), OK, None),
-    ('D7.2', 'D7', 'NAME', 'change', '[b] {ab} change(0, 1, nosuch)', Ew('line 1', 'nosuch'), OK, None),
-    ('D7.3', 'D7', 'f (K)', 'header', '[a] {abc} rotate (1)', L('abc | bca'), OK, None),
-    ('D7.4', 'D7', 'f (K)', 'renders', '[a] {abc}\n[@renders]\nrotate (1)\n', L('abc'), OK, None),                       # R4c: a chain is read as a header is
-    ('D8.1', 'D8', 'long text', 'in', '[a] {%s, b} where(in {%s})' % (X600, X600), L(X600), OK, None),
-    ('D8.2', 'D8', 'long text', 'like', '[a] {%s, b} where(like "%s")' % (X600, X600), L(X600), OK, None),
-    ('D8.3', 'D8', 'big set', 'count()', '[big] {%s}\n[a] {x0, xy} where(count(in big) = 1)' % BIG, L('x0'), OK, None),
-    ('D9.1', 'D9', 'file BOM \\,', 'header', '[t] file(bom.txt)\n', L('word | a\\\\,b'), OK, None),                     # R4e, D1: a line of a data file is the element as written
-    ('D9.2', 'D9', 'file BOM \\,', 'in', '[tried] file(bom.txt)\n[w] {word, a\\,b, other} where not in tried\n', L('a,b | other'), OK, None),
+     E('sets: line 3, column 1: syntax error')),
+    ('D7.1', 'D7', 'where line', 'filters', '[a] {ab, abc}\n[candidate] cross(a)\n  where len > 1\n\n\n  where bogus > 2\n', Ew('line 6', 'bogus')),
+    ('D7.2', 'D7', 'NAME', 'change', '[b] {ab} change(0, 1, nosuch)', Ew('line 1', 'nosuch')),
+    ('D7.3', 'D7', 'f (K)', 'header', '[a] {abc} rotate (1)', L('abc | bca')),
+    ('D7.4', 'D7', 'f (K)', 'renders', '[a] {abc}\n[@renders]\nrotate (1)\n', L('abc')),                       # R4c: a chain is read as a header is
+    ('D8.1', 'D8', 'long text', 'in', '[a] {%s, b} where(in {%s})' % (X600, X600), L(X600)),
+    ('D8.2', 'D8', 'long text', 'like', '[a] {%s, b} where(like "%s")' % (X600, X600), L(X600)),
+    ('D8.3', 'D8', 'big set', 'count()', '[big] {%s}\n[a] {x0, xy} where(count(in big) = 1)' % BIG, L('x0')),
+    ('D9.1', 'D9', 'file BOM \\,', 'header', '[t] file(bom.txt)\n', L('word | a\\\\,b')),                     # R4e, D1: a line of a data file is the element as written
+    ('D9.2', 'D9', 'file BOM \\,', 'in', '[tried] file(bom.txt)\n[w] {word, a\\,b, other} where not in tried\n', L('a,b | other')),
     # A3: the lines bound at the end of the file are read on their line: the first syntax error of the file is the one reported (here before the one of the header after them)
-    ('A3.1', 'A3', 'syntax error', 'pick where', '[a] {x, y}\n[p] pick 2 from a\n  where (len > 1))\n[w] {ab} where(len >)\n', E('sets: line 3, column 18: syntax error'), OK, None),
+    ('A3.1', 'A3', 'syntax error', 'pick where', '[a] {x, y}\n[p] pick 2 from a\n  where (len > 1))\n[w] {ab} where(len >)\n', E('sets: line 3, column 18: syntax error')),
     ('A3.3', 'A3', 'syntax error', 'where cross', '[a] {x, y}\n[c] cross(a, a)\n  where len > 1\n  where len <)\n[w] {ab} where(len >)\n',
-     E('sets: line 4, column 14: syntax error'), OK, None),                       # (its own line, no longer the first 'where' line)
+     E('sets: line 4, column 14: syntax error')),                       # (its own line, no longer the first 'where' line)
     ('A3.4', 'A3', 'syntax error', 'where union', '[a] {x}\n[b] {y}\n[u] a union b\n  where len >)\n[w] {ab} where(len >)\n',
-     E('sets: line 4, column 14: syntax error'), OK, None),
+     E('sets: line 4, column 14: syntax error')),
     ('A3.5', 'A3', 'syntax error', 'filters', '[a] {x, y}\n[candidate] cross(a)\n  where len > 1\n  where len <)\n[w] {ab} where(len >)\n',
-     E('sets: line 4, column 14: syntax error'), OK, None),
+     E('sets: line 4, column 14: syntax error')),
     ('A3.6', 'A3', 'syntax error', 'renders', '[a] {x, y}\n[@renders]\n# a comment\n\nreverse\nraw(\n[w] {ab} where(len >)\n',
-     E('sets: line 6, column 4: syntax error'), OK, None),
+     E('sets: line 6, column 4: syntax error')),
 ]
 
 def run(text):
@@ -136,7 +126,7 @@ def got_text(rc, out, err):
     if rc == 0: return ' | '.join(out)
     return 'rc=%d %s' % (rc, (err.splitlines() or [''])[0])
 
-ok = bad = 0; still_open = 0; fixed_now = []
+ok = bad = 0
 # the word table of the lexicon is in alphabetical order (lx_kw searches it by halves): a word added out of order would not be found
 import re
 LEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'mosaic_lex.h')
@@ -145,38 +135,10 @@ if os.path.exists(LEX):
     good = len(words) > 50 and words == sorted(words, key=lambda w: w.encode()) and len(set(words)) == len(words)
     print(('OK   ' if good else 'FAIL ') + 'the word table of mosaic_lex.h: %d words in alphabetical order, each once' % len(words), flush=True)
     ok += good; bad += not good
-for (cid, d, form, place, text, today, label, right) in CASES:
-    rc, out, err = run(text)
-    want = right if (FIXED and label == KD) else today
-    good = matches(want, rc, out, err)
-    note = ''
-    if label == KD:
-        if matches(right, rc, out, err): fixed_now.append(cid)
-        else: still_open += 1
-        if not FIXED and not good and matches(right, rc, out, err): note = ' (FIXED: it gives the right output now: move it to ok)'
-    g = got_text(rc, out, err)
-    print(('OK   ' if good else 'FAIL ') + '%-6s %-12s %-13s x %-13s%s' % (cid, label, form, place, note)
+for (cid, d, form, place, text, want) in CASES:
+    rc, out, err = run(text); good = matches(want, rc, out, err); g = got_text(rc, out, err)
+    print(('OK   ' if good else 'FAIL ') + '%-6s %-12s x %-13s' % (cid, form, place)
           + ('' if good else ' - expected: %s | got: %s' % (show(want), g if len(g) <= 300 else g[:297] + '...')), flush=True)
     ok += good; bad += not good
-if TABLE:
-    print('\n| case | form | place | label | output of today | right output |\n|---|---|---|---|---|---|')
-    for (cid, d, form, place, text, today, label, right) in CASES:
-        print('| %s | `%s` | %s | %s | %s | %s |' % (cid, form, place, label, show(today).replace('|', '\\|'), show(right).replace('|', '\\|')))
-# the matrix: for every form (rows) and place (columns) the cases, o = ok, d = a defect still open, F = a defect that gives its right output
-forms = []; places = []
-for c in CASES:
-    if c[2] not in forms: forms.append(c[2])
-    if c[3] not in places: places.append(c[3])
-cell = {}
-for (cid, d, form, place, text, today, label, right) in CASES:
-    mark = 'o' if label == OK else ('F' if cid in fixed_now else 'd')
-    cell.setdefault((form, place), []).append(mark)
-w = max(len(f) for f in forms)
-print('\nform x place (o ok, d known defect open, F known defect that gives its right output):')
-print('  %-*s %s' % (w, '', ' '.join('%-3d' % (k + 1) for k in range(len(places)))))
-for f in forms: print('  %-*s %s' % (w, f, ' '.join('%-3s' % ''.join(cell.get((f, p), ['.'])) for p in places)))
-print('  places: ' + ', '.join('%d %s' % (k + 1, p) for k, p in enumerate(places)))
-nk = sum(1 for c in CASES if c[6] == KD)
-print('\n%d cases: %d ok, %d known defects (%d still open%s)' % (len(CASES), len(CASES) - nk, nk, still_open, (', fixed: ' + ' '.join(fixed_now)) if fixed_now else ''))
 shutil.rmtree(WORK, ignore_errors=True)
 print('\n=== %d OK, %d FAIL ===' % (ok, bad)); sys.exit(1 if bad else 0)

@@ -11,7 +11,12 @@
 /* a step owns its StepFns (with the table of a replace without a count), the table of a replace with a count and its extract/drop operations: steps_free releases the whole chain */
 static void replacelist_free(ReplaceList *L) { if (!L) return; for (int r = 0; r < L->n; r++) { free(L->from[r]); free(L->to[r]); } free(L->from); free(L->to); free(L->flen); free(L); }      /* (flen holds tlen and nxt) */
 static void stepfns_free(StepFns *x) { if (!x) return; for (int k = 0; k < LX_N; k++) nx_free(x->lxn[k]); if (x->one.op == MOSAIC_RS_REPLACE) replacelist_free((ReplaceList *)x->one.code); free(x->cref); free(x->wu); free((char *)x->one.text); free(x->cset); free(x); }
-static void partop_free(PartOp *o) { if (!o) return; free(o->cls); free(o->lo); free(o->hi); free(o->all); free(o); }
+static void partdef_free(PartDef *d) {                                                  /* (the conditions of the classes are nodes of the context) */
+    for (int c = 0; c < d->ncls; c++) free(d->name[c]);
+    for (int k = 0; k < d->ntok; k++) free(d->tok[k]);
+    free(d->name); free(d->cx); free(d->sep); free(d->tok); free(d->ix); free(d);
+}
+static void partop_free(PartOp *o) { for (int k = 0; k < o->ncon; k++) nx_free(o->con[k].x); partdef_free(o->def); free(o->con); free(o); }
 static void steps_free(Step *s) {
     while (s) {
         Step *n = (Step *)s->next; stepfns_free((StepFns *)s->fns); replacelist_free((ReplaceList *)s->rl);

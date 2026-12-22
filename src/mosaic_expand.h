@@ -66,7 +66,7 @@ static void exp_reserve(ExpCtx *c, long n) {           /* room for about n varia
     if (n > c->cap) { char **nv = (char **)realloc(c->v, sizeof(char *) * (size_t)n); if (!nv) exp_oom(); c->v = nv; c->cap = (int)n; }
     while ((size_t)n * 2 > (size_t)c->hsize) exp_grow_hash(c);
 }
-static int exp_add_x(ExpCtx *c, const char *s, unsigned hh, char *own) {       /* hh = exp_hash(s). 1 = new, 0 = already present. It no longer has a cap: it grows as long as there is memory (if it runs out, a clear error) */
+static int exp_add_x(ExpCtx *c, const char *s, unsigned hh, char *own) {       /* hh = exp_hash(s). 1 = new, 0 = already present. It grows as long as there is memory (if it runs out, a clear error) */
     unsigned slot = hh & (unsigned)c->hmask;
     while (c->hs[slot].gen == (unsigned)c->gen) { const ExpSlot *e = &c->hs[slot]; if (e->hash == hh && !strcmp(c->v[e->idx], s)) { if (c->track && e->idx < c->tn0) c->pm[e->idx] = 1; return 0; } slot = (slot + 1) & (unsigned)c->hmask; }
     if (c->blimit && !c->arena) { c->bytes += strlen(s) + 49; if (c->bytes > c->blimit) { c->ovf = 1; return -1; } }   /* memory cap (string + malloc + pointer + hash + element of the set) */
@@ -281,17 +281,18 @@ static void part_apply_one(MosaicCtx *sx, ExpCtx *t, const PartOp *op, const cha
     int nc = d->ncls, slen = (int)strlen(s);
     int *buf = (int *)xcalloc((size_t)nc * 5 + (size_t)(u.n + 2) * (size_t)nc, sizeof(int));
     int *cn = buf, *klo = buf + nc, *khi = buf + 2 * nc, *cnt = buf + 3 * nc, *lst = buf + 4 * nc, *suf = buf + 5 * nc; uint64_t named = 0;
-    for (int q = 0; q < op->ncon; q++) named |= (uint64_t)1 << op->cls[q];
     for (int k = 0; k < u.n; k++) for (uint64_t b = u.mem[k]; b; b &= b - 1) cn[__builtin_ctzll(b)]++;
     for (int k = u.n - 1; k >= 0; k--) { for (int c = 0; c < nc; c++) suf[(size_t)k * nc + c] = suf[(size_t)(k + 1) * nc + c] + (int)((u.mem[k] >> c) & 1); }
     int ok = 1;
-    for (int q = 0; q < op->ncon && ok; q++) {                        /* required count reduced to this element: 'all' = as many as there are, open hi = as many as there are */
-        int c = op->cls[q]; long L = op->all[q] ? cn[c] : op->lo[q], H = op->all[q] ? cn[c] : (op->hi[q] < 0 ? cn[c] : op->hi[q]);
-        if (H > cn[c]) H = cn[c];
-        if (L > cn[c] || L > H) { ok = 0; break; }
-        lst[c] = 1;
-        if (op->kind == PK_DROP) { klo[c] = (int)(cn[c] - H); khi[c] = (int)(cn[c] - L); }               /* removing between L and H = keeping between n-H and n-L */
-        else { klo[c] = (int)L; khi[c] = (int)H; }
+    for (const PartCon *C = op->con; C < op->con + op->ncon && ok; C++) {   /* how many pieces of the class are taken, from L to H, and how many are kept, from klo to khi, by all its conditions */
+        int c = C->cls, o = C->op; long long v = C->x ? nx_eval(C->x, s) : C->v, L = 0, H = cn[c];
+        if (o == AO_IN) L = H;
+        if (o == AO_EQ || o == AO_GE || o == AO_GT) L = v + (o == AO_GT);
+        if (o == AO_EQ || o == AO_LE || o == AO_LT) H = v - (o == AO_LT);
+        if (op->kind == PK_DROP) { v = cn[c] - L; L = cn[c] - H; H = v; }    /* (taking away from L to H is keeping from n - H to n - L) */
+        if (!lst[c]) { lst[c] = 1; khi[c] = cn[c]; named |= (uint64_t)1 << c; }
+        if (L > khi[c] || H < klo[c]) ok = 0;
+        else { if (L > klo[c]) klo[c] = (int)L; if (H < khi[c]) khi[c] = (int)H; }
     }
     if (ok) {
         int *s3 = (int *)xcalloc((size_t)u.n + 1, sizeof(int));     /* s3[i]: pieces to keep always (those of no named class, in 'drop') from i onwards */
