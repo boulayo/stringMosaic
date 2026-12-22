@@ -15,7 +15,7 @@ static void mosaic_reserve_slots(MosaicCtx *sx, int need) {         /* guarantee
     int nc = NSETCAP ? NSETCAP : 64; while (nc < need) nc *= 2;
 #define GROW(a) a = (__typeof__(a))grow0((void *)a, sizeof *a, NSETCAP, nc)
     GROW(SET); GROW(TRACE_IN); GROW(TRACE_K); GROW(NEL); GROW(SET_CAP); GROW(ARENAS); GROW(NARENAS); GROW(COPIES); GROW(NCOPIES); GROW(SETNAME); GROW(HEADER_TEXT); GROW(PICK_NAME); GROW(SPATH); GROW(TEXT_SPEC); GROW(TEXT_INDEX); GROW(TEXT_POSITIONAL); GROW(REQUIRED);
-    GROW(STEPS); GROW(PART_LISTS); GROW(NPART_LISTS); GROW(PART_DEF); GROW(COMPOSITE); GROW(PARENT_COMPOSITE); GROW(EXPDONE); GROW(CBSTATE); GROW(READY); GROW(USER_OFF); GROW(HEADER_LINE); GROW(OFF); GROW(UNION_GROUP); GROW(UNION_WHERE); GROW(ISFLOATING); GROW(MERGED_INTO);
+    GROW(STEPS); GROW(PART_LISTS); GROW(NPART_LISTS); GROW(PART_DEF); GROW(COMPOSITE); GROW(PARENT_COMPOSITE); GROW(EXPDONE); GROW(CBSTATE); GROW(READY); GROW(USER_OFF); GROW(HEADER_LINE); GROW(OFF); GROW(UNION_GROUP); GROW(ISFLOATING); GROW(MERGED_INTO);
     GROW(BACKBONE); GROW(FLOATING);
 #undef GROW
     NSETCAP = nc;
@@ -78,7 +78,7 @@ static void set_dup(MosaicCtx *sx, int i) {
 /* new set slot with all the options zeroed (also used by the pools, which are expanded with the same pipeline as the sets); no cap on the number of sets */
 static void slot_init(MosaicCtx *sx, int cur) {
     REQUIRED[cur] = 1; free(SPATH[cur]); SPATH[cur] = NULL; TEXT_SPEC[cur] = NULL; TEXT_INDEX[cur] = NULL; TEXT_POSITIONAL[cur] = 0;
-    OFF[cur] = 0; steps_free(STEPS[cur]); STEPS[cur] = NULL; free(PART_LISTS[cur]); PART_LISTS[cur] = NULL; NPART_LISTS[cur] = 0; PART_DEF[cur] = NULL; COMPOSITE[cur] = NULL; PARENT_COMPOSITE[cur] = 0; EXPDONE[cur] = BUILD_TODO; USER_OFF[cur] = 0; HEADER_LINE[cur] = 0; UNION_GROUP[cur] = -1; UNION_WHERE[cur] = NULL; ISFLOATING[cur] = 0; MERGED_INTO[cur] = -1; PICK_NAME[cur] = NULL;
+    OFF[cur] = 0; steps_free(STEPS[cur]); STEPS[cur] = NULL; free(PART_LISTS[cur]); PART_LISTS[cur] = NULL; NPART_LISTS[cur] = 0; PART_DEF[cur] = NULL; COMPOSITE[cur] = NULL; PARENT_COMPOSITE[cur] = 0; EXPDONE[cur] = BUILD_TODO; USER_OFF[cur] = 0; HEADER_LINE[cur] = 0; UNION_GROUP[cur] = -1; ISFLOATING[cur] = 0; MERGED_INTO[cur] = -1; PICK_NAME[cur] = NULL;
 }
 /* THE INDEX OF THE NAMES OF THE SETS: a name folded as the names compare (ast_fold) -> the last slot that got it, so that a name is found in one step however many sets
  * there are (RD); an entry whose slot has another name now (the candidate written as a cross, a slot given back) is not taken. The keys are owned by the index */
@@ -121,7 +121,7 @@ static int hc_find_set(MosaicCtx *sx, const char *name) {
 /* the name of a set for the messages: a set written in parentheses (internal name <N>) is shown with its text, a list in braces as it is written */
 static void set_label_in(MosaicCtx *sx, int i, Sb *o, int depth) {           /* the text of a set in parentheses, with the sets in parentheses inside it written out too */
     if (SETNAME[i][0] != '<' || !HEADER_TEXT[i] || depth > 4) { sb_add(o, "%s", SETNAME[i]); return; }
-    const char *t = HEADER_TEXT[i], *e = *t == '{' ? lx_close(t, t) : NULL; int par = !e || e[1];       /* (one list in braces: no parentheses around it) */
+    const char *t = HEADER_TEXT[i], *e = *t == '{' ? lx_close(t) : NULL; int par = !e || e[1];       /* (one list in braces: no parentheses around it) */
     if (par) sb_add(o, "(");
     for (const char *p = HEADER_TEXT[i]; *p; ) {
         if (*p == '<' && isdigit((unsigned char)p[1])) {

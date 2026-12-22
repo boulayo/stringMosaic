@@ -71,9 +71,9 @@ static void pe_tcount_fill(XN *x) {                                             
     if (px_dynamic(t) || d->seplen) {                                                       /* it looks at the position or the pieces are the parts between separators: the pieces of the text are listed */
         x->num = 1; if (d->seplen) x->str = xstrdup(d->sep);
     } else {                                                                                 /* the truth of each piece, and of an ASCII character that no piece matches */
-        for (int i = 0; i < n; i++) x->list[i] = pe_xtext(NULL, t, x->slist[i], 0, NULL) != 0;
+        for (int i = 0; i < n; i++) x->list[i] = pe_xtext(NULL, t, x->slist[i], 0, NULL, 0) != 0;
         x->key = (long long *)xmalloc(sizeof(long long) * 128); x->key[0] = 0;
-        for (int c = 1; c < 128; c++) { char ch[2] = { (char)c, 0 }; x->key[c] = pe_xtext(NULL, t, ch, 0, NULL) != 0; }
+        for (int c = 1; c < 128; c++) { char ch[2] = { (char)c, 0 }; x->key[c] = pe_xtext(NULL, t, ch, 0, NULL, 0) != 0; }
     }
 }
 static XN *pe_tcount_make(MosaicCtx *sx, XN *t, const PartDef *d, int who) { XN *x = pe_new(sx, X_TCOUNT, T_N); x->tsx = t; x->pd = d; x->who = who; pe_tcount_fill(x); return x; }
@@ -95,7 +95,7 @@ static long long pe_tcount(const XN *n, const char *text) {
         l = (unsigned char)*p < 0x80 ? 1 : u8_clen((const unsigned char *)p, (int)strnlen(p, 4));
         if (l == 1 && (unsigned char)*p >= 0x80) { p++; continue; }                     /* a byte that is not valid UTF-8 counts for nothing */
         if (l == 1) c += n->key[(unsigned char)*p];
-        else { char ch[8]; memcpy(ch, p, (size_t)l); ch[l] = 0; c += pe_xtext(NULL, t, ch, 0, NULL) != 0; }
+        else { char ch[8]; memcpy(ch, p, (size_t)l); ch[l] = 0; c += pe_xtext(NULL, t, ch, 0, NULL, 0) != 0; }
         p += l;
     }
     return c;

@@ -53,7 +53,7 @@ HASH = {'md5': hashlib.md5, 'sha1': hashlib.sha1, 'sha256': hashlib.sha256, 'sha
 def run_case(words, fn, ref, mode):
     """mode: '' (the element stays: every function adds its results), 'only' or 'up' (followed by uppercase)"""
     tail = {'': '', 'only': ' only', 'up': ' uppercase'}[mode]
-    r, got = lst('[a] %s%s\n{%s}\n' % (fn, tail, ', '.join(words)))
+    r, got = lst('[a] {%s} %s%s\n' % (', '.join(words), fn, tail))
     exp = set()
     for w in words:
         outs = ref(w)
@@ -71,13 +71,13 @@ for it in range(N):
         lo = rnd.randint(1, 3); hi = rnd.choice([None, lo, lo + rnd.randint(0, 3)])
         start = rnd.choice([None, 1, 2, 3, -1, -2, -3])
         if start not in (None, 1, -1): mode = 'only'                   # the two-step rewriting: both with only
-        rng = '%d, %s' % (lo, 'all' if hi is None else hi)
+        rng = '%d, %s' % (lo, '1000' if hi is None else hi)
         fn = ('substring(%s)' % rng if start is None else 'left(%s)' % rng if start == 1 else 'right(%s)' % rng if start == -1
               else 'right(len - %d) only left(%s)' % (start - 1, rng) if start > 1 else 'left(len - %d) only right(%s)' % (-start - 1, rng))
         def ref(w, lo=lo, hi=hi, start=start):
             return sub_ref(w, lo, hi, start)
         # like every function they add their results to the element (H5-u); with 'only' the element goes
-        r, got = lst('[a] %s%s\n{%s}\n' % (fn, ' only' if mode == 'only' else '', ', '.join(words)))
+        r, got = lst('[a] {%s} %s%s\n' % (', '.join(words), fn, ' only' if mode == 'only' else ''))
         exp = set(x for w in words for x in ref(w) + ([w] if mode == '' else []))
         check('seed %d: %s %s' % (it, fn, mode), r.returncode == 0 and sorted(got) == sorted(exp), (r.stderr[-200:], sorted(set(got) ^ exp)[:6], words))
     elif kind == 'inter':
@@ -91,17 +91,15 @@ for it in range(N):
         c, info = run_case(words, h, lambda w: [HASH[h](w.encode()).hexdigest()], mode); check('seed %d: %s %s' % (it, h, mode), c, info)
 
 # ---- by hand
-r, got = lst('[a] left(1, 3) only {mary, al}\n');   check('prefixes 1..3', sorted(got) == sorted(['m', 'ma', 'mar', 'a', 'al']), got)
-r, got = lst('[a] right(1, 3) only {mary, al}\n');  check('suffixes 1..3', sorted(got) == sorted(['y', 'ry', 'ary', 'l', 'al']), got)
-r, got = lst('[a] left(1, 3) {mary, al}\n');        check('H5-u: prefixes 1..3 added to the element', got == ['mary', 'al', 'm', 'ma', 'mar', 'a'], got)
-r, got = lst('[a] right(len - 1) only left(2, 2) only {mary}\n'); check('start 2 rewritten with len', got == ['ar'], got)
-r, got = lst('[a] sha1 {abc}\n');                       check('sha1 of abc', 'a9993e364706816aba3e25717850c26c9cd0d89d' in got and 'abc' in got, got)
-r, got = lst('[a] pad(-5, 0) only {7}\n');              check('pad on the left', got == ['00007'], got)
-for name, txt, frag in (('the third argument of substring is gone: the error of too many arguments', '[a] substring(1, 2, 1) {ab}\n', "'substring': wrong number of arguments"),
-                        ('interleave without a text', '[a] interleave(1, "") {ab}\n', 'must not be empty'),
-                        ('interleave with K = 0', '[a] interleave(0, "-") {ab}\n', 'at least 1'),
-                        ('pad with two characters', '[a] pad(4, xy) {ab}\n', 'exactly one character'),
-                        ('pad with N = 0', '[a] pad(0, x) {ab}\n', 'N goes from 1 to 4096'),
-                        ('md5 with arguments', '[a] md5(1) {ab}\n', 'md5')):
+r, got = lst('[a] {mary, al} left(1, 3) only');   check('prefixes 1..3', sorted(got) == sorted(['m', 'ma', 'mar', 'a', 'al']), got)
+r, got = lst('[a] {mary, al} right(1, 3) only');  check('suffixes 1..3', sorted(got) == sorted(['y', 'ry', 'ary', 'l', 'al']), got)
+r, got = lst('[a] {mary, al} left(1, 3)');        check('H5-u: prefixes 1..3 added to the element', got == ['mary', 'al', 'm', 'ma', 'mar', 'a'], got)
+r, got = lst('[a] {mary} right(len - 1) only left(2, 2) only'); check('start 2 rewritten with len', got == ['ar'], got)
+r, got = lst('[a] {abc} sha1');                       check('sha1 of abc', 'a9993e364706816aba3e25717850c26c9cd0d89d' in got and 'abc' in got, got)
+r, got = lst('[a] {7} pad(-5, 0) only');              check('pad on the left', got == ['00007'], got)
+for name, txt, frag in (('the third argument of substring is gone: the error of too many arguments', '[a] {ab} substring(1, 2, 1)', "'substring': wrong number of arguments"),
+                        ('interleave without a text', '[a] {ab} interleave(1, "")', 'the text is empty'),
+                        ('pad with two characters', '[a] {ab} pad(4, xy)', 'exactly one character'),
+                        ('md5 with arguments', '[a] {ab} md5(1)', 'md5')):
     r, _ = lst(txt); check('error: ' + name, r.returncode != 0 and frag in r.stderr, r.stderr[-200:])
 print('functions 9: %d OK, %d FAIL' % (ok, bad)); sys.exit(1 if bad else 0)

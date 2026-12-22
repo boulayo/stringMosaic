@@ -124,13 +124,25 @@ def make_deck(rng):
     return D
 
 def attr_pos(D, an, t): return D.types[t]['av'][an]
+def text(D, n, e):                                                    # the text of a column of an object ('attr'), or the value written ('val')
+    return n[3] if n[0] == 'val' else dict(D.all_attrs)[n[1]][D.types[e[n[2]][0]]['av'][n[1]]]
+def number(v): return int(v) if v.isdigit() else None
+def compare(D, o, a, b, e):
+    """a column with a value or with another column: with a number as numbers (a text that is none is equal to nothing, nor more nor less), with a text in alphabetical order, two
+    columns as numbers when both are, the numbers before the texts"""
+    x, y = text(D, a, e), text(D, b, e); nx, ny = number(x), number(y)
+    written = [as_number(n[3]) for n in (a, b) if n[0] == 'val']
+    if any(written):
+        if nx is None or ny is None: return int(o == 'ne')
+        x, y = nx, ny
+    elif not written: x, y = [(0, v, '') if v is not None else (1, 0, t) for v, t in ((nx, x), (ny, y))]
+    return int({'ge': x >= y, 'gt': x > y, 'le': x <= y, 'lt': x < y, 'eq': x == y, 'ne': x != y}[o])
 
 # --------------------------------------------------------------------------------------------------------------- evaluation (reference)
 def ev(n, D, e):
     k = n[0]
     if k == 'num': return n[1]
-    if k == 'attr': t = e[n[2]][0]; return D.types[t]['av'][n[1]] + 1
-    if k == 'val': return n[1]
+    if k == 'attr': return number(text(D, n, e)) or 0                 # in a calculation, a text that is no number is 0
     if k == 'rank': t = e[n[2]][0]; return D.ranks[n[1]][t]
     if k == 'ctx':
         t, c = e[n[2]]
@@ -145,11 +157,11 @@ def ev(n, D, e):
     if k == 'mod': return fmod(ev(n[1], D, e), ev(n[2], D, e))
     if k == 'neg': return -ev(n[1], D, e)
     if k == 'cmp':
+        if n[2][0] in ('attr', 'val') and n[3][0] in ('attr', 'val'): return compare(D, n[1], n[2], n[3], e)
         x, y = ev(n[2], D, e), ev(n[3], D, e); o = n[1]
-        if ((n[2][0] == 'attr' and x == 0) or (n[3][0] == 'attr' and y == 0)) and n[2][0] in ('attr', 'val') and n[3][0] in ('attr', 'val'): return int(o == 'ne')     # card without a value: it is not equal to anything
         return int({'ge': x >= y, 'gt': x > y, 'le': x <= y, 'lt': x < y, 'eq': x == y, 'ne': x != y}[o])
     if k == 'inl':
-        r = ev(n[1], D, e) in n[2]; return int(r != n[4])
+        r = (attr_pos(D, n[1][1], e[n[1][2]][0]) + 1 if n[1][0] == 'attr' else ev(n[1], D, e)) in n[2]; return int(r != n[4])
     if k == 'and': return int(bool(ev(n[1], D, e)) and bool(ev(n[2], D, e)))
     if k == 'or': return int(bool(ev(n[1], D, e)) or bool(ev(n[2], D, e)))
     if k == 'imp': return int((not ev(n[1], D, e)) or bool(ev(n[2], D, e)))
@@ -199,7 +211,7 @@ def evd(n, D, st):
     if k == 'none': return int(not any(ev(n[1], D, card_env(st, i)) for i in idxs))
     if k == 'sum': return sum(ev(n[1], D, card_env(st, i)) for i in counted(n[2]))
     if k in ('max', 'min'):
-        vs = [ev(n[1], D, card_env(st, i)) for i in counted(n[2])]
+        vs = [ev(n[1], D, card_env(st, i)) for i in counted(n[2]) if n[1][0] != 'attr' or number(text(D, n[1], card_env(st, i))) is not None]     # (a column: its numbers only)
         return 0 if not vs else (max(vs) if k == 'max' else min(vs))
     if k in ('values', 'groups', 'distinct', 'pairs', 'triples'):
         A = n[1]; size = {'distinct': 1, 'pairs': 2, 'triples': 3}.get(k) or n[2]; P = n[-1]
@@ -274,7 +286,8 @@ def evd(n, D, st):
 # ---------------------------------------------------------------------------------------------------------------------------- writing (the language of today)
 CTXN = {'pos': 'pos', 'cat': 'seg', 'cpos': 'spos', 'cn': 'sn', 'n': 'n', 'ncat': 'nseg', 'idx': 'idx'}
 def nq(v): return v if re.fullmatch(r'[A-Za-z0-9_]+', v) else '"%s"' % v          # an element of a list
-def tq(v): return v if v.isdigit() and int(v) % 2 else '"%s"' % v                 # a value after a comparison or 'when': a text in quotes; a number is written both ways
+def as_number(v): return v.isdigit() and int(v) % 2 == 1                       # a number is written both ways: the odd ones as a number, the even ones as a text
+def tq(v): return v if as_number(v) else '"%s"' % v                             # a value after a comparison or 'when'
 def wctx(v, of, cut=False):                                         # of(word): the word, or of an object of a pair, word(a) (L9)
     if v == 'rpos': return '(%s - %s)' % (of('n'), of('pos')) if cut else '(%s - %s + 1)' % (of('n'), of('pos'))
     if v == 'crpos': return '(%s - %s + 1)' % (of('sn'), of('spos'))

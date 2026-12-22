@@ -6,16 +6,16 @@
 # left out of the total (its error says only that it cannot be measured).
 import os, sys, subprocess, tempfile, re, math, shutil
 TOOL = os.path.abspath(sys.argv[1]); SEEDS = int(sys.argv[2]) if len(sys.argv) > 2 else 50; WORK = tempfile.mkdtemp(prefix='seeds_')
-DECK = '[suit] {h, d, c, s}\n[value] {A, K, Q, J, 10, 9, 8, 7}\n'
+DECK = '[suit] {h, d, c, s}\n[value] {A, K, Q, J, 10, 9, 8, 7}\n\n[candidate] cross(suit, value)'
 def pick(rules, size=5):
     return DECK + '[h] pick %s from cross(value, suit)\n  sep {" "}\n%s' % (size, ''.join('  where %s\n' % r for r in rules))
 CARDS = ', '.join(v + s for v in 'A K Q J 10 9 8 7 6 5 4 3 2'.split() for s in '\u2665\u2666\u2663\u2660')
 RUNS = '[p] {a, b, c}\n[x] pick %d from p with replacement\n  where count(u, v, pos(v) = pos(u) + 1 and u = v) = %d\n'       # n objects, k neighbours equal: C(n - 1, k) * 3 * 2^(n - 1 - k)
 PICKS = [   # (name, sets file, exact count, declared unreliable: always, never, or None: either)
- ('10 cards of 52, 4 conditions, 3-4-3 groups (the guide)', '[deck] {%s}\n[hand] pick 10 from deck\n  where count(in {Q\u2666}) = 1\n  where count(like "K%%") >= 3\n'
-  '  where count(like "J%%") >= 1\n  where count(like "%%\u2660") >= 2\n  sep {" "}\n  sep {" / "} at pos in {3, 7}\n  where ascending(idx, segment)\n' % CARDS, 60749812200, None),
- ('7 pairs out of 52 cards (the guide, section 6.10)', '[value] {A, K, Q, J, 10, 9, 8, 7, 6, 5, 4, 3, 2}\n[suit] {\u2665, \u2666, \u2663, \u2660}\n[hand] pick 14 from cross(value, suit)\n'
-  '  where count(*) in {0, 2, 4} per value\n  sep {" "}\n  sep {" / "} at pos % 2 = 0\n  where ascending(idx)\n', 563228952, False),
+ ('10 cards of 52, 4 conditions, 3-4-3 groups (the guide)', '[deck] {%s}\n[hand] pick 10 from deck\n  sep {" "}\n  sep {" / "} at pos in {3, 7}\n  where count(in {Q♦}) = 1\n  where count(like "K%%") >= 3\n'
+                                                            '  where count(like "J%%") >= 1\n  where count(like "%%♠") >= 2\n  where ascending(idx, segment)\n' % CARDS, 60749812200, None),
+ ('7 pairs out of 52 cards (the guide, section 6.10)', '[value] {A, K, Q, J, 10, 9, 8, 7, 6, 5, 4, 3, 2}\n[suit] {♥, ♦, ♣, ♠}\n[hand] pick 14 from cross(value, suit)\n  sep {" "}\n  sep {" / "} at pos % 2 = 0\n'
+                                                       '  where count(*) in {0, 2, 4} per value\n  where ascending(idx)\n', 563228952, False),
  ('30 objects, 22 neighbours equal (a rule that cuts only at the end)', RUNS % (30, 22), math.comb(29, 22) * 3 * 2 ** 7, None),
  ('40 objects, 30 neighbours equal (the probes of a long pick)', RUNS % (40, 30), math.comb(39, 30) * 3 * 2 ** 9, True),
  ('5 cards, two spades and a pair of values (collected in memory)', pick(['ascending(idx, strict)', 'count(suit = "s") >= 2', 'groups(value, 2) >= 1']), 52808, False),

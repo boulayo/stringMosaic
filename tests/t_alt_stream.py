@@ -26,13 +26,13 @@ TAIL = '[z] {-x}\n'
 same('two files', '[g] a union b\n[a] file("one.txt")\n[b] file("three.txt")\n' + TAIL, '[g] a union b\n[a] {one, two}\n[b] {three}\n' + TAIL)
 same('three files, one with several lines', '[g] a union b union c\n[a] file("one.txt")\n[b] file("three.txt")\n[c] file("four.txt")\n' + TAIL,
      '[g] a union b union c\n[a] {one, two}\n[b] {three}\n[c] {four, five, six}\n' + TAIL)
-same('each member with its own functions', '[g] a union b union c\n[a] file("one.txt") uppercase\n[b] file("three.txt") reverse\n[c] file("four.txt") remove(1)\n' + TAIL,
-     '[g] a union b union c\n[a] uppercase {one, two}\n[b] reverse {three}\n[c] remove(1) {four, five, six}\n' + TAIL)
-same('a file and an ordinary member (the first one)', '[g] a union b\n[a] {mem1, mem2}\n[b] file("one.txt") capitalize\n' + TAIL, '[g] a union b\n[a] {mem1, mem2}\n[b] capitalize {one, two}\n' + TAIL)
-same('a file and an ordinary member (the last one)', '[g] a union b\n[a] file("one.txt")\n[b] leet {mem1}\n' + TAIL, '[g] a union b\n[a] {one, two}\n[b] leet {mem1}\n' + TAIL)
+same('each member with its own functions', '[g] a union b union c\n[a] file("one.txt") uppercase\n[b] file("three.txt") reverse\n[c] file("four.txt") remove(0, 1)\n' + TAIL,
+     '[g] a union b union c\n[a] {one, two} uppercase\n[b] {three} reverse\n[c] {four, five, six} remove(0, 1)' + TAIL)
+same('a file and an ordinary member (the first one)', '[g] a union b\n[a] {mem1, mem2}\n[b] file("one.txt") capitalize\n' + TAIL, '[g] a union b\n[a] {mem1, mem2}\n[b] {one, two} capitalize' + TAIL)
+same('a file and an ordinary member (the last one)', '[g] a union b\n[a] file("one.txt")\n[b] {mem1} leet(0, 1000)' + TAIL, '[g] a union b\n[a] {one, two}\n[b] {mem1} leet(0, 1000)' + TAIL)
 same('a file and a text', '[g] a union b\n[a] file("one.txt")\n[b] text("abc.txt", min = 2, max = 2)\n' + TAIL, '[g] a union b\n[a] {one, two}\n[b] {ab, bc, ca}\n' + TAIL)
 same('two texts', '[g] a union b\n[a] text("abc.txt", min = 2, max = 2)\n[b] text("abc.txt", min = 3, max = 3) uppercase\n' + TAIL,
-     '[g] a union b\n[a] {ab, bc, ca}\n[b] uppercase {abc, bca, cab}\n' + TAIL)
+     '[g] a union b\n[a] {ab, bc, ca}\n[b] {abc, bca, cab} uppercase' + TAIL)
 same('required member: the group is required', '[g] a union b\n[a] file("one.txt")\n[b] file("three.txt")\n' + TAIL, '[g] a union b\n[a] {one, two}\n[b] {three}\n' + TAIL)
 same('an off member is ignored', '[g] a\n[a] file("one.txt")\n[b]! file("three.txt")\n' + TAIL, '[g] a\n[a] {one, two}\n' + TAIL)
 same('the group in the middle of other sets', '[x] {x1, x2}\n[g] a union b\n[a] file("one.txt")\n[b] file("three.txt")\n[y] {y1}\n' + TAIL, '[x] {x1, x2}\n[g] a union b\n[a] {one, two}\n[b] {three}\n[y] {y1}\n' + TAIL)
@@ -42,19 +42,19 @@ same('two groups, only one of them streamed', '[g] a union b\n[a] file("one.txt"
 # the candidates are those of the same sets with the file written out in memory, in every form
 SYM = '[sym] {!, ?}\n'
 for name, streamed, memory in (
-    ('insert(K, NAME) on a union in parentheses', SYM + '[w] file("one.txt")\n[y] {zz}\n[u] (w insert(1, sym)) union y\n', SYM + '[w] {one, two}\n[y] {zz}\n[u] (w insert(1, sym)) union y\n'),
-    ('change(K, NAME) on a union in parentheses', SYM + '[w] file("one.txt")\n[y] {zz}\n[u] (w change(1, sym)) union y\n', SYM + '[w] {one, two}\n[y] {zz}\n[u] (w change(1, sym)) union y\n'),
-    ('change on a union of two parts, the file first', SYM + '[a] file("one.txt")\n[b] {bb}\n[c] {cc}\n[u] (a union b change(1, sym)) union c\n', SYM + '[a] {one, two}\n[b] {bb}\n[c] {cc}\n[u] (a union b change(1, sym)) union c\n'),
-    ('insert on a union of two parts, the file last', SYM + '[a] {aa}\n[b] file("three.txt")\n[c] {cc}\n[u] (a union b insert(2, sym)) union c\n', SYM + '[a] {aa}\n[b] {three}\n[c] {cc}\n[u] (a union b insert(2, sym)) union c\n'),
-    ('a union nested two levels, a function that cites a set at each level', SYM + '[a] file("one.txt")\n[b] {bb}\n[c] {cc}\n[d] {dd}\n[u] ((a insert(1, sym)) union b change(1, sym)) union (c union d insert(1, sym))\n',
-                                                                                       SYM + '[a] {one, two}\n[b] {bb}\n[c] {cc}\n[d] {dd}\n[u] ((a insert(1, sym)) union b change(1, sym)) union (c union d insert(1, sym))\n'),
-    ('the leading union has the function itself', SYM + '[a] file("one.txt")\n[b] {bb}\n[u] a union b insert(1, sym)\n', SYM + '[a] {one, two}\n[b] {bb}\n[u] a union b insert(1, sym)\n'),
+    ('insert(K, NAME) on a union in parentheses', SYM + '[w] file("one.txt")\n[y] {zz}\n[u] (w insert(0, 1, sym)) union y\n', SYM + '[w] {one, two}\n[y] {zz}\n[u] (w insert(0, 1, sym)) union y\n'),
+    ('change(K, NAME) on a union in parentheses', SYM + '[w] file("one.txt")\n[y] {zz}\n[u] (w change(0, 1, sym)) union y\n', SYM + '[w] {one, two}\n[y] {zz}\n[u] (w change(0, 1, sym)) union y\n'),
+    ('change on a union of two parts, the file first', SYM + '[a] file("one.txt")\n[b] {bb}\n[c] {cc}\n[u] (a union b change(0, 1, sym)) union c\n', SYM + '[a] {one, two}\n[b] {bb}\n[c] {cc}\n[u] (a union b change(0, 1, sym)) union c\n'),
+    ('insert on a union of two parts, the file last', SYM + '[a] {aa}\n[b] file("three.txt")\n[c] {cc}\n[u] (a union b insert(0, 2, sym)) union c\n', SYM + '[a] {aa}\n[b] {three}\n[c] {cc}\n[u] (a union b insert(0, 2, sym)) union c\n'),
+    ('a union nested two levels, a function that cites a set at each level', SYM + '[a] file("one.txt")\n[b] {bb}\n[c] {cc}\n[d] {dd}\n[u] ((a insert(0, 1, sym)) union b change(0, 1, sym)) union (c union d insert(0, 1, sym))\n',
+                                                                                       SYM + '[a] {one, two}\n[b] {bb}\n[c] {cc}\n[d] {dd}\n[u] ((a insert(0, 1, sym)) union b change(0, 1, sym)) union (c union d insert(0, 1, sym))\n'),
+    ('the leading union has the function itself', SYM + '[a] file("one.txt")\n[b] {bb}\n[u] a union b insert(0, 1, sym)\n', SYM + '[a] {one, two}\n[b] {bb}\n[u] a union b insert(0, 1, sym)\n'),
 ):
     same(name, streamed + TAIL, memory + TAIL)
 # the same, the union read part after part because of a tiny memory limit (parts in memory, then generated on the fly)
 for name, text in (
-    ('on the fly: insert on a union in parentheses', SYM + '[w] {one, two}\n[y] {zz}\n[u] (w insert(1, sym)) union y\n'),
-    ('on the fly: change on a nested union', SYM + '[a] {one, two}\n[b] {bb}\n[c] {cc}\n[u] (a union b change(1, sym)) union c\n'),
+    ('on the fly: insert on a union in parentheses', SYM + '[w] {one, two}\n[y] {zz}\n[u] (w insert(0, 1, sym)) union y\n'),
+    ('on the fly: change on a nested union', SYM + '[a] {one, two}\n[b] {bb}\n[c] {cc}\n[u] (a union b change(0, 1, sym)) union c\n'),
 ):
     a, ra = cands(text + TAIL, ['--ram-budget', '0.000001']); b, rb = cands(text + TAIL)
     check(name, a == b and ra.returncode == 0 and len(a) > 0, (ra.returncode, ra.stderr[-300:], len(a), len(b), [x for x in a if x not in b][:6], [x for x in b if x not in a][:6]))
@@ -68,10 +68,10 @@ big = w('big.txt', ''.join('line%015d\n' % k for k in range(100000)))
 for k in (1, 2): w('m%d.txt' % k, ''.join('m%d-%011d\n' % (k, i) for i in range(10000)))         # 10000 elements of 15 bytes: each one fits in 1 MB, the two together do not
 # errors
 for name, text, msg in (
-    ('two texts, both pieces', '[a] text("abc.txt", max = 2)\n[b] text("abc.txt", max = 1)\n', "only one 'file' or 'text' set is allowed"),
+    ('two texts, both pieces', '[a] text("abc.txt", max = 2)\n[b] text("abc.txt", max = 1)\n\n[candidate] cross(a, b)', "only one 'file' or 'text' set is allowed"),
     ('a floating text', '[t] text("abc.txt", max = 2)\n[z] {q}\n[candidate] cross(z, floating(t))\n', "'t' with 'text' cannot be 'floating'"),
     ('L30: a file used as a component that does not fit in the memory limit', '[n] file("big.txt")\n[c] cross(n, {-})\n[d] cross(c, {x})\n', "sets: 'n': the file %s does not fit in the memory limit (1 MB)" % big),
-    ('L30: two files read into memory that do not fit in it together', '[a] file("m1.txt")\n[b] file("m2.txt")\n[p] pick 1 from a\n[q] pick 1 from b\n', "sets: 'b': the file %s does not fit in the memory limit (1 MB)" % os.path.join(WORK, 'm2.txt')),
+    ('L30: two files read into memory that do not fit in it together', '[a] file("m1.txt")\n[b] file("m2.txt")\n[p] pick 1 from a\n[q] pick 1 from b\n\n[candidate] cross(p, q)', "sets: 'b': the file %s does not fit in the memory limit (1 MB)" % os.path.join(WORK, 'm2.txt')),
 ):
     r = sh([TOOL, '--sets', w('e.txt', text), '--count', '--quiet', '--ram-budget', '1'])
     check('error: ' + name, r.returncode == 2 and msg in r.stderr, (r.returncode, r.stderr[-300:]))
@@ -84,27 +84,27 @@ def summary(text, extra=()):
     return r.stderr, int(n.group(1)) if n else -1
 w('x.txt', 'x\n')
 for name, text, want, streamed in (
-    ('two files: the bigger one (one.txt) is streamed', '[a] file("one.txt")\n[b] file("three.txt")\n', ['onethree', 'twothree'], r'^  a +\d+  streamed from a file'),
-    ('two files: the bigger one (four.txt) is streamed, the outer loop', '[a] file("one.txt")\n[b] file("four.txt")\n',
+    ('two files: the bigger one (one.txt) is streamed', '[a] file("one.txt")\n[b] file("three.txt")\n\n[candidate] cross(a, b)', ['onethree', 'twothree'], r'^  a +\d+  streamed from a file'),
+    ('two files: the bigger one (four.txt) is streamed, the outer loop', '[a] file("one.txt")\n[b] file("four.txt")\n\n[candidate] cross(a, b)',
      ['onefour', 'twofour', 'onefive', 'twofive', 'onesix', 'twosix'], r'^  b +\d+  streamed from a file'),
-    ('a union of files and a file: the union reads the most bytes, it is read part after part', '[g] a union b\n[a] file("one.txt")\n[b] file("three.txt")\n[c] file("x.txt")\n',
+    ('a union of files and a file: the union reads the most bytes, it is read part after part', '[g] a union b\n[a] file("one.txt")\n[b] file("three.txt")\n[c] file("x.txt")\n\n[candidate] cross(g, c)',
      ['onex', 'twox', 'threex'], r'^  g +\d+  streamed: 2 sources \(2 files'),
-    ('a union of files and a bigger file: the file is streamed, the union read into memory', '[g] a union b\n[a] file("one.txt")\n[b] file("x.txt")\n[c] file("four.txt")\n',
+    ('a union of files and a bigger file: the file is streamed, the union read into memory', '[g] a union b\n[a] file("one.txt")\n[b] file("x.txt")\n[c] file("four.txt")\n\n[candidate] cross(g, c)',
      ['onefour', 'twofour', 'xfour', 'onefive', 'twofive', 'xfive', 'onesix', 'twosix', 'xsix'], r'^  c +\d+  streamed from a file'),
-    ('the same number of bytes: the first one is streamed', '[g] a union b\n[a] file("one.txt")\n[b] file("three.txt")\n[c] file("four.txt")\n',
+    ('the same number of bytes: the first one is streamed', '[g] a union b\n[a] file("one.txt")\n[b] file("three.txt")\n[c] file("four.txt")\n\n[candidate] cross(g, c)',
      ['onefour', 'onefive', 'onesix', 'twofour', 'twofive', 'twosix', 'threefour', 'threefive', 'threesix'], r'^  g +\d+  streamed: 2 sources'),
-    ('two unions with files: the bigger one is streamed', '[g] a union b\n[a] file("one.txt")\n[b] {x}\n[h] c union d\n[c] file("three.txt")\n[d] {y}\n',
+    ('two unions with files: the bigger one is streamed', '[g] a union b\n[a] file("one.txt")\n[b] {x}\n[h] c union d\n[c] file("three.txt")\n[d] {y}\n\n[candidate] cross(g, h)',
      ['onethree', 'oney', 'twothree', 'twoy', 'xthree', 'xy'], r'^  g +\d+  streamed: 2 sources \(1 file, 0 texts, 1 set\)'),
-    ('a file off is not opened, also if it is missing', '[m]! file("missing.txt")\n[a] file("one.txt")\n[b] file("three.txt")\n', ['onethree', 'twothree'], r'^  a +\d+  streamed from a file'),
-    ('a file as a component of a cross', '[n] file("one.txt")\n[c] cross(n, {-}, n)\n[d] {.}\n', ['one-one.', 'one-two.', 'two-one.', 'two-two.'], r'^  n +\d+  ingredient of c'),
-    ('a file in a union and in a cross: the union is built in memory', '[a] file("one.txt")\n[g] a union {z}\n[c] cross(a, {-})\n',
+    ('a file off is not opened, also if it is missing', '[m]! file("missing.txt")\n[a] file("one.txt")\n[b] file("three.txt")\n\n[candidate] cross(a, b)', ['onethree', 'twothree'], r'^  a +\d+  streamed from a file'),
+    ('a file as a component of a cross', '[n] file("one.txt")\n[c] cross(n, {-}, n)\n[d] {.}\n\n[candidate] cross(c, d)', ['one-one.', 'one-two.', 'two-one.', 'two-two.'], r'^  n +\d+  ingredient of c'),
+    ('a file in a union and in a cross: the union is built in memory', '[a] file("one.txt")\n[g] a union {z}\n[c] cross(a, {-})\n\n[candidate] cross(g, c)',
      ['oneone-', 'onetwo-', 'twoone-', 'twotwo-', 'zone-', 'ztwo-'], r'^  g +\d+  union'),          # (no set streamed: the order of the units, the last set the inner loop)
     ('a file as the pool of a pick', '[n] file("one.txt")\n[p] pick 2 from n\n', ['onetwo', 'twoone'], r'^  n +\d+  off'),
-    ('a file as a component of a cross with conditions, and another file streamed', '[n] file("four.txt")\n[y] file("one.txt")\n[c] cross(n, {-}, y)\n  where len >= 8\n[z] file("three.txt")\n',
+    ('a file as a component of a cross with conditions, and another file streamed', '[n] file("four.txt")\n[y] file("one.txt")\n[c] cross(n, {-}, y)\n  where len >= 8\n[z] file("three.txt")\n\n[candidate] cross(c, z)',
      ['four-onethree', 'four-twothree', 'five-onethree', 'five-twothree'], r'^  z +\d+  streamed from a file'),
-    ('L30-a: a text and a file, both pieces: the text is streamed, the file read into memory', '[a] text("abc.txt", min = 2, max = 2)\n[b] file("one.txt")\n',
+    ('L30-a: a text and a file, both pieces: the text is streamed, the file read into memory', '[a] text("abc.txt", min = 2, max = 2)\n[b] file("one.txt")\n\n[candidate] cross(a, b)',
      ['abone', 'abtwo', 'bcone', 'bctwo', 'caone', 'catwo'], r'^  a +\d+  text'),
-    ('L30-a: a union with a text and a file, and a bigger file: the union is streamed', '[g] t union a\n[t] text("abc.txt", min = 2, max = 2)\n[a] file("one.txt")\n[b] file("four.txt")\n',
+    ('L30-a: a union with a text and a file, and a bigger file: the union is streamed', '[g] t union a\n[t] text("abc.txt", min = 2, max = 2)\n[a] file("one.txt")\n[b] file("four.txt")\n\n[candidate] cross(g, b)',
      ['abfour', 'abfive', 'absix', 'bcfour', 'bcfive', 'bcsix', 'cafour', 'cafive', 'casix', 'onefour', 'onefive', 'onesix', 'twofour', 'twofive', 'twosix'], r'^  g +\d+  streamed: 2 sources \(1 file, 1 text'),
     ('L30-b: a floating file and a bigger one: the floating file is read into memory', '[a] file("one.txt")\n[b] file("four.txt")\n[candidate] cross(b, floating(a))\n',
      ['onefour', 'fourone', 'twofour', 'fourtwo', 'onefive', 'fiveone', 'twofive', 'fivetwo', 'onesix', 'sixone', 'twosix', 'sixtwo'], r'^  b +\d+  streamed from a file'),
@@ -112,13 +112,13 @@ for name, text, want, streamed in (
      ['fourone', 'onefour', 'fiveone', 'onefive', 'sixone', 'onesix', 'fourtwo', 'twofour', 'fivetwo', 'twofive', 'sixtwo', 'twosix'], r'^  b +\d+  streamed from a file'),
     ('L30-b: a floating union with a file: read into memory', '[g] a union b\n[a] file("one.txt")\n[b] {x}\n[z] {q}\n\n[candidate] cross(z, floating(g))\n',
      ['oneq', 'qone', 'twoq', 'qtwo', 'xq', 'qx'], r'^  g +\d+  floating, union'),
-    ('a text streamed and a file as a component', '[t] text("abc.txt", min = 2, max = 2)\n[n] file("one.txt")\n[c] cross(n, {-})\n',
+    ('a text streamed and a file as a component', '[t] text("abc.txt", min = 2, max = 2)\n[n] file("one.txt")\n[c] cross(n, {-})\n\n[candidate] cross(t, c)',
      ['abone-', 'abtwo-', 'bcone-', 'bctwo-', 'caone-', 'catwo-'], r'^  t +\d+  text'),
 ):
     got, r = lst(text); err, n = summary(text)
     check('L30: ' + name, got == want and r.returncode == 0, (r.returncode, r.stderr[-300:], got))
     check('L30: ' + name + ' (--count and the summary)', n == len(want) and re.search(streamed, err, re.M) is not None, (n, err[-500:]))
-got, r = lst('[n] file("big.txt")\n[c] {-}\n', ['--ram-budget', '1'])
+got, r = lst('[n] file("big.txt")\n[c] {-}\n\n[candidate] cross(n, c)', ['--ram-budget', '1'])
 check('L30: the same big file alone is streamed within the same memory limit', r.returncode == 0 and len(got) == 1000 and got[0] == 'line000000000000000-', (r.returncode, r.stderr[-300:], got[:3]))
 got, r = lst('[n] file("big.txt")\n[c] cross(n, {-})\n', ['--ram-budget', '1'])                       # L44: a component of the candidate written as a cross is a piece, streamed
 check('L30: the same big file as a component of the candidate written as a cross is streamed', r.returncode == 0 and len(got) == 1000 and got[0] == 'line000000000000000-', (r.returncode, r.stderr[-300:], got[:3]))
@@ -150,8 +150,8 @@ for path in ('e7.txt', 'u16.txt', 'dir', 'nosuch.txt'):
         check('%s, %s: text file not found' % (path, how), r.returncode == 2 and re.search(r'text file not found: .*' + re.escape(path) + r'\n', r.stderr), r.stderr[-300:])
 # an empty file is a set without elements, as {}: a warning, not an error
 open(os.path.join(WORK, 'empty.txt'), 'wb').write(b'')
-for text, want, cands in (('[t]? file(empty.txt)\n[b] {x}\n', "it is as if the set were not there", ['x']), ('[t] file(empty.txt)\n[b] {x}\n', 'there is no candidate to try', []),
-                          ('[t]? {}\n[b] {x}\n', "it is as if the set were not there", ['x'])):
+for text, want, cands in (('[t] file(empty.txt)\n[b] {x}\n\n[candidate] cross(t?, b)', "it is as if the set were not there", ['x']), ('[t] file(empty.txt)\n[b] {x}\n\n[candidate] cross(t, b)', 'there is no candidate to try', []),
+                          ('[t] {}\n[b] {x}\n\n[candidate] cross(t?, b)', "it is as if the set were not there", ['x'])):
     r = sh([TOOL, '--sets', w('s.txt', text), '--list', '100'])          # (--list: a host program runs this suite too)
     check('an empty set (%s): a warning' % text.split('\n')[0], r.returncode == 0 and want in r.stderr and r.stdout.split() == cands, (r.stdout, r.stderr[-300:]))
 open(os.path.join(WORK, 's.txt'), 'wb').write(b'[a] {x,\n  y\x00z}\n'); r = sh([TOOL, '--sets', os.path.join(WORK, 's.txt')])

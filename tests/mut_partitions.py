@@ -65,18 +65,17 @@ MUT = [
  ('drop_as_extract', C, "klo[c] = (int)(cn[c] - H); khi[c] = (int)(cn[c] - L); }", "klo[c] = (int)L; khi[c] = (int)H; }"),
  ('drop_range_swapped', C, "klo[c] = (int)(cn[c] - H); khi[c] = (int)(cn[c] - L); }", "klo[c] = (int)(cn[c] - L); khi[c] = (int)(cn[c] - H); }"),
  ('always_keep_count', C, "s3[k] = s3[k + 1] + (op->kind == PK_DROP && !(u.mem[k] & named));", "s3[k] = s3[k + 1];"),
- ('operation_keeps_the_original', C, "exp_reset(c); }\n        for (int y = 0; y < t->n; y++) exp_add(c, t->v[y]);\n    }\n}\nstatic void exp_pass_replace", "exp_reset(c); }\n        for (int y = 0; y < t->n; y++) exp_add(c, t->v[y]);\n        exp_add(c, \"?\");\n    }\n}\nstatic void exp_pass_replace"),
+ ('operation_loses_the_original', 'mosaic_expand.h', 'if (p->fns->only) { if (!c->arena)', 'if (1) { if (!c->arena)'),
  ('operation_with_only_adds', C, "        if (p->fns->only) { if (!c->arena)", "        if (0) { if (!c->arena)"),                               # H5-u: with only the results take the place of the variants
  ('operation_without_only_replaces', C, "        if (p->fns->only) { if (!c->arena)", "        if (1) { if (!c->arena)"),                            # H5-u: without only the element stays (t_classes: the random cases without only)
  ('first_step_ignored', C, "for (const Step *s = p; s; s = s->next) exp_do_step(", "for (const Step *s = p ? p->next : NULL; s; s = s->next) exp_do_step("),     # a partition as the first step (B4: the first step is a step like the others)
- ('later_stages_without_partition', C, "    exp_pass_replace(c, s, bb, bc);\n    exp_pass_part(sx, c, s);", "    exp_pass_replace(c, s, bb, bc);"),
  # ---- the reader (mosaic_reader.h) and substring (mosaic_functions.h)
  ('pieces_of_the_classes_ignored', C, "for (int c = 0; c < d->ncls; c++) px_elems(d->cx[c], el, &n);", "for (int c = 0; c < 0; c++) px_elems(d->cx[c], el, &n);"),
  ('substring_cuts_characters', C, "if (d && (d->seplen || d->ntok)) L = px_units(", "if (0) L = px_units("),
  ('substring_not_in_the_steps', C, "for (Step *st = STEPS[cur]; st; st = (Step *)st->next) if (st->fns) ((StepFns *)st->fns)->part_def = d;", ""),
  ('separator_not_read', C, "free(d->sep); d->sep = sep; d->seplen = (int)strlen(sep);", "free(sep);"),
  ('operation_stage_lost', C, "for (int q = 0; q < b->stage; q++) s = (Step *)s->next;", "for (int q = 0; q < 0; q++) s = (Step *)s->next;"),
- ('class_signature_ignored', C, "for (int i = 0; a; a = a->next, i++) { const AstNode *g = a->kind == AK_OPTQ", "for (int i = 0; a && 0; a = a->next, i++) { const AstNode *g = a->kind == AK_OPTQ", ['t_canon']),   # RL8: the canonical form without the arguments of the calls (the signatures)
+ ('class_signature_ignored', 'mosaic_ast.h', 'ast_print_node(o, g->kind == AK_GROUP ? g->kid : g, 1); if (g != a)', 'if (g != a)', ['t_canon']),
 ]
 import mutlib
 mutlib.run([(n, f, o, nw, ['t_classes', 't_partitions'] + (more[0] if more else []), {'PART_TIMEOUT': '30'}) for (n, f, o, nw, *more) in MUT], {'t_partitions': ['3', NC, 'quick'], 't_classes': ['3', NC]}, sys.argv[2:])

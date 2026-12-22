@@ -85,13 +85,18 @@ static int pe_ctxdep(const XN *n) {
     return pe_ctxdep(n->a) || pe_ctxdep(n->b) || pe_ctxdep(n->c);
 }
 static const char *pe_objstr(const XEnv *e, int who) { if (who >= PE_COLW && e->cols) return e->cols[who - PE_COLW] ? e->cols[who - PE_COLW] : ""; if ((who == 0 || who >= PE_COLW) && e->str) return e->str; int t = who == 1 ? e->A : (who == 2 ? e->B : e->cur); return e->D->name0[t] ? e->D->name0[t] : ""; }
+/* THE NUMBER A TEXT WRITES: an integer (a sign, digits), at most 10^15; LLONG_MIN if it is none */
+static long long pe_num(const char *t) {
+    const char *p = t + (*t == '-' || *t == '+'); long long v = 0; if (!*p) return LLONG_MIN;
+    for (; *p; p++) { if (*p < '0' || *p > '9') return LLONG_MIN; v = v * 10 + (*p - '0'); if (v > PE_POS) v = PE_POS; }
+    return *t == '-' ? -v : v;
+}
+/* two columns: the numbers by their value, then the texts in alphabetical order (that of their bytes, as in SQL) */
+static int pe_vcmp(const char *a, const char *b) { long long x = pe_num(a), y = pe_num(b); return x == y ? strcmp(a, b) : x == LLONG_MIN ? 1 : y == LLONG_MIN ? -1 : x < y ? -1 : 1; }
+static int pe_op(int op, long long x, long long y) { switch (op) { case OP_GE: return x >= y; case OP_GT: return x > y; case OP_LE: return x <= y; case OP_LT: return x < y; case OP_EQ: return x == y; default: return x != y; } }
 static long long pe_sprop(int prop, const char *t) {
     if (prop == SP_BYTES) return (long long)strlen(t);
-    if (prop == SP_NUMV) {                                                              /* an integer (optional sign, digits only): otherwise LLONG_MIN, and every comparison is false */
-        const char *p = t + (*t == '-' || *t == '+'); if (!*p) return LLONG_MIN;
-        long long v = 0; for (; *p; p++) { if (*p < '0' || *p > '9' || v > (LLONG_MAX - 9) / 10) return LLONG_MIN; v = v * 10 + (*p - '0'); }
-        return *t == '-' ? -v : v;
-    }
+    if (prop >= SP_NUMV) { long long v = pe_num(t); return v == LLONG_MIN && prop == SP_NUM0 ? 0 : v; }
     long long c = 0; for (const unsigned char *p = (const unsigned char *)t; *p; c++) p += u8_clen(p, 4);       /* len: the CHARACTERS, counted as u8_clen counts them everywhere (a byte that is not valid UTF-8 is one character); bytes: the bytes */
     return c;
 }
@@ -106,7 +111,6 @@ static __attribute__((noinline)) long long pe_xat(const XN *n, const XEnv *e) {
 static long long pe_xobj(const XN *n, const XEnv *e) {
     switch (n->kind) {
     case X_NUM: return n->num;
-    case X_VAL: return n->num;
     case X_ATTR: { int t = n->who == 1 ? e->A : (n->who == 2 ? e->B : e->cur); return e->D->av[t][n->attr] + 1; }
     case X_KEY: { int t = n->who == 1 ? e->A : (n->who == 2 ? e->B : e->cur); return n->key[t]; }
     case X_CTX: { const SlotCtx *c = n->who == 1 ? e->ca : (n->who == 2 ? e->cb : e->cc); int t = n->who == 1 ? e->A : (n->who == 2 ? e->B : e->cur); return pe_ctxval((int)n->num, c, t); }
@@ -114,10 +118,7 @@ static long long pe_xobj(const XN *n, const XEnv *e) {
     case X_ADD: case X_SUB: case X_MUL: case X_DIV: case X_MOD: case X_POW: return pe_arith(n->kind, pe_xobj(n->a, e), pe_xobj(n->b, e));
     case X_ABS: case X_SQRT: return pe_arith(n->kind, pe_xobj(n->a, e), 0);
     case X_NEG: return -pe_xobj(n->a, e);
-    case X_CMP: { long long x = pe_xobj(n->a, e), y = pe_xobj(n->b, e);
-                  if ((x == LLONG_MIN && n->a->kind == X_SPROP && n->a->attr == SP_NUMV) || (y == LLONG_MIN && n->b->kind == X_SPROP && n->b->attr == SP_NUMV)) return 0;   /* not a number */
-                  if (((n->a->kind == X_ATTR && x == 0) || (n->b->kind == X_ATTR && y == 0)) && n->a->type == T_C && n->b->type == T_C) return n->op == OP_NE;        /* an object without a value for the attribute (Joker) is not equal to anything, not even to another one without a value, and is neither greater nor less: only '!=' is true */
-                  switch (n->op) { case OP_GE: return x >= y; case OP_GT: return x > y; case OP_LE: return x <= y; case OP_LT: return x < y; case OP_EQ: return x == y; default: return x != y; } }
+    case X_CMP: { long long x = pe_xobj(n->a, e), y = pe_xobj(n->b, e); return x == LLONG_MIN || y == LLONG_MIN ? n->op == OP_NE : pe_op(n->op, x, y); }     /* (LLONG_MIN: a text that is no number, or no value: equal to nothing) */
     case X_INL: return pe_inlist(n->list, n->nlist, pe_xobj(n->a, e));                    /* the list is sorted (bd_codes) */
     case X_AND: return pe_xobj(n->a, e) && pe_xobj(n->b, e);
     case X_OR: return pe_xobj(n->a, e) || pe_xobj(n->b, e);
@@ -127,7 +128,7 @@ static long long pe_xobj(const XN *n, const XEnv *e) {
     case X_SPRED: { const char *t = pe_objstr(e, n->who);
                     return n->attr == SQ_MATCHES ? rx_search((const RxProg *)n->rx, t) : pe_like(n->str, t); }
     case X_TCOUNT: return pe_tcount(n, pe_objstr(e, n->who));
-    case X_SEQ: return !strcmp(pe_objstr(e, n->a->who), pe_objstr(e, n->b->who));
+    case X_SCMP: { const char *t = pe_objstr(e, n->who); return pe_op(n->op, n->str ? strcmp(t, n->str) : pe_vcmp(t, pe_objstr(e, (int)n->num)), 0); }        /* a column and a text (str), or another column (num) */
     case X_STRIN: return pe_strin_has(n, pe_objstr(e, n->who));
     case X_AT: return pe_xat(n, e);
     default: return 0;
@@ -142,13 +143,14 @@ static void fxw_init(MosaicCtx *sx) {                                           
     FXW_D = (PePool *)xcalloc(1, sizeof(PePool)); FXW_D->strmode = 1; FXW_D->built = 1; FXW_D->fin = 1; FXW_D->pset = -1; snprintf(FXW_D->name, sizeof FXW_D->name, "%s", "text");
 }
 /* THE EXPRESSION n ON THE TEXT v, an object of the pool D (FXW_D, or the pool of a numeric argument) at the place k of its list (idx = k + 1), with the pieces cols of the
- * columns of a cross (NULL: none). The four uses below: a numeric argument of a function (rotate(len / 2), pad(count(in digits) + 2, 0)), a condition, with the columns, with idx */
-static long long pe_xtext(const PePool *D, const XN *n, const char *v, int k, const char *const *cols) { SlotCtx z; memset(&z, 0, sizeof z); XEnv e = { D, k, 0, 0, &z, &z, &z, v, cols }; return pe_xobj(n, &e); }
+ * columns of a cross and how many are present (n; NULL, 0: none). The four uses below: a numeric argument of a function (rotate(len / 2), pad(count(in digits) + 2, 0)), a condition,
+ * with the columns, with idx */
+static long long pe_xtext(const PePool *D, const XN *n, const char *v, int k, const char *const *cols, int npc) { SlotCtx z; memset(&z, 0, sizeof z); z.n = npc; XEnv e = { D, k, 0, 0, &z, &z, &z, v, cols }; return pe_xobj(n, &e); }
 static void nx_free(NumX *x) { free(x); }
-static int nx_eval(const NumX *x, const char *v, long *out) { long long r = pe_xtext(x->D, x->n, v, 0, NULL); *out = r > 2147483647LL ? 2147483647L : r < -2147483647LL ? -2147483647L : (long)r; return 0; }
-static int fx_where_ok(MosaicCtx *sx, const StepFns *x, const char *v) { return (int)pe_xtext(FXW_D, (const XN *)x->wx, v, 0, NULL); }
-static int fx_where_cols(MosaicCtx *sx, const StepFns *x, const char *v, const char *const *cols) { return (int)pe_xtext(FXW_D, (const XN *)x->wx, v, 0, cols); }
-static int fx_where_idx(MosaicCtx *sx, const StepFns *x, const char *v, int k) { return (int)pe_xtext(FXW_D, (const XN *)x->wx, v, k, NULL); }
+static long nx_eval(const NumX *x, const char *v) { long long r = pe_xtext(x->D, x->n, v, 0, NULL, 0); return r > 2147483647LL ? 2147483647L : r < -2147483647LL ? -2147483647L : (long)r; }
+static int fx_where_ok(MosaicCtx *sx, const StepFns *x, const char *v) { return (int)pe_xtext(FXW_D, (const XN *)x->wx, v, 0, NULL, 0); }
+static int fx_where_cols(MosaicCtx *sx, const StepFns *x, const char *v, const char *const *cols, int npc) { return (int)pe_xtext(FXW_D, (const XN *)x->wx, v, 0, cols, npc); }
+static int fx_where_idx(MosaicCtx *sx, const StepFns *x, const char *v, int k) { return (int)pe_xtext(FXW_D, (const XN *)x->wx, v, k, NULL, 0); }
 
 /* ---------------------------------------------------------------------------------------------------- evaluation on intervals */
 static inline Iv iv(long long a, long long b) { Iv r; r.lo = a; r.hi = b; return r; }

@@ -56,13 +56,14 @@ static void mosaic_msg_tag(MosaicCtx *sx, int level, int code) { sx->msg_plevel 
 /* -- mosaic_pieceexpr.h: count(P) of a text, evaluated by pe_xobj (and P on each piece by pe_xobj) -- */
 static long long pe_tcount(const XN *n, const char *text);
 /* -- mosaic_reader.h: a set written inside a condition or after 'sep' is read now as a header of its own (a recursion of the readers), and made ready -- */
-static int hdr_build(MosaicCtx *sx, const char *pre, struct AstTree *t, struct AstNode *x, int cur, char **paren, int sign);
+static int hdr_build(MosaicCtx *sx, struct AstTree *t, struct AstNode *x, int cur, char **paren);
 static int set_ready(MosaicCtx *sx, int j);
 /* -- mosaic_build.h: the readers build on demand the sets they name (a pool, sep NAME, a set in a condition), also while the file is read -- */
 static const char *set_cited(MosaicCtx *sx, int j, int owner);
 static int set_values(MosaicCtx *sx, int owner, int j, const char *w, int line, const char *use, int built);
 static void fx_srefs_where(MosaicCtx *sx, const StepFns *w, int owner);
 static void fx_resolve_change(MosaicCtx *sx, int i);
+static int comb_nok(MosaicCtx *sx, const XN *wn, int n);
 /* -- mosaic_composite.h: a set built on demand can be a composite, whose components are built on demand in turn -- */
 static int comb_finish(MosaicCtx *sx, int x);
 /* -- mosaic_compose.h: the plan of a walk, of the candidate or of a cross in memory (comb_compose) -- */

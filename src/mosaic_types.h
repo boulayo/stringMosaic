@@ -5,13 +5,11 @@
 #include <stddef.h>
 #include <limits.h>
 
-typedef struct { int n, maxk, mink, tmax; char **from, **to; int *flen, *tlen, *nxt, lead[256]; } ReplaceList;     /* the table of replace or leet; with a count (each occurrence replaced or not): maxk at most K occurrences replaced (0 = all, independent), mink at least; flen, tlen: the lengths of the two sides, tmax the longest right side (at least 1); lead[b] - 1: the last rule whose left side starts with the byte b, nxt[r] - 1 the one before it */
+typedef struct { int n, tmax; char **from, **to; int *flen, *tlen, *nxt, lead[256]; } ReplaceList;     /* the table of replace or leet: the rules from => to and their lengths, tmax: the longest text put in; lead[c]: 1 + the last rule whose left side starts with the byte c, nxt: the one before it (0: none) */
 /* A UNIT of a text read once: its node in the tree of its line (mosaic_ast.h; the trees live until the context is freed) and the text src[a, e) that its messages show */
 typedef struct AstUnit { struct AstTree *t; struct AstNode *n; int a, e; } AstUnit;
-typedef struct { char **v; int n, line; char *name; AstUnit cond; } SepLine;   /* a 'sep' line under a cross or a pick, as written (sep_line): the separators v (a list, a text), or the set that gives them (name: a name, or the hidden set of a set of its own), and the condition after 'at' (cond.n NULL: none) */
-typedef struct { int kind; AstUnit u; SepLine sep; } PkClause;                              /* a line under 'pick N from POOL': where / sep (mosaic_pickset.h) */
-enum { PKC_WHERE, PKC_SEP };                                                                     /* the kind of a PkClause */
-typedef struct { int set, line, repl; char *from; unsigned __int128 mask; PkClause *cl; int ncl, capl; } PkSet;   /* a set whose elements are the picks of a pool (mask: its sizes) */
+typedef struct { char **v; int n, line; char *name; AstUnit cond; } SepLine;   /* a 'sep' (or a 'tail') of a cross or of a pick, as written (hc_part_sep): the separators v (a list), or the set that gives them (name: a name, or the hidden set of a set of its own), and the condition after 'at' (cond.n NULL: none) */
+typedef struct { int set, line, repl; char *from; unsigned __int128 mask; SepLine *sl; int nsl; } PkSet;   /* a set whose elements are the picks of a pool (mask: its sizes; sl: its 'sep') */
 typedef struct PartDef { int ncls; char **name; struct XN **cx; char *sep; int seplen; int ntok; char **tok; int *ix; } PartDef;   /* the classes: their names and their conditions on a piece (cx); units("-"): sep; the pieces of several characters that the classes name: tok (by their first byte in ix: px_index) */
 enum { PK_CLASSES = 1, PK_UNITS, PK_EXTRACT, PK_DROP };      /* the first two are not functions: they are definitions */
 /* how far the elements of a set have been built (EXPDONE): not yet; done (or a streamed set: its sentinel); in progress (a cycle if met again); the elements as written, kept for a union read part after part */
@@ -24,31 +22,22 @@ typedef struct { int kind, stage; AstUnit u; } PBr;                             
 typedef struct PartOp { int kind; const PartDef *def; int ncon; int *cls; long *lo, *hi; int *all; } PartOp;   /* hi < 0: open-ended; all: 'all' (all of them) */
 typedef struct { int set; char *lit; char *tok; int lo, hi; int fl; char **inl; int ninl; char *txt; } CItem;                       /* set >= 0: a set (repeated from lo to hi times); lit: a fixed text; tok: the name as written, to be resolved at the end of the file; txt: a list in braces as written (its name in the messages) */
 typedef struct { int nit; CItem *it; int nsep; char **sep; int lineno; int perm; int uni; int nodup;
-                 int sepexact, tailexact, colsep; AstUnit *wu; int nwu, wfront; struct StepFns *wstep, *wcols, *wmix; char **atsep; int natsep, ncut; AstUnit *atu; void **atx; void *wn; int wline; SepLine *sl, *tl; int nsl, ntl, dir, dirln; char **tail; int ntail; } CombSpec;   /* the lines under the header: sepexact, tailexact = 'sep', 'tail' lines (exactly those separators and tails); colsep: 1 + the column of the word sep in its conditions, tail is the next one (0: they are not words there); wu/wstep = the 'where' lines, those on the concatenations in wstep (wfront: wu[0] is the where(...) right after the cross); atsep = the separators of the 'sep ... at' lines, atu/atx/atline = the condition of each one (an alternative layout); wn: the conjuncts of the where on n, the components present; sl = the 'sep' lines until the end of the file; tl, dir, dirln: the 'tail' and 'directions' lines (of the candidate only: lw_lower) */   /* inl/ninl: a set in braces (a single element = a fixed text, lit); fl: floating (it can be in any position); perm: written with permute */
-typedef struct FiltPc { void *x; int nsets, *sets; int late, whole; int stage[2]; int fstage; } FiltPc;   /* a condition of the conditions of the candidate on pieces (a conjunct that names sets): x = the compiled condition (XN), sets = the sets it names (set indexes); whole: it reads the whole text too; stage/fstage/late: when the composer can check it (cm_prepare) */
-/* the integer arguments of a function that can be written as a numeric expression on the element (StepFns.lx): rotate(K), repeat(min, max), substring / left / right (min, max), interleave(K, TEXT), pad(N, CHAR),
- * the counts of remove swap change insert leet swapcase replace (min, max) and the maxdistance of swap */
-enum { LX_ROT, LX_REP0, LX_REP1, LX_SN0, LX_SN1, LX_IL, LX_PAD, LX_MIN, LX_MAX, LX_DIST, LX_N };
-typedef struct StepFns {               /* ONE step of the functions of a set: every function written in the header (all of them live here, in the written order of the steps) */
+                 int sepexact, tailexact, colsep; struct StepFns *wstep, *wcols; char **atsep; int natsep, ncut; AstUnit *atu; void **atx; void *wn; int wline; SepLine *sl, *tl; int nsl, ntl, dir; char **tail; int ntail; } CombSpec;   /* its parts: sl, tl = the 'sep' and the 'tail' until the end of the file; sepexact, tailexact = exactly those separators and tails; dir: 2 = directions both; colsep: 1 + the column of the word sep in its conditions, tail is the next one (0: they are not words there); atsep = the separators of 'sep ... at', atu/atx = the condition of each one (an alternative layout). wstep = the where before its functions (at line wline), on the concatenation; its conjuncts on the columns are in wcols, those on n alone, the components present, in wn */   /* inl/ninl: a set in braces (a single element = a fixed text, lit); fl: floating (it can be in any position); perm: written with permute */
+typedef struct FiltPc { void *x; int nsets, *sets; int late, whole; int stage[2]; int fstage; } FiltPc;   /* a condition of the conditions of the candidate on pieces (a conjunct that names sets): x = the compiled condition (XN), sets = the sets it names (set indexes); whole: it reads the whole text (1) or n (2) too; stage/fstage/late: when the composer can check it (cm_prepare) */
+/* the numbers of a function that can be calculations on the element (StepFns.lx): the two ends of its interval, the maximum distance of swap, the number of pad and interleave */
+enum { LX_MIN, LX_MAX, LX_DIST, LX_ONE, LX_N };
+typedef struct StepFns {               /* ONE step of the functions of a set: one function (or a where), in the written order of the steps */
     int only;                          /* 1 = only: the results of the function take the place of the strings (0: they are added) */
-    int remove, swap, swapany;         /* remove(K): up to K characters removed; swap(K): up to K swaps of two adjacent characters (swapd: at a distance); swap any: of any two */
-    int change; char *chset;           /* change(K, {..}): up to K characters replaced by one of chset (whole UTF-8 characters, no duplicates) */
-    MosaicRenderStep one;              /* a function that gives one string (mosaic_onefn.h; op 0: none), its number and its text (rotate, pad, interleave; the digest of a hash) */
-    int casek;                         /* case(K): K (INT_MAX = all the combinations), 0 = off */
-    int hassub, sany; long sn0, sn1;   /* substring (sany: any position) / left / right (subend): the length of the substrings (range); LONG_MAX = open-ended */
-    const struct PartDef *part_def;         /* the classes / units of the set (set when they are read): substring then works on the PIECES (strings of the classes, parts between separators), not on the characters */
-    int swapd;                         /* swap(min, max, d): the maximum distance d (0 = that of swap/swapany) */
-    int mincnt;                        /* remove / swap / change / insert / leet / swapcase (min, max): the minimum modifications (0 = from zero: the original is among the results) */
-    int chK, chdone; char *chref;      /* change(K, NAME) / insert(K, NAME): the name of the set with the characters, resolved before the expansion (chdone = done) */
-    int chins;                         /* 1 = chref/chK belong to an insert(K, NAME) and not to a change */
-    int rotall;                        /* rotate(all): all the rotations */
-    long rep0, rep1;                   /* repeat(n) / repeat(A..B): the string repeated from rep0 to rep1 times (0 = off) */
-    int insK; char *insset;            /* insert(K, {..}): up to K characters of insset (concatenated, UTF-8) inserted in any position */
-    AstUnit lx[LX_N]; struct NumX *lxn[LX_N]; int hasx, lxdone;   /* lx[k]: an argument that is a calculation (n NULL: the number in the field of the function; the field then holds a placeholder that only says the function is there); lxn[k]: its compiled form; hasx: an argument is computed for each element (a calculation that does not depend on the element is folded into the field when the sets are read). fx_resolve gives the numbers for one element */
-    long cmx;                          /* the maximum count of replace(...) for one element (set by fx_resolve) */
-    int subend;                        /* left(...) = 1, right(...) = -1 (substring with sany = 0): the end of the string the substrings start from */
-    AstUnit *wu; int nwu; void *wx; int widx;   /* where(COND) and the where lines: the conditions (all must hold) and their compiled conjunction; widx: it uses idx (only as the first step: applied to the elements as they are listed) */
-    const struct StepFns *wnext;         /* substring(...): the where(...) of the step right after it, used to produce only the windows that can pass (mosaic_pushdown.h) */
+    MosaicRenderStep one;              /* a function that gives one string (mosaic_onefn.h; op 0: none), its number and its text (pad, interleave; the digest of a hash) */
+    int kw; long mn, mx, dist;         /* a function with an interval (LXK_*; 0: none), from mn to mx: the changes of remove, swap (at most at distance dist), change, insert, swapcase
+                                          and replace (leet too: the table is in the step), the length of substring, left and right (negative: all but as many), the times of repeat,
+                                          the places of rotate */
+    char *cset, *cref; int cdone;      /* change / insert: the characters (whole UTF-8 characters, no duplicates), or the name of the set they come from, read before the expansion (cdone) */
+    const struct PartDef *part_def;    /* the classes / units of the set (set when they are read): substring then works on the PIECES (strings of the classes, parts between separators), not on the characters */
+    AstUnit lx[LX_N]; struct NumX *lxn[LX_N]; int hasx, lxdone;   /* lx[k]: a number that is a calculation on the element (n NULL: the number in its field); lxn[k]: its compiled form; hasx: there is one. fx_resolve gives the numbers for one element */
+    AstUnit *wu; int nwu; void *wx; int widx, wcol;   /* where(COND) and the where lines: the conditions (all must hold) and their compiled conjunction; widx: it uses idx (only as the first step: applied to the elements as they are listed);
+                                          wcol: it reads the columns or n of its cross, which the expansion has (ExpCtx.cols) */
+    const struct StepFns *wnext;       /* substring(...): the where(...) of the step right after it, used to produce only the windows that can pass (mosaic_pushdown.h) */
 } StepFns;
 typedef struct Step { const struct StepFns *fns; const ReplaceList *rl; const PartOp *const *pops; int npops; const struct Step *next; } Step;   /* a step: its function (fns; rl: the table of a replace with a count, or of leet) and its extract/drop operations, in the written order */
 typedef struct { int *t; int cap; } SetIdx;
@@ -69,6 +58,7 @@ typedef struct {
     uint64_t bytes, blimit; int ovf;   /* (approximate) memory of the variants in xstrdup mode and its cap (0 = none); ovf = 1 if the cap was exceeded (exp_add returns -1) */
     char *pq[16]; size_t pqc[16]; unsigned pqh[16]; int pqi, pqn;   /* exp_add_pf: the strings waiting to enter (a ring), with their hash: their slot of the table is prefetched meanwhile */
     int trace; char **tr_in; unsigned char *tr_k; int tr_cap;   /* trace (MosaicOptions.trace): for the variant i produced by a hash function, tr_in[i] = the string hashed, tr_k[i] = the hash (NULL/0 otherwise) */
+    const char *const *cols; int npc;  /* the functions of a cross applied while it is composed: the pieces of its columns and how many are present (a where that reads them) */
 } ExpCtx;
 typedef struct { const char *p; int l; } U8Unit;
 typedef struct { int n; int *bs, *be, *rr; uint64_t *mem; } PUnits;                    /* mem[k]: the classes of the piece k as a bitmask; rr[k]: how many IDENTICAL pieces (same text, same classes) follow k without interruptions */
@@ -83,17 +73,16 @@ typedef struct TxIdx TxIdx;
 /* One SOURCE of the streamed set (a set that is not kept in memory). A union read part after part has several (files, texts, parts in memory); every source has its own cut into units.
  *   gen 0, mem 0 : a file                                   gen 0, mem 1 : a list of seeds (a set generated on the fly, or the elements of an ordinary member of the group)
  *   gen 1        : a composite rebuilt from its index       gen 2        : the substrings of a text      gen 3 : the picks of a pool */
-typedef struct GOcc { int set, nstage, sset[8]; const struct StepFns *swhere[8]; } GOcc;   /* a part of a union read part after part, and the unions above it (innermost first) */
+typedef struct GOcc { int set, nstage, sset[8]; } GOcc;   /* a part of a union read part after part, and the unions above it (innermost first) */
 typedef struct StreamSrc {
     int set;                           /* the set whose header functions apply to the pieces of this source */
     int gen, mem;
     char *path;                        /* gen 0, mem 0 */
     TxIdx *txi; int tx_dups;                 /* gen 2: the index (owned by the set, not by the source) and whether it is positional (the repeated substrings too) */
-    int nstage, sset[8]; const struct StepFns *swhere[8];   /* a part of a union: the unions above it (innermost first), each one its 'where' and then its functions */
+    int nstage, sset[8];               /* a part of a union: the unions above it (innermost first), whose steps apply to its pieces */
     char **seeds; long long nseeds; int owned, ord;   /* mem 1, gen 0: the seeds; owned = the list belongs to the source (it is freed with the context); ord = the elements of an ordinary member (already expanded) */
     long long size, lines, chunk; long nch, unit0; long double varmean; double vrel; int nonascii; int xform; int vest;
 } StreamSrc;
-typedef struct { int kind, set; struct AstTree *t; } RdLine;   /* a line of the file read once: what it is (0 the header of a set; a clause, LXK_WHERE, LXK_SEP, LXK_TAIL; a render, LXK_RENDERS), its set (-1: a section; -2: the renders of the program) and its tree */
 
 /* the generators of elements of the header:  range 1950..2025 [step 5] [pad 4]   range a..z   dates 1980-01-01..1999-12-31 format {"DDMMYYYY", "DD/MM/YY"} */
 typedef struct {

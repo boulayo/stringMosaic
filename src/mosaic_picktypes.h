@@ -22,6 +22,7 @@ static inline void ts_add(TSet *s, int t) { s->w[t >> 6] |= 1ull << (t & 63); }
 #define PE_UNNAMED "_column"                       /* the name (and the position) of a column written in parentheses that cites no declared set, or several: it cannot be named in a condition */
 typedef struct { char name[PE_NAMEMAX]; int nv; char *val[PE_MAXV]; } PeAttr;              /* attribute: ordered list of values (the order matters: comparisons, scales, sorting) */
 typedef struct {
+    const char *why;                                       /* a cross without columns: why (NULL otherwise) */
     char name[32], label[96]; int na, nt, pset, built, strmode;
       /* strmode: fictitious 'pool' to evaluate conditions on the text of an element (no objects) */
     PeAttr at[PE_MAXA];
@@ -35,11 +36,12 @@ typedef struct {
 } PePool;
 typedef struct { int pos, rpos, n, seg, spos, nseg, sn; } SlotCtx;                  /* pos 1..n; rpos = n-pos+1; seg 1..nseg; spos within the segment; sn = objects of the segment */
 enum { CV_POS, CV_RPOS, CV_N, CV_SEG, CV_SPOS, CV_NSEG, CV_SN, CV_IDX };
-enum { T_B, T_N, T_C, T_S, T_P };                                  /* bool, number, category (attribute), object name, pair variable */
-enum { X_NUM, X_VAL, X_ATTR, X_CTX, X_SET, X_ADD, X_SUB, X_MUL, X_DIV, X_MOD, X_NEG, X_CMP, X_INL, X_AND, X_OR, X_NOT, X_IF, X_AGG, X_AT, X_PV, X_NAME, X_KEY, X_SPROP, X_SPRED, X_STRIN, X_TCOUNT, X_SEQ,
+enum { T_B, T_N, T_S, T_P };                                       /* bool, number, text (a column), pair variable */
+enum { X_NUM, X_ATTR, X_CTX, X_SET, X_ADD, X_SUB, X_MUL, X_DIV, X_MOD, X_NEG, X_CMP, X_INL, X_AND, X_OR, X_NOT, X_IF, X_AGG, X_AT, X_PV, X_KEY, X_SPROP, X_SPRED, X_STRIN, X_TCOUNT, X_SCMP,
        X_POW, X_ABS, X_SQRT };
 enum { SP_LEN, SP_BYTES };
-#define SP_NUMV 50                                                     /* internal: the text as an integer number (a column of a cross compared with a number) */
+#define SP_NUMV 50                                                     /* internal: the number a text writes, compared (LLONG_MIN: none, equal to nothing) */
+#define SP_NUM0 51                                                     /* internal: the number a text writes, in a calculation (0: none) */
 #define PE_COLW 1000                                                   /* who >= PE_COLW: the column (component) who - PE_COLW of a cross, under its 'where' */                                  /* the numeric properties of the text: len and bytes (the others, vowels, digits..., are sets: count(in vowels)) */
 enum { SQ_LIKE, SQ_MATCHES };
 enum { OP_GE, OP_GT, OP_LE, OP_LT, OP_EQ, OP_NE };
@@ -79,7 +81,8 @@ typedef struct {
     char name[32], label[96]; int pool; unsigned __int128 mmask; int repl, seen;      /* label: the set as written (the messages); mmask: bit m = "m objects are picked"; repl: with replacement */
     char **ssimple; int nsimple; char **sat; int nat;               /* the simple separators and those of 'sep ... at' (nat = 0: the joints of the segments use the simple ones) */
     int nrule, ncut; XN *rule[PE_MAXLINES], *cut[PE_MAXLINES];       /* the where lines and the conditions of the 'sep ... at' lines */
-    int tset;                                                         /* the set whose where lines on the whole string (pk_text_ok) every string of this pick must pass; -1 none */
+    int tset;                                                         /* the set whose conditions on the whole string (pk_text_ok) every string of this pick must pass; -1 none */
+    int whole;                                                        /* a rule also reads the whole string (count(...) = 1 or len > 3): decided at the leaf, on every string (pe_leaf_emit) */
 } PePick;
 typedef struct {
     int ext, m; unsigned __int128 mask; int nseg, ecop, dead; const unsigned char *emul;        /* mask: bit g = category separator after object g (1..m-1); ecop: how many times the same object type can come out */
@@ -103,6 +106,7 @@ typedef struct {
     long long gv[PE_MAXAGG][PE_MAXM]; unsigned char gf[PE_MAXAGG][PE_MAXM];     /* for each function and position: value and "this object counts" (see pe_place) */
     long long gacc[PE_MAXAGG][PE_MAXM + 1];                                     /* gacc[g][i]: current total of the first i objects (count, sum, groups, maximum...: depends on the function type), written by pe_place */
     unsigned char ord[PE_MAXM + 1][PE_MAXLINES], ordn[PE_MAXM + 1];         /* the order in which the rules are tried at every depth (pe_eval_plan), and for how many rules it was set up */
+    const char *text; int sure;                            /* the whole string, when it is known (pe_leaf_emit), and whether the rules were already true above the leaf */
     struct MosaicCtx *sx;                                  /* the context (the leaf callbacks get it from here) */
 } PeSt;
 enum { V_F = 0, V_T = 1, V_U = 2 };

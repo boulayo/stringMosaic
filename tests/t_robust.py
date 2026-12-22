@@ -27,22 +27,22 @@ def case(name, text, extra=(), want_ok=None):
 L = lambda n, c='x': c * n
 case('a set name of 5000 characters', '[%s] {one}\n' % L(5000, 'n'), want_ok=True)
 case('a set name with 3000 accents', '[%s] {one}\n' % L(3000, 'è'), want_ok=True)
-case('an element of 200000 characters with lowercase uppercase and the summary', '[a] lowercase uppercase {%s}\n' % L(200000), want_ok=True)
-case('change with a list of 3000 characters (summary)', '[a] change(1, {%s}) {ab}\n' % ', '.join(chr(0x4e00 + i) for i in range(3000)), want_ok=True)
-case('replace with 500 rules of 40 characters (summary)', '[a] replace({%s}) {ab}\n' % ', '.join('%s%d => %s' % (L(20, 'q'), i, L(20, 'z')) for i in range(500)), want_ok=True)
-case('2000 replace on the same line', '[a] %s {ab}\n' % ' '.join('replace({a%d => b})' % i for i in range(2000)), want_ok=True)
-case('300 functions one after the other', '[a] %s {ab}\n' % ' '.join(['lowercase uppercase', 'reverse', 'capitalize'] * 100), want_ok=True)
-case('300 replaces one after the other (summary)', '[a] %s {ab}\n' % ' '.join('replace({a => %s})' % chr(0x4e00 + i) for i in range(300)), want_ok=True)
-case('3 change with a list of 40 characters each', '[a] %s {ab}\n' % ' '.join('change(1, {%s})' % ', '.join(chr(0x4e00 + i * 40 + j) for j in range(40)) for i in range(3)), want_ok=True)
+case('an element of 200000 characters with lowercase uppercase and the summary', '[a] {%s} lowercase uppercase' % L(200000), want_ok=True)
+case('change with a list of 3000 characters (summary)', '[a] {ab} change(0, 1, {%s})' % ', '.join(chr(0x4e00 + i) for i in range(3000)), want_ok=True)
+case('replace with 500 rules of 40 characters (summary)', '[a] {ab} replace({%s})' % ', '.join('%s%d => %s' % (L(20, 'q'), i, L(20, 'z')) for i in range(500)), want_ok=True)
+case('2000 replace on the same line', '[a] {ab} %s\n' % ' '.join('replace({a%d => b})' % i for i in range(2000)), want_ok=True)
+case('300 functions one after the other', '[a] {ab} %s\n' % ' '.join(['lowercase uppercase', 'reverse', 'capitalize'] * 100), want_ok=True)
+case('300 replaces one after the other (summary)', '[a] {ab} %s\n' % ' '.join('replace({a => %s})' % chr(0x4e00 + i) for i in range(300)), want_ok=True)
+case('3 change with a list of 40 characters each', '[a] {ab} %s\n' % ' '.join('change(1, {%s})' % ', '.join(chr(0x4e00 + i * 40 + j) for j in range(40)) for i in range(3)), want_ok=True)
 case('bars with nothing (a bar is an unexpected symbol)', '[a] | | | {ab}\n', want_ok=False)
-case('a line with 100000 functions', '[a] %s {ab}\n' % ' '.join(['lowercase uppercase'] * 50000), want_ok=True)
+case('a line with 100000 functions', '[a] {ab} %s\n' % ' '.join(['lowercase uppercase'] * 50000), want_ok=True)
 case('a separator of 5000 characters', '[a] {one}\n\n[b] {two}\n\n[s] {%s}\n[candidate] cross(a, b)\n  sep {""}\n  sep [s]\n' % L(5000, '-'), want_ok=None)
 case('a tail of 5000 characters', '[a] {one}\n\n[t] {%s}\n[candidate] cross(a)\n  tail {""}\n  tail [t]\n' % L(5000, '!'), want_ok=None)
 case('3000 separators', '[a] {one}\n\n[b] {two}\n\n[candidate] cross(a, b)\n  sep {""}\n  sep [s]\n[s] {%s}' % ', '.join('s%d' % i for i in range(3000)), want_ok=None)
 case('a file with a path of 5000 characters', '[a] file(%s)\n' % L(5000, 'p'), want_ok=False)
-case('a file with a path of 5000 characters after two functions', '[a] lowercase uppercase reverse file(%s)\n' % L(5000, 'p'), want_ok=False)
+case('a file with a path of 5000 characters after two functions', '[a] file(%s) lowercase uppercase reverse' % L(5000, 'p'), want_ok=False)
 case('a union with 20000 functions on one part (100 KB)', '[a] (b where(len > 1) %s) union (b where(not (len > 1)))\n[b] {one, two}\n' % ' '.join(['lowercase uppercase'] * 20000), want_ok=True)
-case('where with a condition of 100 KB', '[a] (b where(%s) leet) union (b where(not (len > 1)))\n[b] {one, two}\n' % ' and '.join(['len > 1'] * 8000), want_ok=None)
+case('where with a condition of 100 KB', '[a] (b where(%s) leet(0, 1000)) union (b where(not (len > 1)))\n[b] {one, two}\n' % ' and '.join(['len > 1'] * 8000), want_ok=None)
 case('a set of 5000 characters used in a condition', '[%s] {one}\n\n[a] b where(in %s)\n[b] {one, two}\n' % (L(5000, 'g'), L(5000, 'g')), want_ok=None)
 case('a line without ]', '[%s\none\n' % L(5000, 'a'), want_ok=False)
 case('BOM and no final empty line', '﻿[a] {one}', want_ok=True)
@@ -70,8 +70,8 @@ for name, text, want in (
         ('BG1: a piece of the candidate named by its sep line stays a piece', '[a] {x, y}\n[s] {-}\n[b] cross(a, s)\n  sep s\n', ['x--', 'y--']),
         ('BG1: ... by its tail line', '[a] {x, y}\n[s] {-}\n[b] cross(a, s)\n  tail s\n', ['x--', 'y--']),
         ('BG1: ... by count(in a) in its where line', '[a] {x, y}\n[b] {1}\n[c] cross(a, b)\n  where count(in a) = 1\n', ['x1', 'y1']),
-        ('BG4: a cross of optional components used by another set has the empty concatenation, as the candidate', '[a] {x}\n[b] {1}\n[c] cross(a?, b?)\n[z] {q}\n', ['q', '1q', 'xq', 'x1q']),
-        ('BG4: ... with its tail alone', '[a] {x}\n[c] cross(a?)\n  tail {!}\n[z] {q}\n', ['!q', 'x!q']),
+        ('BG4: a cross of optional components used by another set has the empty concatenation, as the candidate', '[a] {x}\n[b] {1}\n[c] cross(a?, b?)\n[z] {q}\n\n[candidate] cross(c, z)', ['q', '1q', 'xq', 'x1q']),
+        ('BG4: ... with its tail alone', '[a] {x}\n[c] cross(a?)\n  tail {!}\n[z] {q}\n\n[candidate] cross(c, z)', ['!q', 'x!q']),
         ('BG5: a set switched off uses no set: the one it names stays a piece', '[a] {x}\n[c]! {z}\n  where in a\n', ['x']),
         ('BG5: a pick switched off is not made: its pool stays a piece', '[p] {x, y}\n[h]! pick 2 from p\n', ['x', 'y']),
         ('BG8: \\u{X} without quotes in a list', '[a] {\\u{1F600}, \\u{e9}x}\n', ['\U0001F600', '\u00e9x']),
@@ -81,7 +81,7 @@ for name, text, want in (
         ('BG2: distinct() without its set', '[c] distinct()\n', "'distinct': wrong number of arguments"),
         ('BG2: distinct with two sets', '[a] {x}\n[c] distinct(a, nosuch)\n', "'distinct': wrong number of arguments"),
         ('BG5: every set switched off', '[a]! {x}\n[b]! {y}\n', 'every set of the file is switched off'),
-        ('BG5: a sign written twice', '[a]?? {x}\n', 'syntax error')):
+        ('BG5: a sign written twice', '[a] {x}\n[c] cross(a??)\n', 'syntax error')):
     r = run(['--sets', w('s.txt', text)]); check(name + ': a clear error', r.returncode == 2 and want in r.stderr and sane(r), r.stderr[-200:])
 r = run(['--sets', w('s.txt', '[d] {range(0, 9)}\n[c] cross(' + ', '.join(['d'] * 25) + ')\n'), '--count'])
 check('BG6: a count beyond 2^64 is written without false digits', r.returncode == 0 and 'candidates: 1e25\n' in r.stdout, r.stdout[-200:])
@@ -103,16 +103,16 @@ for name, text, want in (
         ('BG10b: two sets that name each other in a condition (before: one empty candidate)', '[a] {x} where in b\n[b] {y} where in a\n', 'contains itself'),
         ('BG10b: the candidate written as a cross, named in its lines (before: unknown name)', '[a] {x}\n[b] {y}\n[c] cross(a, b)\n  where in c\n', "'c' contains itself")):
     r = run(['--sets', w('s.txt', text)]); check(name + ': ' + want, r.returncode == 2 and want in r.stderr and sane(r), r.stderr[-200:])
-r = run(['--sets', w('s.txt', '[a] {x}\n[b] {y} where in a\n[k] text(%s, max = 2)\n' % w('t.txt', 'abc\n')), '--count', '--quiet'])
+r = run(['--sets', w('s.txt', '[a] {x}\n[b] {y} where in a\n[k] text(%s, max = 2)\n[c] cross(b, k)\n' % w('t.txt', 'abc\n')), '--count', '--quiet'])
 check('BG10e: --count --quiet writes only the result (and the warnings)', r.returncode == 0 and r.stdout == 'candidates: 0\n' and 'candidate' not in r.stderr.replace('no candidate to try', '') and 'note:' not in r.stderr and "text 'k'" not in r.stderr, repr((r.stdout, r.stderr[-300:])))
 
 # ---- CD1 (2026-12-21): a cross used by another set is composed as the candidate is; the same strings both ways (SL2), in memory and on the fly
 for name, cross, sets in (
-        ('SL2: a floating component is a column', 'cross(a, floating(b))\n  where b = "y"', '[a] {x}\n[b] {y, z}\n'),
-        ('SL2: a where line on a column and the text after the functions', 'cross(a, b) uppercase\n  where a = "x" or len > 3', '[a] {x, yy}\n[b] {1}\n'),
-        ('SL2: sep is a word of the where lines', 'cross(a, b)\n  sep {"", "-"}\n  where sep = "-" or a = "x"', '[a] {x, y}\n[b] {1, 2}\n'),
+        ('SL2: a floating component is a column', 'cross(a, floating(b))\n  where b = "y"', '[a] {x}\n[b] {y, z}\n\n[candidate] cross(a, b)'),
+        ('SL2: a where line on a column and the text after the functions', 'cross(a, b) uppercase\n  where a = "x" or len > 3', '[a] {x, yy}\n[b] {1}\n\n[candidate] cross(a, b)'),
+        ('SL2: sep is a word of the where lines', 'cross(a, b)\n  sep {"", "-"}\n  where sep = "-" or a = "x"', '[a] {x, y}\n[b] {1, 2}\n\n[candidate] cross(a, b)'),
         ('SL2: tail is a word of the where lines', 'cross(a)\n  tail {"", "!"}\n  where tail = "!" or a = "x"', '[a] {x, y}\n'),
-        ('SL2: an optional set written twice, a floating one and a text', 'cross(a, a?, floating(b)?, {.})\n  sep {"", "-"}', '[a] {x, y}\n[b] {1}\n')):
+        ('SL2: an optional set written twice, a floating one and a text', 'cross(a, a?, floating(b)?, {.})\n  sep {"", "-"}', '[a] {x, y}\n[b] {1}\n\n[candidate] cross(a, b)')):
     cand, r1 = cands(sets + '[c] ' + cross + '\n'); used, r2 = cands(sets + '[c] ' + cross + '\n[d] cross(c)\n'); fly, r3 = cands(sets + '[c] ' + cross + '\n[d] cross(c)\n', '--ram-budget', '0.0001')
     check(name + ': the same strings as the candidate, as a set and on the fly', r1.returncode == 0 and cand and sorted(set(cand)) == sorted(used) == sorted(fly), repr((cand, used, fly, r2.stderr[-200:], r3.stderr[-200:])))
 got, r = cands('[a] {x, y}\n[b] {1, 2}\n[d] cross(a, {p, q})\n[w] d union b\n[c] cross(w, b)\n  sep {"", "-"}\n  where sep = "-" or b = "1"\n')

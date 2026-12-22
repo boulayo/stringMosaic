@@ -27,7 +27,7 @@ for it in range(N):
     maxc = rnd.randint(1, 14); minc = rnd.randint(1, maxc); words = rnd.random() < 0.5; maxwords = rnd.randint(1, 4) if words and rnd.random() < 0.6 else 0
     views = rnd.sample(['flow', 'flow_accents', 'exact'], rnd.randint(1, 3))
     sp = spec(files, maxc, minc, words, maxwords, views)
-    open(os.path.join(WORK, 's.txt'), 'w').write('# 4.0\n[a] ' + sp + '\n')
+    open(os.path.join(WORK, 's.txt'), 'w').write('[a] ' + sp + '\n')
     ref = reference(WORK, files, maxc, minc, words, maxwords, tuple(views))
     for extra in ([], ['--text-mode', '2'], ['--text-mode', '1']):
         r = subprocess.run([CLI, '--dump'] + extra + [os.path.join(WORK, 's.txt')], capture_output=True, text=True, errors='surrogateescape', cwd=WORK)

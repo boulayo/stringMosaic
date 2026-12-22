@@ -41,14 +41,14 @@ r = run(pickfile('count(in zz) = 1'), '--count'); check('an unknown name is an e
 r = run(pickfile('count(in {a}) = 2', repl='true', size=3), '--list', '10000'); check('with replacement', listed(r) == picks(3, lambda s: s.count('a') == 2, repl=True), listed(r)[:3])
 
 # the whole text of a set element: a set in braces is "the text is one of these"
-r = run('[a] where(in {data, rose}) {data, rose, ten}\n', '--list', '10'); check('where({data, rose}) on the text', listed(r) == ['data', 'rose'], listed(r))
-r = run('[a] where(not in {data}) {data, rose, ten}\n', '--list', '10'); check('where(not {data})', listed(r) == ['rose', 'ten'], listed(r))
+r = run('[a] {data, rose, ten} where(in {data, rose})', '--list', '10'); check('where({data, rose}) on the text', listed(r) == ['data', 'rose'], listed(r))
+r = run('[a] {data, rose, ten} where(not in {data})', '--list', '10'); check('where(not {data})', listed(r) == ['rose', 'ten'], listed(r))
 # a declared set in count(...) of a text
-r = run('[v] {a, e}\n\n[a] where(count(in v) = 2) {data, rose, ce, ten}\n', '--list', '10'); check('count(declared set) on a text', listed(r) == ['data'], listed(r))
-r = run('[vowels] {a}\n\n[a] where(count(in vowels) = 2) {data, rose, ce}\n', '--list', '10'); check('a declared set called vowels wins over the ready-made one', listed(r) == ['data'], listed(r))
-r = run('[a] where(count(in vowels) = 2) {data, rose, ce}\n', '--list', '10'); check('the ready-made set vowels', listed(r) == ['data', 'rose'], listed(r))
-r = run('[v1] {a}\n[v2] {e}\n[v] v1 union v2\n[a] where(count(in v) = 2) {data, rose, ce}\n', '--count'); check('count(in NAME) on a text: a union is its elements, as in NAME (I2)', r.returncode == 0 and 'candidates: 1' in r.stdout, (r.returncode, r.stdout[-200:], r.stderr[-300:]))
-r = run('[v1] {a}\n[v2] {e}\n[v] v1 union v2\n[a] where(in v) {a, e, i}\n', '--list', '10'); check('in NAME on a text takes the variants of the set, also a union', listed(r) == ['a', 'e'], (r.returncode, listed(r), r.stderr[-200:]))
+r = run('[v] {a, e}\n\n[a] {data, rose, ce, ten} where(count(in v) = 2)', '--list', '10'); check('count(declared set) on a text', listed(r) == ['data'], listed(r))
+r = run('[vowels] {a}\n\n[a] {data, rose, ce} where(count(in vowels) = 2)', '--list', '10'); check('a declared set called vowels wins over the ready-made one', listed(r) == ['data'], listed(r))
+r = run('[a] {data, rose, ce} where(count(in vowels) = 2)', '--list', '10'); check('the ready-made set vowels', listed(r) == ['data', 'rose'], listed(r))
+r = run('[v1] {a}\n[v2] {e}\n[v] v1 union v2\n[a] {data, rose, ce} where(count(in v) = 2)', '--count'); check('count(in NAME) on a text: a union is its elements, as in NAME (I2)', r.returncode == 0 and 'candidates: 1' in r.stdout, (r.returncode, r.stdout[-200:], r.stderr[-300:]))
+r = run('[v1] {a}\n[v2] {e}\n[v] v1 union v2\n[a] {a, e, i} where(in v)', '--list', '10'); check('in NAME on a text takes the variants of the set, also a union', listed(r) == ['a', 'e'], (r.returncode, listed(r), r.stderr[-200:]))
 # I1: a name where a set goes is the set after its functions, everywhere: in count(in NAME), in the classes, in a pick (objects and values)
 r = run('[v] {a} uppercase\n[w] {xa, xA, xb} where(count(in v) >= 1)\n', '--list', '10'); check('I1: count(in NAME) takes the variants (xa and xA), as in NAME', listed(r) == ['xA', 'xa'], (r.returncode, listed(r), r.stderr[-200:]))
 r = run('[v] {a} uppercase\n[w] {xa, xA, xb} classes(V = in v) where(count(in V) >= 1)\n', '--list', '10'); check('I1: a class in NAME takes the variants', listed(r) == ['xA', 'xa'], (r.returncode, listed(r), r.stderr[-200:]))
@@ -73,10 +73,10 @@ for t in range(12):
         r = run('[w] {%s} where(%s)\n' % (', '.join(texts), cond % ', '.join(els)), '--list', '100'); want = sorted(s for s in texts if py(pieces(s, els)))
         check('the pieces in a set of characters and texts %d: %s' % (t, cond % ', '.join(els)), r.returncode == 0 and listed(r) == want, (r.returncode, listed(r)[:8], want[:8], r.stderr[-200:]))
 for nm in ('vowels', 'consonants', 'digits', 'letters', 'symbols', 'spaces', 'vowelsExt', 'lettersExt'):
-    r = run('[a] where(%s >= 1) {ab}\n' % nm, '--count'); check('G6: %s is a set: alone it is not a number nor a condition' % nm, r.returncode == 2 and "line 1, column 11: '%s' is not a value" % nm in r.stderr, r.stderr[-200:])
+    r = run('[a] {ab} where(%s >= 1)' % nm, '--count'); check('G6: %s is a set: alone it is not a number nor a condition' % nm, r.returncode == 2 and "line 1, column 16: '%s' is not a value" % nm in r.stderr, r.stderr[-200:])
 for nm in ('uppercase', 'lowercase'):
-    r = run('[a] where(%s >= 1) {ab}\n' % nm, '--count'); check('G6: %s is only a function: in a condition an unknown name' % nm, r.returncode == 2 and "unknown name" in r.stderr and 'count' not in r.stderr, r.stderr[-200:])
-    r = run('[a] where(count(in %s) >= 1) {ab}\n' % nm, '--count'); check('G6: in %s is the error of a word of the header where a set goes' % nm, r.returncode == 2 and 'line 1, column 20: syntax error' in r.stderr, r.stderr[-300:])
+    r = run('[a] {ab} where(%s >= 1)' % nm, '--count'); check('G6: %s is only a function: in a condition an unknown name' % nm, r.returncode == 2 and "unknown name" in r.stderr and 'count' not in r.stderr, r.stderr[-200:])
+    r = run('[a] {ab} where(count(in %s) >= 1)' % nm, '--count'); check('G6: in %s is the error of a word of the header where a set goes' % nm, r.returncode == 2 and 'line 1, column 25: syntax error' in r.stderr, r.stderr[-300:])
 # G6: the predefined sets are sets like the others: ASCII, the letters in lower case (the capitals with the function), the extended ones (...Ext) of every script
 for nm, want in (('vowels', 'aeiou'), ('consonants', 'bcdfghjklmnpqrstvwxyz'), ('letters', 'abcdefghijklmnopqrstuvwxyz'), ('digits', '0123456789'),
                  ('symbols', '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~'), ('spaces', ' \t')):
@@ -88,21 +88,21 @@ r = run('[w] {aB, Ab, ab, AB, Èx} where(count(in (letters uppercase)) = 2)\n', 
 r = run('[w] {aB, Ab, ab, AB, Èx} where(count(in (lettersExt uppercase only)) = 1)\n', '--list', '10'); check('G6: only the capitals of every script: (lettersExt uppercase only)', listed(r) == ['Ab', 'aB', 'Èx'], (listed(r), r.stderr[-200:]))
 r = run('[c] cross(digits, digits)\n', '--count'); check('G6: a predefined set is a piece like another: cross(digits, digits)', r.returncode == 0 and 'candidates: 100' in r.stdout, (r.stdout[-200:], r.stderr[-200:]))
 r = run('[p] pick 2 from vowels\n', '--list', '100'); check('G6: pick 2 from vowels', r.returncode == 0 and len(listed(r)) == 20 and 'ae' in listed(r) and 'ua' in listed(r), (listed(r), r.stderr[-200:]))
-r = run('[w] {ab} change(1, digits) insert(1, {-}) where(count(in symbols) = 1)\n', '--list', '100'); check('G6: the set of change, a set in a condition', r.returncode == 0 and 'a-0' in listed(r) and '9b-' in listed(r) and 'ab' not in listed(r), (listed(r)[:6], r.stderr[-200:]))
-r = run('[w] {x}\n[v] {y} where(count(in vowels) = 0)\n', '--list', '10'); check('G6: a predefined set enters the candidates only where it is named (here a condition: an ingredient)', listed(r) == ['xy'], (listed(r), r.stderr[-200:]))
-r = run('[w] {Città, xyz} where(count(in VOWELS) >= 1)\n[Vowels] {x}\n', '--list', '10'); check('G6: a set of the file with the same name replaces the predefined one, also written after it', listed(r) == ['xyz'], (listed(r), r.stderr[-200:]))
+r = run('[w] {ab} change(0, 1, digits) insert(0, 1, {-}) where(count(in symbols) = 1)\n', '--list', '100'); check('G6: the set of change, a set in a condition', r.returncode == 0 and 'a-0' in listed(r) and '9b-' in listed(r) and 'ab' not in listed(r), (listed(r)[:6], r.stderr[-200:]))
+r = run('[w] {x}\n[v] {y} where(count(in vowels) = 0)\n\n[candidate] cross(w, v)', '--list', '10'); check('G6: a predefined set enters the candidates only where it is named (here a condition: an ingredient)', listed(r) == ['xy'], (listed(r), r.stderr[-200:]))
+r = run('\n[Vowels] {x}\n\n\n[w] {Città, xyz} where(count(in VOWELS) >= 1)', '--list', '10'); check('G6: a set of the file with the same name replaces the predefined one, also written after it', listed(r) == ['xyz'], (listed(r), r.stderr[-200:]))
 r = run('[lettersExt] {y}\n[w] {Città, xyz} where(count(in LETTERSEXT) >= 1)\n', '--list', '10'); check('G6: also an extended one, the name in any case', listed(r) == ['xyz'], (listed(r), r.stderr[-200:]))
 r = run('[w] {x} where count(in vowels) = 0\n', '--count'); check('G6: no note says that a predefined set is an ingredient (it never enters the candidates on its own)', r.returncode == 0 and 'note:' not in r.stdout + r.stderr, r.stderr[-300:])
-# a range of characters among the pieces is the list of its characters, as every list (RL22): up to a million, found in the table of their codes (the case PX_RANGE is gone)
+# a range of characters among the pieces is the list of its characters, as every list (RL22), of every script
 r = run('[w] {a\U0001D7D8b, ab, xyz} where count(in range(a, \\u{1FFFF})) = 3\n', '--list', '10'); check('a range of characters among the pieces, beyond plane 0', listed(r) == ['a\U0001D7D8b', 'xyz'], (listed(r), r.stderr[-200:]))
-r = run('[w] {ab} where count(in range(\\u{1}, \\u{10FFFF})) >= 1\n', '--count'); check('a range of more than a million characters is the error of every list', r.returncode == 2 and "'range': 1.11e+06 elements are too many (at most 1e+06 here)" in r.stderr, r.stderr[-200:])
+r = run('[w] {ab, 1} where count(in range(\\u{1}, \\u{10FFFF})) >= 2\n', '--list', '10'); check('a range of all the characters', r.returncode == 0 and listed(r) == ['ab'], r.stderr[-200:])
 for old in ('has', 'exists', 'none', 'every'):
     r = run(pickfile('%s(a)' % old), '--count'); check('%s() is gone (nothing is suggested)' % old, r.returncode == 2 and 'unknown name' in r.stderr and 'count' not in r.stderr, r.stderr[-300:])
 
 # messages for the two most common slips: like without quotes, and where without parentheses followed by something
-r = run('[a] where(like ab) {ab}\n', '--count'); check('like without quotes: the message says to put the pattern in quotes', r.returncode == 2 and 'line 1, column 16: syntax error' in r.stderr and 'unknown name' not in r.stderr, r.stderr[-300:])
-r = run('[a] where(matches ab) {ab}\n', '--count'); check('matches without quotes: the message says to put the pattern in quotes', r.returncode == 2 and 'line 1, column 19: syntax error' in r.stderr and 'unknown name' not in r.stderr, r.stderr[-300:])
-r = run('[a] {abc} where len > 2 uppercase\n', '--count'); check('where without parentheses followed by a function: the message gives the rule and the fix', r.returncode == 2 and 'line 1, column 25: syntax error' in r.stderr and 'line 1, column 25: syntax error' in r.stderr, r.stderr[-300:])
-r = run('[a] where(len > 2) uppercase only {abc}\n', '--list', '10'); check('where(len > 2) uppercase only: the fix works', r.returncode == 0 and listed(r) == ['ABC'], (r.stdout, r.stderr[-200:]))
+r = run('[a] {ab} where(like ab)\n', '--count'); check('like without quotes: the message says to put the pattern in quotes', r.returncode == 2 and 'line 1, column 21: syntax error' in r.stderr and 'unknown name' not in r.stderr, r.stderr[-300:])
+r = run('[a] {ab} where(matches ab)\n', '--count'); check('matches without quotes: the message says to put the pattern in quotes', r.returncode == 2 and 'line 1, column 24: syntax error' in r.stderr and 'unknown name' not in r.stderr, r.stderr[-300:])
+r = run('[a] {abc, xy} where len > 2 uppercase\n', '--list', '10'); check('where without parentheses followed by a function: the condition ends there (SL3)', r.returncode == 0 and listed(r) == ['ABC', 'abc'], (r.stdout, r.stderr[-300:]))
+r = run('[a] {abc} where(len > 2) uppercase only', '--list', '10'); check('where(len > 2) uppercase only: the fix works', r.returncode == 0 and listed(r) == ['ABC'], (r.stdout, r.stderr[-200:]))
 
 print('\n=== %d OK, %d FAIL ===' % (ok, bad)); sys.exit(1 if bad else 0)

@@ -126,7 +126,7 @@ static int exp_change(ExpCtx *c, const char *s, int n, int i, int budget, int ne
     return 0;
 }
 /* swaps (adjacent if any==0, otherwise any two positions): level-by-level BFS up to 'budget' */
-static int exp_swaps_bfs(ExpCtx *c, int budget, int maxd, int minc, int *keep_from) {   /* level-by-level BFS; *keep_from = where level minc begins (-1 = never reached) */
+static int exp_swaps_bfs(ExpCtx *c, int budget, long maxd, int minc, int *keep_from) {   /* level-by-level BFS; *keep_from = where level minc begins (-1 = never reached) */
     char *buf = NULL; size_t bcap = 0;
     int fs = 0, fe = c->n; if (keep_from) *keep_from = minc == 0 ? 0 : -1;
     for (int d = 0; d < budget && fs < fe; d++) {
@@ -167,7 +167,6 @@ static int exp_swaps_bfs(ExpCtx *c, int budget, int maxd, int minc, int *keep_fr
     free(buf);
     return 0;
 }
-/* swaps (adjacent, or at maximum distance maxd) up to 'budget'; minc >= 1: only the strings that require AT LEAST minc swaps (the minimum distance from the starting one), seed by seed */
 /* remove per character (UTF-8) */
 static int exp_sub_u(ExpCtx *c, const char *s, const int *bnd, int nch, int i, int budget, int need, char *out, int m) {
     if (c->ovf) return -1;
@@ -313,38 +312,9 @@ static void exp_pass_part(MosaicCtx *sx, ExpCtx *c, const Step *p) {            
         for (int y = 0; y < t->n; y++) exp_add(c, t->v[y]);
     }
 }
-static void exp_pass_replace(ExpCtx *c, const Step *p, char **bb, size_t *bc) {   /* replace with a count and leet, on everything that is there */
-    const ReplaceList *L = p->rl; int snap = L ? c->n : 0; StepFns xr;
-    for (int x = 0; x < snap; x++) {
-        const char *s = c->v[x]; int n = (int)strlen(s); char *buf = exp_buf(bb, bc, (size_t)n * (size_t)L->tmax + 2); const StepFns *xe = fx_for(p->fns, s, &xr);
-        if (xe == p->fns) exp_replace_each(c, L, s, n, buf, L->maxk > 0 ? L->maxk : INT_MAX, L->mink);
-        else if (xe) exp_replace_each(c, L, s, n, buf, xe->cmx < INT_MAX ? (int)xe->cmx : INT_MAX, xe->mincnt);
-    }
+/* swap(...) of one element: the strings that need from minc to K swaps of two characters, at most at distance maxd */
+static void exp_swaps_one(ExpCtx *c, const char *s, int K, long maxd, int minc) {
+    ExpCtx *t = (ExpCtx *)c->tmp; if (!t) { t = exp_ctx_new(); if (!t) exp_oom(); c->tmp = t; }
+    int kf; exp_reset(t); exp_add(t, s); exp_swaps_bfs(t, K, maxd, minc, &kf);
+    if (kf >= 0) for (int q = kf; q < t->n; q++) exp_add(c, t->v[q]);
 }
-static void exp_pass_remove(ExpCtx *c, const StepFns *x, char **bb, size_t *bc) {     /* (zero deletions give the string itself, which is there already: only with only it counts) */
-    int n0 = c->n; StepFns xr;
-    for (int k = 0; k < n0; k++) { const StepFns *xe = fx_for(x, c->v[k], &xr); if (xe) exp_remove_one(c, c->v[k], xe->remove, xe->mincnt ? xe->mincnt : !c->track, bb, bc); }
-}
-/* swap(...) with a minimum, or when its numbers depend on len: seed by seed (the order of the variants is that of the levels of each seed) */
-static void exp_swaps_each(ExpCtx *c, const StepFns *x) {
-    int snap = c->n; StepFns xr; ExpCtx *t = (ExpCtx *)c->tmp; if (!t) { t = exp_ctx_new(); if (!t) exp_oom(); c->tmp = t; }
-    for (int k = 0; k < snap; k++) {
-        const StepFns *xe = fx_for(x, c->v[k], &xr); if (!xe) continue;
-        char *seed = xstrdup(c->v[k]); int kf;
-        exp_reset(t); exp_add(t, seed); free(seed);
-        exp_swaps_bfs(t, xe->swap ? xe->swap : xe->swapany, xe->swap ? (xe->swapd ? xe->swapd : 1) : INT_MAX, xe->mincnt, &kf);
-        if (kf >= 0) for (int q = kf; q < t->n; q++) exp_add(c, t->v[q]);
-    }
-}
-static void exp_pass_rest(ExpCtx *c, const Step *p, char **bb, size_t *bc) {   /* swap, swapany, change */
-    const StepFns *x = p->fns; if (!x) return;
-    if ((x->hasx || x->mincnt > 0) && (x->swap > 0 || x->swapany > 0)) exp_swaps_each(c, x);
-    else if (x->swap > 0) exp_swaps_bfs(c, x->swap, x->swapd ? x->swapd : 1, 0, NULL);         /* adjacent swaps (or at maximum distance k) */
-    else if (x->swapany > 0) exp_swaps_bfs(c, x->swapany, INT_MAX, 0, NULL);                   /* swaps of any two characters */
-    if (x->change > 0 && x->chset && x->chset[0]) {
-        int snap = c->n;
-        StepFns xr;
-        for (int k = 0; k < snap; k++) { const StepFns *xe = fx_for(x, c->v[k], &xr); if (xe) exp_change_one(c, c->v[k], xe->change, xe->mincnt, x->chset, bb, bc); }
-    }
-}
-

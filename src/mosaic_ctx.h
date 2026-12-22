@@ -31,8 +31,8 @@ typedef struct MosaicCtx {
     void (*on_oom)(void *user); void *on_oom_user;           /* MosaicOptions.on_oom */
     const char *sets_path;                                   /* MosaicOptions.sets_path (not copied: the host keeps it) */
     char *sets_text;                                         /* MosaicOptions.sets_text (a copy): the sets as a text instead of a file */
-    int *lw_ord, nlw, cfn; char *lw_name; CombSpec *lw_cs;          /* the pieces of the candidate in its order (lw_lower); written as a cross: its name, the cross itself (never built) */
-    char *only_set; int only1;                               /* MosaicOptions.only_set (a copy): one set alone; only1: that set + 1 (0: none) */
+    int *lw_ord, nlw, lw_set, cfn; char *lw_name; CombSpec *lw_cs;  /* the pieces of the candidate in its order (lw_lower), its set (-1: none); a cross: its name, the cross itself (never built) */
+    char *only_set;                                          /* MosaicOptions.only_set (a copy): the set whose elements are the candidates, instead of the last one of the file */
     char *saved_plan;                                        /* MosaicOptions.saved_plan (a copy): the memory plan of an earlier run */
     char *base_dir;                                          /* MosaicOptions.base_dir (a copy): where the relative paths of file(...) and text(...) start */
     char *opt_renders, *opt_default_renders;                 /* MosaicOptions.renders / default_renders (copies) */
@@ -67,7 +67,7 @@ typedef struct MosaicCtx {
     int lazy_try, lazy_over;                                 /* lazy_try: expand_one reports an overflow (lazy_over) instead of failing */
     /* ---- the composites and the unions (mosaic_composite.h, mosaic_combread.h) ---- */
     CombSpec **composite; int *parent_composite;             /* per set: the composite (cross, permute, union) or NULL; the set that uses it as an ingredient, + 1 */
-    int *union_group, *merged_into; struct StepFns **union_where;   /* the union read part after part that a part belongs to (its leading union; the union itself too), -1 = no group; >= 0 (index of the set that absorbed it) if it was absorbed in such a union: no longer enumerated; the 'where' of each union (its functions apply to every piece) */
+    int *union_group, *merged_into;   /* the union read part after part that a part belongs to (its leading union; the union itself too), -1 = no group; >= 0 (index of the set that absorbed it) if it was absorbed in such a union: no longer enumerated */
     struct GOcc *gocc; int ngocc;                            /* the parts of the union read part after part, each with the unions above it */
     CombIx lz;                                               /* the composite generated on the fly (mosaic_composite.h: lz_seed) */
     /* ---- the picks (mosaic_pickset.h and the engine) ---- */
@@ -97,9 +97,9 @@ typedef struct MosaicCtx {
     char **aat; int naat; void **acut; int nacut;            /* the candidate: the separators of its 'sep ... at' lines and their conditions (alternative layouts) */
     int nosep;                                               /* the candidate: its sep lines give no separator (sep {}): no joint without 'at' can be made */
     int lmin, lmax;                                          /* the lines where len >= MIN and len <= MAX of the candidate: allowed length of the candidate tried (cplan.lfilt = 1 if active) */
-    AstUnit *fu; int nfu; void *filt_x, *filt_n; int filt_gen; FiltPc *fpc; int nfpc;   /* the candidate: the where lines, the compiled step (the conjuncts that name no set), those on n, 1 = more than the length; fpc: the conjuncts that name sets (conditions on pieces) */
-    RdLine *lines; int nlines;                               /* the lines of the file (headers, the lines under them, sections), read once and kept until the context is freed; the chains are read at the end of the file */
-    int rs_line; struct MosaicRender *rnd; int nrnd;         /* the line of the file where the first [@renders] begins (0 = absent); the renders (mosaic_render.h) */
+    void *filt_x, *filt_n; int filt_gen; FiltPc *fpc; int nfpc;   /* the candidate: its last where, after its functions (a StepFns: the conjuncts that name no set), those on n, 1 = more than the length; fpc: the conjuncts that name sets (conditions on pieces) */
+    struct AstTree *trees;                                   /* the texts read (the file, the renders of the host), kept until the context is freed: the units are parts of them */
+    struct MosaicRender *rnd; int nrnd;                      /* the renders (mosaic_render.h) */
     /* ---- the streamed set (mosaic_stream.h) ---- */
     int streamset;                                           /* the slot of the streamed set in the backbone, -1 = none (for a union read part after part: the union) (its first live member) */
     int stream_group;                                        /* the union read part after part (-1 = none): the group is the streamed set; set by check_sets, becomes streamset in merge_groups */
@@ -113,7 +113,6 @@ typedef struct MosaicCtx {
     /* ---- the tests of the readers (mosaic_pdump.h) ---- */
     FILE *pd_out;                                            /* mosaic_parse_dump: where build_all prints the stage 'read' (NULL: no dump) */
     char *pd_dir, *pd_entry;                                 /* MosaicTestOptions.dump_corpus (FOLDER); FOLDER/HASH of the copy of the sets text being read (its data files go to FOLDER/HASH.d) */
-    const char *rd_full; int rd_off;                         /* the line of the file that the next tree is a part of, and where its text starts in it (rd_tree takes them) */
     char *hc_cap;                                            /* while a header is built: the first message of its builder goes here (hc_err), the reader of the header writes it with the place */
 } MosaicCtx;
 

@@ -15,7 +15,7 @@
  * Returns 1 if the exploration was interrupted (Ctrl-C, budget exhausted, leaf asked to stop). */
 static int pe_dfs_from(MosaicCtx *sx, PeSt *S, PeLeaf leaf, void *u, long long *budget, int stopdepth, int sure) {
     const PePlan *P = S->P; int d = S->d;
-    if (d == stopdepth) return leaf(S, u);
+    if (d == stopdepth) { S->sure = sure; return leaf(S, u); }
     for (int i = 0; i < P->nallow[d]; i++) {
         if (STOP | STOP_INT) return 1;
         int t = P->allow[d][i];
@@ -26,7 +26,7 @@ static int pe_dfs_from(MosaicCtx *sx, PeSt *S, PeLeaf leaf, void *u, long long *
         if (!sure) {
             pe_place(S, d, t); v = pe_eval_plan(P, S);
             if (PE_NOPRUNE && S->d < P->m) v = V_U;
-            if (v == V_U && S->d == P->m) {                                      /* at a leaf the values are exact: 'uncertain' cannot happen */
+            if (v == V_U && S->d == P->m && !PE_PICKS[P->ext].whole) {          /* at a leaf the values are exact: 'uncertain' cannot happen (but for the whole string: pe_leaf_emit) */
                 if (PE_STRICT) { mosaic_msg(sx, "sets: uncertain value at a leaf (bug)\n"); ERR = 1; STOP_INT = 1; return 1; }
                 v = V_T;                                                         /* when in doubt the candidate is tried (never a false negative) */
             }
@@ -38,7 +38,7 @@ static int pe_dfs_from(MosaicCtx *sx, PeSt *S, PeLeaf leaf, void *u, long long *
     return 0;
 }
 static int pe_dfs(MosaicCtx *sx, PeSt *S, PeLeaf leaf, void *u, long long *budget, int stopdepth) { return pe_dfs_from(sx, S, leaf, u, budget, stopdepth, 0); }
-static void pe_st_init(MosaicCtx *sx, PeSt *S, const PePlan *P) { S->sx = sx; S->P = P; S->d = 0; memset(S->seq, 0, sizeof S->seq); memset(S->used, 0, (size_t)P->D->nt); memset(S->ordn, 0, sizeof S->ordn); }   /* gv/gf are written before being read (pe_place) */
+static void pe_st_init(MosaicCtx *sx, PeSt *S, const PePlan *P) { S->sx = sx; S->P = P; S->d = 0; S->text = NULL; S->sure = 0; memset(S->seq, 0, sizeof S->seq); memset(S->used, 0, (size_t)P->D->nt); memset(S->ordn, 0, sizeof S->ordn); }   /* gv/gf are written before being read (pe_place) */
 
      /* walks the arrangements of the plan and hands each candidate to PE_LISTFN (below, "the picks handed out") */
 /* how many combinations of spellings a complete arrangement has */
@@ -414,8 +414,14 @@ static void pe_summary(MosaicCtx *sx) {
  * Every bare candidate (the picked items glued with the separators) goes to a "sink": the bridge with the sets, the stream of a big set (mosaic_stream_*), --list, the sample for
  * a device. The sink is a function of the host (PeFn); the buffer of the candidate belongs to the walk. */
 typedef struct { PeFn fn; void *u; const int *stopp; char *buf; size_t bufcap; } PeEmit;       /* stopp: if not NULL and *stopp != 0 the enumeration stops (samples) */
-/* the candidates of an arrangement: one pass for each simple and category separator; the where lines of the pick on the whole string (like, len) are checked here, so that every
- * sink (the set, a union of picks, the stream, a sample) sees only the strings that pass them */
+/* the conditions of the pick on the whole string s: its own, and the rules that read it too */
+static int pe_text_ok(MosaicCtx *sx, PeSt *S, const PePick *E, const char *s) {
+    if (E->tset >= 0 && !pk_text_ok(sx, E->tset, s)) return 0;
+    if (!E->whole || S->sure) return 1;
+    S->text = s; int v = pe_eval_plan(S->P, S); S->text = NULL; return v != V_F;
+}
+/* the candidates of an arrangement: one pass for each simple and category separator; the conditions of the pick on the whole string (like, len) are checked here, so that every
+ * sink (the set, a union of picks, the stream, a sample) sees only the strings that pass them (pe_notext: all, with the length -1 when they do not) */
 static int pe_leaf_emit(PeSt *S, void *u) {
     MosaicCtx *sx = S->sx; const PeEmit *em = (const PeEmit *)u; const PePlan *P = S->P;
     const PePick *E = &PE_PICKS[P->ext]; const PePool *D = P->D; int m = P->m;
@@ -430,8 +436,8 @@ static int pe_leaf_emit(PeSt *S, void *u) {
             memcpy(buf + cl, tx, (size_t)l); cl += l;
         }
         buf[cl] = 0;                                                            /* (the empty text too, a pick of empty objects) */
-        if (E->tset >= 0 && !sx->pe_notext && !pk_text_ok(sx, E->tset, buf)) continue;
-        em->fn(em->u, buf, cl);
+        int ok = pe_text_ok(sx, S, E, buf); if (!ok && !sx->pe_notext) continue;
+        em->fn(em->u, buf, ok ? cl : -1);
         if (em->stopp && *em->stopp) return 1;
     }
     return 0;
@@ -531,15 +537,16 @@ static int pe_set_plans(MosaicCtx *sx, int i, PePlan **sub, long double *est, in
     return ns;
 }
 /* the fraction of the strings (a sample spread over the units, taken before the where lines on the whole string) that pass those lines; 1 if no pick of the plans has any */
-typedef struct { MosaicCtx *sx; int set, n, pass, unit_n, stop; } PeWhereSamp;
-static void pe_where_samp_fn(void *u, const char *s, int len) { (void)len; PeWhereSamp *w = (PeWhereSamp *)u; w->n++; if (pk_text_ok(w->sx, w->set, s)) w->pass++; if (++w->unit_n >= 25) w->stop = 1; }
+typedef struct { int n, pass, unit_n, stop; } PeWhereSamp;
+static void pe_where_samp_fn(void *u, const char *s, int len) { (void)s; PeWhereSamp *w = (PeWhereSamp *)u; w->n++; w->pass += len >= 0; if (++w->unit_n >= 25) w->stop = 1; }
+static int pe_unit_text(MosaicCtx *sx, long u) { const PePick *E = &PE_PICKS[PE_PLANS[PE_UNITS[u].plan]->ext]; return E->tset >= 0 || E->whole; }
 static double pe_where_fraction(MosaicCtx *sx) {
-    int any = 0; for (long u = 0; u < PE_NU && !any; u++) any = PE_PICKS[PE_PLANS[PE_UNITS[u].plan]->ext].tset >= 0;
+    int any = 0; for (long u = 0; u < PE_NU && !any; u++) any = pe_unit_text(sx, u);
     if (!any) return 1.0;
     long step = PE_NU > 40 ? PE_NU / 40 : 1; int n = 0, pass = 0; sx->pe_notext = 1;
     for (long u = 0; u < PE_NU && n < 1000; u += step) {
-        int set = PE_PICKS[PE_PLANS[PE_UNITS[u].plan]->ext].tset; if (set < 0) { n += 25; pass += 25; continue; }      /* (units of a pick without those lines: all pass) */
-        PeWhereSamp w = { sx, set, 0, 0, 0, 0 }; pe_run_unit(sx, pe_where_samp_fn, &w, &w.stop, u); n += w.n; pass += w.pass;
+        if (!pe_unit_text(sx, u)) { n += 25; pass += 25; continue; }                       /* (units of a pick without those conditions: all pass) */
+        PeWhereSamp w = { 0, 0, 0, 0 }; pe_run_unit(sx, pe_where_samp_fn, &w, &w.stop, u); n += w.n; pass += w.pass;
     }
     sx->pe_notext = 0;
     if (n <= 0 || pass >= n) return 1.0;

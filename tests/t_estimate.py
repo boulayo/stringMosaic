@@ -9,7 +9,7 @@ ok = bad = 0
 def check(name, cond, note=''):
     global ok, bad
     print(('OK   ' if cond else 'FAIL ') + name + (' - ' + str(note)[:400] if (note and not cond) else ''), flush=True); ok += bool(cond); bad += not cond
-DECK = '[suit] {h, d, c, s}\n[value] {A, K, Q, J, 10, 9, 8, 7}\n'
+DECK = '[suit] {h, d, c, s}\n[value] {A, K, Q, J, 10, 9, 8, 7}\n\n[candidate] cross(suit, value)'
 POINTS = 'case value when "A" then 11 when "K" then 4 when "Q" then 3 when "J" then 2 else 0 end'
 def pick(rules, size=5, repl='false', extra=''):
     return DECK + '[h] pick %s from cross(value, suit)%s\n  sep {" "}\n%s%s' % (size, ' with replacement' if repl == 'true' else '', extra, ''.join('  where %s\n' % r for r in rules))
@@ -39,8 +39,8 @@ for name, text in PROBLEMS:
 # (at least 15 %), and an error beyond 30 % is declared unreliable. With any seed: the error describes the estimate (tests/t_estimate_seeds.py: with 50 seeds the 10 cards are
 # never beyond three times their error, and their error is beyond 30 % with 6 of them; 0.17.0 had chosen a seed with which the error it declared held)
 CARDS = [v + s for v in 'A K Q J 10 9 8 7 6 5 4 3 2'.split() for s in '\u2665\u2666\u2663\u2660']
-HAND = '[deck] {%s}\n[hand] pick 10 from deck\n  where count(in {Q\u2666}) = 1\n  where count(like "K%%") >= 3\n  where count(like "J%%") >= 1\n  where count(like "%%\u2660") >= 2\n  sep {" "}\n  sep {" / "} at pos in {3, 7}\n  where ascending(idx, segment)\n' % ', '.join(CARDS)
-PAIRS7 = '[value] {A, K, Q, J, 10, 9, 8, 7, 6, 5, 4, 3, 2}\n[suit] {\u2665, \u2666, \u2663, \u2660}\n[hand] pick 14 from cross(value, suit)\n  where count(*) in {0, 2, 4} per value\n  sep {" "}\n  sep {" / "} at pos % 2 = 0\n  where ascending(idx)\n'
+HAND = '[deck] {%s}\n[hand] pick 10 from deck\n  sep {" "}\n  sep {" / "} at pos in {3, 7}\n  where count(in {Q♦}) = 1\n  where count(like "K%%") >= 3\n  where count(like "J%%") >= 1\n  where count(like "%%♠") >= 2\n  where ascending(idx, segment)\n' % ', '.join(CARDS)
+PAIRS7 = '[value] {A, K, Q, J, 10, 9, 8, 7, 6, 5, 4, 3, 2}\n[suit] {♥, ♦, ♣, ♠}\n[hand] pick 14 from cross(value, suit)\n  sep {" "}\n  sep {" / "} at pos % 2 = 0\n  where count(*) in {0, 2, 4} per value\n  where ascending(idx)\n'
 for name, text, exact in (('10 cards of 52 with 4 conditions and 3-4-3 groups', HAND, 60749812200), ('7 pairs out of 52 cards (13 joint conditions)', PAIRS7, 563228952)):
     es = run(text, '--pick-budget', '1', '--pick-stats')
     m = re.search(r'ESTIMATE (\d+) weighted leaves, error ([0-9.]+)%', es.stderr)
@@ -74,7 +74,7 @@ for seed in ('0', '1', '2'):
 # the lookahead of the joint conditions (count(*) in {...} per KIND): with an order of the pool several kinds are open at once, and the objects they still need add up;
 # the exact count of 3 cards in each of 2 suits (C(13, 3)^2 * C(4, 2) = 490776) must prune as much as today (14.0 million nodes; taking the largest need instead of
 # the sum explores 19.5 million: mut_pickset.py, lookahead_need_not_summed, which the estimates found only by chance)
-PS6 = '[value] {A, K, Q, J, 10, 9, 8, 7, 6, 5, 4, 3, 2}\n[suit] {h, d, c, s}\n[hand] pick 6 from cross(value, suit)\n  where count(*) in {0, 3} per suit\n  sep {" "}\n  where ascending(idx)\n'
+PS6 = '[value] {A, K, Q, J, 10, 9, 8, 7, 6, 5, 4, 3, 2}\n[suit] {h, d, c, s}\n[hand] pick 6 from cross(value, suit)\n  sep {" "}\n  where count(*) in {0, 3} per suit\n  where ascending(idx)\n'
 r = run(PS6, '--pick-budget', '100000000', '--pick-stats'); m = re.search(r'(\d+) weighted leaves, (\d+) nodes explored', r.stderr)
 check('the lookahead adds up what every open suit still needs: 490776 picks, at most 16 million nodes explored (%s)' % (m and m.group(2)), m and int(m.group(1)) == 490776 and int(m.group(2)) <= 16000000, r.stderr[-300:])
 # V5-b: the replicas of a round of the estimate (and the probes of a long pick) run in parallel, each with its own generator: the estimate is the same with any number of threads;

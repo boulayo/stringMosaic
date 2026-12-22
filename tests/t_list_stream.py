@@ -22,7 +22,7 @@ w('one.txt', 'p1\nx\n'); w('two.txt', 'p2\nyy\n'); w('lines.txt', ''.join(l + '\
 # the kinds of the streamed set: ('file', optional) one file; ('union', False) a union of two files (the group is one set whose pieces are the lines of the first file, then of the second)
 def streamed(kind, opt):
     if kind == 'file': return '[w] file("lines.txt")\n'
-    return '[w] u1 union u2\n[u1] file("one.txt")\n[u2] file("two.txt")\n'
+    return '\n[u1] file("one.txt")\n[u2] file("two.txt")\n\n\n[w] u1 union u2'
 def inline(line, kind, opt): return '[w] {%s}\n' % line
 # body(S, W): the file around the streamed set S, W the streamed set as a component of the candidate ('w', 'w?', or '' when it is absent)
 def cand(*c): return '[candidate] cross(%s)\n' % ', '.join(x for x in c if x)
@@ -31,8 +31,8 @@ CASES = [
     ('the streamed set is optional', lambda S, W: '[a] {x, y}\n' + S + '[s] {-}\n' + cand('a?', W) + '  sep {""}\n  sep [s]\n  directions both\n', 'file', True),
     ('between two sets, floating set, tail', lambda S, W: '[a] {x, y}\n' + S + '[b] {q}\n[j] {Z}\n[t] {!}\n' + cand('a', W, 'b?', 'floating(j)') + '  tail {""}\n  tail [t]\n  directions both\n', 'file', False),
     ('optional between sets, floating set, tail', lambda S, W: '[a] {x, y}\n' + S + '[b] {q}\n[j] {Z}\n[t] {!}\n' + cand('a?', W, 'b?', 'floating(j)') + '  tail {""}\n  tail [t]\n  directions both\n', 'file', True),
-    ('length window', lambda S, W: '[a] {x, yz}\n' + S + '[s] {-}\n' + cand('a?', W) + '  sep {""}\n  sep [s]\n  where len >= 3 and len <= 5\n  directions both\n', 'file', True),
-    ('condition on pieces', lambda S, W: '[a] {x, y}\n' + S + cand('a', W) + '  where w != a\n  directions both\n', 'file', False),
+    ('length window', lambda S, W: '[a] {x, yz}\n' + S + '[s] {-}\n' + cand('a?', W) + '  sep {""}\n  sep [s]\n  directions both\n  where len >= 3 and len <= 5\n', 'file', True),
+    ('condition on pieces', lambda S, W: '[a] {x, y}\n' + S + cand('a', W) + '  directions both\n  where w != a\n', 'file', False),
     ('a union of two files', lambda S, W: '[a] {x, y}\n' + S + '[s] {-}\n' + cand('a?', W) + '  sep {""}\n  sep [s]\n  directions both\n', 'union', False),
     ('a union of two files, floating set', lambda S, W: '[a] {x}\n' + S + '[j] {Z}\n' + cand('a', W, 'floating(j?)') + '  directions both\n', 'union', False),
 ]

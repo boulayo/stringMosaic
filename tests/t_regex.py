@@ -61,27 +61,27 @@ for it in range(N):
     except re.error: continue
     want = sorted(t for t in TEXTS if rx.search(t))
     hdr = 'where(matches "%s")' % p.replace('"', '\\"')
-    r = lst(w('s.txt', '[a] %s\n%s\n' % (hdr, elems)))
+    r = lst(w('s.txt', '[a] %s %s\n' % (elems, hdr)))
     got = sorted(r.stdout.split('\n')[:-1]) if r.returncode == 0 else None
     got = sorted(x.encode('latin-1').decode('unicode_escape').encode('latin-1').decode('utf-8') if '\\x' in x else x for x in got) if got is not None else None
     if got != want:
         bads += 1
         if bads <= 6: check('pattern %r' % p, False, (r.returncode, r.stderr[-200:], 'got', got, 'expected', want))
 check('%d random patterns = Python re module' % N, bads == 0, bads)
-BADRX = 'line 1, column 19: matches "%s": invalid regular expression'
+BADRX = 'line 1, column 23: matches "%s": invalid regular expression'
 for name, p, frag in (('unclosed class', '[abc', BADRX), ('unclosed group', '(ab', BADRX), ('extra closing parenthesis', 'ab)', BADRX), ('repeat of nothing', '*a', BADRX),
-                      ('{m,n} reversed', 'a{3,1}', BADRX), ('{ without a number', 'a{x}', BADRX), ('too many repetitions', 'a{101}', BADRX), ('it ends with a backslash (the quote stays open)', 'ab\\', 'line 1, column 19: syntax error'), ('\\D in a class', '[\\D]', BADRX),
+                      ('{m,n} reversed', 'a{3,1}', BADRX), ('{ without a number', 'a{x}', BADRX), ('too many repetitions', 'a{101}', BADRX), ('it ends with a backslash (the quote stays open)', 'ab\\', 'line 1, column 23: syntax error'), ('\\D in a class', '[\\D]', BADRX),
                       ('a back-reference (E13: it was read as the digit)', '(a)\\1', 'back-references are not supported'), ('a back-reference without a group', 'a\\9b', 'back-references are not supported')):
-    r = lst(w('s.txt', '[a] where(matches "%s") {x}\n' % p.replace('"', '\\"')))
+    r = lst(w('s.txt', '[a] {x} where(matches "%s")' % p.replace('"', '\\"')))
     check('clear error: ' + name, r.returncode == 2 and (frag % p if '%s' in frag else frag) in r.stderr, r.stderr[-300:])
 t0 = time.time(); long_s = 'a' * 5000
-r = lst(w('s.txt', '[a] where(matches "^(a*)*b$") {%s, ab, b}\n' % long_s))
+r = lst(w('s.txt', '[a] {%s, ab, b} where(matches "^(a*)*b$")' % long_s))
 check('the pathological pattern (a*)*b on 5000 characters: linear time (< 10 s)', r.returncode == 0 and r.stdout.split('\n')[:-1] == ['ab', 'b'] and time.time() - t0 < 10, (r.returncode, r.stdout[:80], time.time() - t0))
 r = lst(w('s.txt', '[a] {a1, ab}\n[c] cross(a, {-})\n  where a matches "a\\1"\n'))
 check('a back-reference: the message has its place (line 3, the pattern, with the mark)', r.returncode == 2 and 'line 3, column 19: matches "a\\1": back-references are not supported\n    where a matches "a\\1"\n                    ^\n' in r.stderr, r.stderr[-300:])
-r = lst(w('s.txt', '[a] where(matches "a\\0|[\\1]") {a0, a1, b}\n'))
+r = lst(w('s.txt', '[a] {a0, a1, b} where(matches "a\\0|[\\1]")'))
 check('\\0 and a digit after a backslash in a class are still characters', r.returncode == 0 and r.stdout.split('\n')[:-1] == ['a0', 'a1'], (r.returncode, r.stdout[:80], r.stderr[-200:]))
-r = lst(w('s.txt', '[a] where(matches "^(?i)A") {x}\n'))
+r = lst(w('s.txt', '[a] {x} where(matches "^(?i)A")'))
 check('(?i) not at the start: an error', r.returncode == 2, r.stderr[-200:])
 import shutil; shutil.rmtree(WORK, ignore_errors=True)
 print('\n=== %d OK, %d FAIL ===' % (ok, bad)); sys.exit(1 if bad else 0)

@@ -90,7 +90,7 @@ STR = sorted(set(rand_str() for _ in range(N)))
 for p in list(SIMPLE) + list(EXT) + ['len', 'bytes']:
     vals = sorted(set(prop(p, t) for t in STR)); bad_k = []
     for k in vals:
-        r, got = lst('[s] where(%s = %d) %s\n' % (p if p in ('len', 'bytes') else 'count(in %s)' % p, k, lst_of(STR)))
+        r, got = lst('[s] %s where(%s = %d)' % (lst_of(STR), p if p in ('len', 'bytes') else 'count(in %s)' % p, k))
         exp = set(t for t in STR if prop(p, t) == k)
         if r.returncode != 0 or got != exp: bad_k.append((k, r.stderr[-120:], sorted(got ^ exp)[:4]))
     check('%s %s: %d different values on %d strings' % ('property' if p in ('len', 'bytes') else 'the set', p, len(vals), len(STR)), not bad_k, bad_k[:2])
@@ -103,28 +103,28 @@ for p in list(SIMPLE) + list(EXT):
 
 # ---- functions: the set contains the original and the variant
 for fn, f in FUNC.items():
-    r, got = lst('[s] %s\n%s\n' % (fn, lst_of(STR)))
+    r, got = lst('[s] %s %s\n' % (lst_of(STR), fn))
     exp = set(STR) | set(f(t) for t in STR)
     check('function %s on %d strings' % (fn, len(STR)), r.returncode == 0 and got == exp, (r.stderr[-120:], sorted(got ^ exp)[:6]))
 
 # ---- hand-written cases that matter
-r, got = lst('[s] where(count(in (lettersExt uppercase only)) = 1) {Èa, Xa, xa}\n')
+r, got = lst('[s] {Èa, Xa, xa} where(count(in (lettersExt uppercase only)) = 1)')
 check('the capitals are written with the function: È is in (lettersExt uppercase only)', got == {'Èa', 'Xa'}, got)
-r, got = lst('[s] where(count(in lettersExt) = 2) {èa, xa, ♠}\n')
+r, got = lst('[s] {èa, xa, ♠} where(count(in lettersExt) = 2)')
 check('an accented letter is ONE letter of lettersExt, a card suit is not', got == {'èa', 'xa'}, got)
-r, got = lst('[s] where(count(in lettersExt) = 2) {日本, عر, של, AB, àÀ}\n')
+r, got = lst('[s] {日本, عر, של, AB, àÀ} where(count(in lettersExt) = 2)')
 check('G1b-b: the letters of the scripts without case are in lettersExt (they are not capitals)', got == {'日本', 'عر', 'של'}, got)
-r, got = lst('[s] where(count(in letters) = 2) {èa, xa, ♠}\n')
+r, got = lst('[s] {èa, xa, ♠} where(count(in letters) = 2)')
 check('letters is a to z: è is not one of them', got == {'xa'}, got)
-r, got = lst('[s] where(count(in symbolsExt) = 1) {K♠, Ks, Q♥}\n')
+r, got = lst('[s] {K♠, Ks, Q♥} where(count(in symbolsExt) = 1)')
 check('the card suits are in symbolsExt', got == {'K♠', 'Q♥'}, got)
-r, got = lst('[s] where(count(in symbols) = 0) {K♠, Ks, Q!}\n')
+r, got = lst('[s] {K♠, Ks, Q!} where(count(in symbols) = 0)')
 check('symbols is the punctuation of ASCII: the card suits are not in it', got == {'K♠', 'Ks'}, got)
-r, got = lst('[s] where(count(in spaces) = 1) {a b, a\\u00A0b, ab}\n'); r2, got2 = lst('[s] where(count(in spacesExt) = 1) {a b, a\\u00A0b, ab}\n')
+r, got = lst('[s] {a b, a\\u00A0b, ab} where(count(in spaces) = 1)'); r2, got2 = lst('[s] {a b, a\\u00A0b, ab} where(count(in spacesExt) = 1)')
 check('spaces is the space and the tab, spacesExt also the no-break space', got == {'a b'} and got2 == {'a b', 'a\u00a0b'}, (got, got2))
-r, got = lst('[s] where(len = 2) {K♠, Ks, abc}\n')
+r, got = lst('[s] {K♠, Ks, abc} where(len = 2)')
 check('len counts characters, not bytes', got == {'K♠', 'Ks'}, got)
-r, got = lst('[s] where(bytes = 4) {K♠, Ks, abcd}\n')
+r, got = lst('[s] {K♠, Ks, abcd} where(bytes = 4)')
 check('bytes counts the bytes', got == {'K♠', 'abcd'}, got)
 
 print('\n=== %d OK, %d FAIL ===' % (ok, bad)); sys.exit(1 if bad else 0)

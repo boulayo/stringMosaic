@@ -44,7 +44,7 @@ for i in range(N):
     if rnd.random() < 0.5:
         word = ''.join(rnd.choice(ALPH) for _ in range(rnd.randint(1, 14))); lo = rnd.randint(1, 3); hi = rnd.choice([None, lo + rnd.randint(0, 5)])
         mode = rnd.choice(['', ' only'])                                                 # without only the element stays too, if it passes the where (H5-u)
-        text = '[s] substring(%d, %s)%s where(%s) {%s}' % (lo, 'all' if hi is None else hi, mode, ctext, word)
+        text = '[s] {%s} substring(%d, %s)%s where(%s)' % (word, lo, '1000' if hi is None else hi, mode, ctext)
         want = set(word[a:a + l] for a in range(len(word)) for l in range(lo, (len(word) - a if hi is None else min(hi, len(word) - a)) + 1) if l > 0 and cfun(word[a:a + l]))
         if mode == '' and cfun(word): want.add(word)
     else:
@@ -66,7 +66,7 @@ for i in range(N):
                     elif k < 0.7: ats.append(('pos in {1, 3}', lambda q, n: q in (1, 3)))
                     else: ats.append(('pos = n - 1', lambda q, n: q == n - 1))
                     lines.append('  sep {%s} at %s' % (', '.join('"%s"' % a for a in atseps), ats[-1][0]))
-            rnd.shuffle(lines)
+            rnd.shuffle(lines); lines.sort(key=lambda l: l.startswith('  where'))          # the parts of the cross, in any order, then its where lines
             text = '[x] {%s}\n[y] {%s}\n[s] cross(%s)\n%s' % (', '.join(x), ', '.join(y), ', '.join(comps), '\n'.join(lines))
             masks = []                                                           # the layouts: the joints of each line, a line that holds at no joint is none (all plain if no line holds)
             for c in ats:
@@ -90,7 +90,7 @@ if nfail == 0: check('random: %d substring/cross + where (in the header or as li
 # the windows of a long text are found without walking all the substrings
 import time
 s = ''.join(random.Random(5).choice('abcdefghi') for _ in range(6000))
-t0 = time.time(); r, got = run('[s] classes(M = in range(a, d), F = in range(e, i)) substring(1, all) where(count(in M) = 7 and count(in F) = 20) {' + s + '}\n')
+t0 = time.time(); r, got = run('[s] {' + s + '} classes(M = in range(a, d), F = in range(e, i)) substring(1, 10000) where(count(in M) = 7 and count(in F) = 20)\n')
 want = set()
 for a in range(len(s)):
     m = f = 0

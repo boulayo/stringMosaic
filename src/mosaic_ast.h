@@ -4,23 +4,22 @@
  *   tree       AstNode: a syntactic kind (AK_*), an operator (AO_*), the position of its first token, the text of its token and its children. NO name is resolved: a word is a
  *              name (AK_NAME), not a set, a column or a function of the pick; that is the binder's work. All the nodes of a tree and a copy of its text live in one
  *              arena (AstTree), freed in one go (ast_free).
- *   parser     ast_parse(tree, START, text, line): START says what the text is (an expression, a header, a line of a pick or of a cross, a chain). The errors
- *              carry the byte where they are (the reader prints them with the line, the column and a '^'); the parser stops at the first one, wherever it is.
- *   canonical  ast_print: the text of a tree with the words of the language in lower case (a name that the binder found an object of a pool as written: its case counts; one
+ *   parser     ast_parse(tree, START, text, line): START says what the text is (an expression, the sets file, a list of renders). The errors carry the byte where they are
+ *              (ast_msg shows its line of the file, with a '^'); the parser stops at the first one, wherever it is.
+ *   canonical  ast_print_node: the text of a tree with the words of the language in lower case (a name that the binder found an object of a pool as written: its case counts; one
  *              that the readers found a name as the names compare it), one space around the binary operators, texts in double quotes (not an element of a list that needs
  *              none) and the parentheses only where the precedence needs them; the signature of the configuration is
- *              computed on it (mosaic_sig.h). ast_parse(ast_print(ast_parse(x))) is the same tree as ast_parse(x), for every text the parser accepts (ast_eq and
- *              --parse-ast: mosaic_pdump.h). */
+ *              computed on it (mosaic_sig.h). Read again it is the same tree, for every text the parser accepts (ast_eq and --parse-ast: mosaic_pdump.h). */
 
 /* ---------------------------------------------------------------------------------------------------- the tree */
 enum {
     AK_NUM, AK_TEXT, AK_NAME, AK_QNAME, AK_BOOL, AK_CALL, AK_LIST, AK_TABLE, AK_RULE, AK_BIN, AK_NOT, AK_NEG, AK_IN, AK_LIKE, AK_MATCHES,
     AK_CASE, AK_WHEN, AK_ELSE, AK_DISTINCT, AK_WHEREARG, AK_PATEL, AK_ANY, AK_BARE, AK_RAW, AK_NAMED, AK_HEADER, AK_GROUP, AK_OPTQ, AK_UNION,
-    AK_PICK, AK_WHERE, AK_PICKWHERE, AK_SEP, AK_NKINDS
+    AK_PICK, AK_WHERE, AK_SEP, AK_TAIL, AK_DIRS, AK_DECL, AK_RENDERS, AK_FILE, AK_NKINDS
 };
 static const char *const AK_NAMES[] = { "num", "text", "name", "qname", "bool", "call", "list", "table", "rule", "bin", "not", "neg", "in", "like", "matches",
     "case", "when", "else", "distinct", "wherearg", "pat", "any", "bare", "raw", "named", "header", "group", "optq", "union",
-    "pick", "where", "pickwhere", "sep" };
+    "pick", "where", "sep", "tail", "directions", "decl", "renders", "file" };
 typedef char ast_kind_names_ok[sizeof AK_NAMES / sizeof AK_NAMES[0] == AK_NKINDS ? 1 : -1];
 enum { AO_NONE, AO_OR, AO_AND, AO_EQ, AO_NE, AO_LT, AO_LE, AO_GT, AO_GE, AO_ADD, AO_SUB, AO_MUL, AO_DIV, AO_MOD, AO_POW, AO_IN, AO_LIKE, AO_MATCHES };
 static const char *const AO_TEXT[] = { "", "or", "and", "=", "!=", "<", "<=", ">", ">=", "+", "-", "*", "/", "%", "^", "in", "like", "matches" };
@@ -29,11 +28,11 @@ static const char *const AO_TEXT[] = { "", "or", "and", "=", "!=", "<", "<=", ">
 #define AF_NOT 4u            /* x not in S, x not like P, x not matches P */
 #define AF_SUBJ 8u           /* case X when ...: the first child is the subject */
 #define AF_REPL 16u          /* pick ... with replacement */
-#define AF_BAREFORM 32u      /* where COND without parentheses (the condition takes the rest; the canonical form is where(COND)), a set without its parentheses (a union b) */
-#define AF_PER 64u           /* a where line of a pick with 'per NAME' */
-#define AF_AT 128u           /* a sep line with 'at CONDITION' */
+#define AF_BAREFORM 32u      /* a set of more items as an argument of a call, without its parentheses: distinct(a union b) */
+#define AF_PER 64u           /* where CONDITION per NAME */
+#define AF_AT 128u           /* sep SET at CONDITION */
+#define AF_OFF 256u          /* [name]!: a set switched off */
 #define AF_TRUE 512u         /* the boolean true */
-#define AF_TRAIL 1024u       /* a list whose last element is empty: {a, } (an error in a condition; not part of the tree) */
 #define AF_CASE 2048u        /* a name whose case counts: the binder found it an object of a pool (the canonical text writes it as it is, even if it is a word of the language) */
 #define AF_VALUE 4096u       /* a calculation of numbers that the builder of the header read as its value (left(2 + 3) is left(5)): the canonical text writes the value */
 #define AF_FOLD 8192u        /* a name that the readers found a name (of a set, a column, a class...): the canonical text writes it as the names compare it */
@@ -50,21 +49,22 @@ struct AstNode {
     int bw;                  /* the binder: whose it is (0 the object, 1 and 2 the objects of a pair, PE_COLW + k a column) or an index */
     long long bv;            /* the binder: a value (a number, a label, a position, an attribute, a property, an operator) */
     void *bx;                /* the binder: what else the lowering needs (a resolved list, a row of the table of the functions) */
-    int tb, te;              /* an argument of a call of the header (the value of a named one): its text as written, up to the ',' or the ')' (mosaic_header.h) */
+    int tb, te;              /* the text of the node as it is written, from its first token to its last one (with the parentheses around it); of an argument of a call of the header (the
+                                value of a named one): up to the ',' or the ')' */
     int xerr, xpos;          /* an argument that must be a number or a condition and is not one: its text read alone has a syntax error, at this byte (reported in its place) */
 };
 /* the starting symbols: what a text is */
-enum { AST_EXPR, AST_HEADER, AST_PICKWHERE, AST_SEP, AST_CHAIN, AST_NSTARTS };
-static const char *const AST_START_NAMES[] = { "expr", "header", "pick_where", "sep", "chain" };
+enum { AST_EXPR, AST_FILE, AST_RENDERS, AST_NSTARTS };
+static const char *const AST_START_NAMES[] = { "expr", "file", "renders" };
 typedef struct AstBlk { struct AstBlk *next; size_t used, cap; } AstBlk;    /* a block of the arena (its bytes follow) */
 typedef struct AstTree {
-    AstBlk *blk;             /* the arena: the nodes and the copy of the text */
-    char *src;               /* the text, copied */
-    int line, start;         /* the line of the sets file (0: none) and the starting symbol */
-    AstNode *root;           /* (a header with an error: the items read before it, ap_header) */
+    AstBlk *blk;             /* the arena: the nodes and the text */
+    char *src;               /* the text (of a file: its lines joined, lx_lines) */
+    LxSeg *seg; int nseg;    /* its lines in the file (nseg 0: a text on its own) */
+    int line, start;         /* the line of a text on its own (0: none) and the starting symbol */
+    AstNode *root;
     int nerr, epos;          /* the syntax error (the parser stops at the first one) and its byte */
-    char *full; int off;     /* the whole line of the file the text is a part of, as it is written, and where the text starts in it: what every message shows, with the column
-                                in it (NULL: the text itself) */
+    struct AstTree *next;    /* the trees of the context (sx->trees), which live as long as it */
 } AstTree;
 static void *ast_alloc(AstTree *t, size_t n) {
     n = (n + 7) & ~(size_t)7;
@@ -77,21 +77,17 @@ static const char *ut_s(const AstUnit *u) { return u->e > u->a ? u->t->src + u->
 static int ut_n(const AstUnit *u) { return u->e > u->a ? u->e - u->a : u->n->n; }
 static int ut_same(const AstUnit *a, const AstUnit *b) { return !a->n || !b->n ? a->n == b->n : ut_n(a) == ut_n(b) && !memcmp(ut_s(a), ut_s(b), (size_t)ut_n(a)); }   /* written the same */
 static void ut_add(AstUnit **a, int *n, AstUnit u) { *a = (AstUnit *)xrealloc(*a, sizeof **a * (size_t)(*n + 1)); (*a)[(*n)++] = u; }
-/* where the text of the node n ends (after its last token, its closing bracket, its 'end'; a node written in parentheses: after the ')') */
-static const char *ast_end(const char *src, const AstNode *n) {
-    const char *e; const AstNode *last = n->kid; while (last && last->next) last = last->next;
-    if (n->kind == AK_GROUP && (n->fl & AF_BAREFORM)) return ast_end(src, n->kid);                     /* a set written without its parentheses */
-    switch (n->kind) {
-    case AK_WHERE: if (n->fl & AF_BAREFORM) { e = ast_end(src, n->kid); break; } /* fall through */
-    case AK_CALL: case AK_LIST: case AK_GROUP: case AK_TABLE: { const char *o = src + n->pos; while (*o && !strchr("({", *o)) o++; const char *c = *o ? lx_close(src, o) : NULL; e = c ? c + 1 : o; break; }
-    case AK_CASE: e = last ? ast_end(src, last) : src + n->pos; while (lx_space(*e)) e++; if (lx_is(e, 3, LXK_END)) e += 3; break;
-    case AK_NAME: case AK_NUM: case AK_TEXT: case AK_QNAME: case AK_BOOL: case AK_BARE: case AK_RAW: e = n->s + n->n; break;
-    case AK_OPTQ: e = ast_end(src, n->kid); while (lx_space(*e)) e++; if (*e == '?') e++; break;
-    case AK_PICK: e = ast_end(src, n->kid->next); if (n->fl & AF_REPL) { LxTok w; lx_tok(src, e, LX_NAMES, &w); e = lx_tok(src, w.s + w.n, LX_NAMES, &w); } break;
-    default: e = last ? ast_end(src, last) : src + n->pos; break;
-    }
-    if (n->fl & AF_PAREN) { const char *p = e; while (lx_space(*p)) p++; if (*p == ')') e = p + 1; }
-    return e;
+/* the place of the byte pos of the text: its line of the file (0: none); *s the line as it is written, *in the place in it */
+static int ast_place(const AstTree *t, int pos, const char **s, int *in) {
+    *s = t->src; *in = pos; if (!t->nseg) return t->line;
+    int a = 0; for (int b = t->nseg - 1; a < b; ) { int m = (a + b + 1) / 2; if (t->seg[m].at <= pos) a = m; else b = m - 1; }
+    *s = t->seg[a].s; *in += t->seg[a].in - t->seg[a].at; return t->seg[a].line;
+}
+static int ast_line(const AstTree *t, int pos) { const char *s; int in; return ast_place(t, pos, &s, &in); }
+static int ut_line(const AstUnit *u) { return ast_line(u->t, u->a); }
+/* THE MESSAGE OF AN ERROR at the byte pos of the text of t (pre: how it begins, "sets: "). Returns -2 */
+static int ast_msg(MosaicCtx *sx, const char *pre, const AstTree *t, int pos, const char *fmt, ...) {
+    const char *s; int in, line = ast_place(t, pos, &s, &in); va_list ap; va_start(ap, fmt); int r = lx_vdiag(sx, pre, line, lx_col(s, s + in), s, fmt, ap); va_end(ap); return r;
 }
 /* the text of an element of a list: a text in quotes or a bare text, its escapes decoded (the parser has checked them), in the arena of t */
 static char *ast_entry(AstTree *t, const AstNode *e) { char *o = (char *)ast_alloc(t, (size_t)e->n + 1); int bad; lx_decode(e->s, e->s + e->n, o, &bad); return o; }
@@ -139,13 +135,6 @@ static int ast_const(const AstNode *n, long long *v) {
     default: return 0;
     }
 }
-/* the empty text of a list is written "" ({a, } is an error, as {a, , b}); in a condition (and a list of the header) the place of the '}' of the first list of n (n or
- * what is inside it) whose last element is empty, -1 if none */
-static int ast_trail(const AstTree *t, const AstNode *n) {
-    int p = n->kind == AK_LIST && (n->fl & AF_TRAIL) ? (int)(lx_close(t->src, t->src + n->pos) - t->src) : -1;
-    for (const AstNode *k = n->kid; k && p < 0; k = k->next) p = ast_trail(t, k);
-    return p;
-}
 
 /* ---------------------------------------------------------------------------------------------------- the parser */
 typedef struct {
@@ -161,12 +150,13 @@ static void ap_peek2(AstP *P, LxTok *t2) { ap_peek(P); lx_tok(P->s0, P->te, LX_N
 static int ap_word(const LxTok *t, int kw) { return t->kind == LX_WORD && t->kw == kw; }
 static int ap_sym2(const LxTok *t, const char *s) { return t->kind == LX_SYM && t->n == 2 && t->s[0] == s[0] && t->s[1] == s[1]; }
 static int ap_end(const LxTok *t) { return t->kind == LX_END; }
-/* A SYNTAX ERROR at the place where the reading stops (at; NULL: the cursor); when it stops at the end of the text with a bracket or a quote still open, where that opens */
+/* A SYNTAX ERROR at the place where the reading stops (at; NULL: the cursor); when it stops at the end of the text or at the '[' of what may be the next declaration, with a bracket
+ * or a quote of this one never closed, where that opens */
 static AstNode *ap_fail(AstP *P, const char *at) {
     if (P->bad) return NULL;
     P->bad = 1; if (P->silent) return NULL;
     if (!at) at = P->p;
-    if (!*hc_ws(at)) { const char *o = lx_unclosed(P->from); if (o) at = o; }
+    if (!*hc_ws(at) || *at == '[') { const char *o = lx_unclosed(P->from); if (o && o < at) at = o; }
     if (!P->et->nerr++) P->et->epos = (int)(at - P->s0);
     return NULL;
 }
@@ -188,38 +178,32 @@ static AstNode *ap_checked(AstP *P, AstNode *n) {
 }
 static AstNode *ap_one(AstP *P, int kind, const char *at, AstNode *kid) { AstNode *n = ap_new(P, kind, at); n->kid = kid; return n; }
 static AstNode *ap_two(AstP *P, int kind, int op, const char *at, AstNode *a, AstNode *b) { AstNode *n = ap_new(P, kind, at); n->op = (unsigned char)op; n->kid = a; if (a) a->next = b; else n->kid = b; return n; }
+static AstNode *ap_ends(AstP *P, AstNode *n, int tb) { if (n) { n->tb = tb; n->te = (int)(P->p - P->s0); } return n; }        /* the text of n: from tb to the cursor */
+static int ap_at(AstP *P) { return (int)(ap_peek(P)->s - P->s0); }                                                            /* where the next token starts */
 static const char *ap_ws(const char *p) { while (lx_space(*p)) p++; return p; }
 
 /* THE WORDS OF THE HEADER are one table (HC_FNS, mosaic_header.h), which the parser reads too: the kinds of the arguments of a call (an integer or a calculation on the
- * element, all too, a count (K or min, max), a text, a set (the characters of change and insert, distinct), the table of replace, a path, an end of range, a date, a condition
+ * element, one end of an interval (K or min, max), a text, a set (the characters of change and insert, distinct), the table of replace, a path, an end of range, a date, a condition
  * or a definition, a component) and what a word is */
-enum { HA_INT = 1, HA_INTALL, HA_CNT, HA_TEXT, HA_SET, HA_TABLE, HA_PATH, HA_VALUE, HA_DATE, HA_BODY, HA_COMP };
+enum { HA_INT = 1, HA_CNT, HA_TEXT, HA_SET, HA_TABLE, HA_PATH, HA_VALUE, HA_DATE, HA_BODY, HA_COMP };
 static int hc_argkind(int kw, int i, int last);    /* the kind of the argument i of a call of the word kw (last: it is its last argument); 0: no kind (an expression or a text) */
 static AstNode *ap_expr(AstP *P, int minp);
+static AstNode *ap_prefix(AstP *P, int minp);
 static int hc_argname(int kw, int name);            /* the word name can be the name of an argument of the word kw (classes: any name is one of a class; a word that is not of the header or has no arguments: the builder says it) */
 static int hc_wordkind(int kw);                     /* the word kw in a header: 0 not a word of the header, 1 a source (cross, range, file ...), 2 another word (a function, only, a role) */
 static AstNode *ap_set_term(AstP *P);
 static AstNode *ap_hcall(AstP *P, AstNode *call);
 
-/* A NAME where a name goes (a set, a column, a class): a word, or a number, with the words and numbers attached to it by hyphens (bad-words, v-a, set-2: decided
- * by the place in the grammar, not by the names declared) */
-static AstNode *ap_set_word(AstP *P) {
-    LxTok t = *ap_peek(P); ap_next(P);
-    const char *e = t.s + t.n;
-    for (;;) {
-        LxTok h = *ap_peek(P); if (!lx_sym(&h, '-') || h.sp || h.s != e) break;
-        LxTok w; lx_tok(P->s0, h.s + 1, LX_NAMES, &w); if ((w.kind != LX_WORD && w.kind != LX_NUM) || w.sp) break;
-        ap_seek(P, w.s + w.n); e = w.s + w.n;
-    }
-    AstNode *n = ap_new(P, AK_NAME, t.s); n->s = t.s; n->n = (int)(e - t.s); return n;
-}
+static AstNode *ap_word_node(AstP *P) { LxTok t = *ap_peek(P); int b = ap_at(P); ap_next(P); return ap_ends(P, ap_tok(P, AK_NAME, &t), b); }
 /* [name]: a name, whatever its characters, without quotes and beginning with a letter (lx_qname_bad) */
 static AstNode *ap_qname(AstP *P) {
-    LxTok t = *ap_peek(P); ap_next(P);
+    LxTok t = *ap_peek(P); int b = ap_at(P); ap_next(P);
     const char *a = ap_ws(t.s + 1), *e = t.s + t.n - 1, *at; while (e > a && lx_space(e[-1])) e--;
-    if (lx_qname_bad(a, (size_t)(e - a), &at)) return ap_fail(P, e == a ? t.s : at);
-    return ap_tok(P, AK_QNAME, &t);
+    if (lx_qname_bad(a, (size_t)(e - a), &at)) return ap_fail(P, at == a ? t.s : at);
+    return ap_ends(P, ap_tok(P, AK_QNAME, &t), b);
 }
+/* a name where a name goes: a word or [name] */
+static AstNode *ap_name(AstP *P) { const LxTok *t = ap_peek(P); return t->kind == LX_NAME ? ap_qname(P) : t->kind == LX_WORD ? ap_word_node(P) : ap_fail(P, t->s); }
 /* the end of the element of a list (or of a side of a rule) that starts at p: the ',' or the '}' (or the '=>' when arrow) outside quotes; a backslash takes the character that follows. NULL
  * after an error */
 static const char *ap_item_end(AstP *P, const char *p, int arrow) {
@@ -231,17 +215,17 @@ static const char *ap_item_end(AstP *P, const char *p, int arrow) {
         if (*p == '\\' && p[1]) { p++; continue; }
         if (arrow && p[0] == '=' && p[1] == '>') return p;
         if (*p == '{') { ap_fail(P, p); return NULL; }
-        if (lx_qopen(P->s0, p)) { const char *q = lx_qend(p); if (!q) { ap_fail(P, p); return NULL; } p = q; }
+        if (*p == '"') { const char *q = lx_qend(p); if (!q) { ap_fail(P, p); return NULL; } p = q; }
     }
     return p;
 }
 /* one side of an element, read by the rule of every element (lx_item): a text in quotes (the whole side) or a bare text (the characters as they are: the binder decodes the
  * escapes) */
 static AstNode *ap_item_text(AstP *P, const char *a, const char *e) {
-    if (lx_item(P->s0, &a, &e)) return ap_fail(P, a);
+    if (lx_item(&a, &e)) return ap_fail(P, a);
     AstNode *n = ap_new(P, e > a && *a == '"' ? AK_TEXT : AK_BARE, a); n->s = a; n->n = (int)(e - a); return ap_checked(P, n);
 }
-/* a LIST in braces: the elements are data, as in the lines of a set: a text in quotes, a bare text (up to the comma, without the spaces at its ends) or range(...). The cursor is on
+/* a LIST in braces: the elements are data, as in the lines of a set: a text in quotes, a bare text (up to the comma, without the spaces at its ends), range(...) or dates(...). The cursor is on
  * the '{'. table = 1: the rules of replace, FROM => TO */
 static AstNode *ap_braces(AstP *P, int table) {
     LxTok o = *ap_peek(P); AstNode *L = ap_new(P, table ? AK_TABLE : AK_LIST, o.s); AstNode **tail = &L->kid;
@@ -252,10 +236,10 @@ static AstNode *ap_braces(AstP *P, int table) {
         if (!*q) return ap_fail(P, o.s);
         if (*q == ',') return ap_fail(P, q);
         AstNode *it = NULL;
-        LxTok w; const char *we = lx_tok(P->s0, q, LX_NAMES | LX_DATA, &w); int rg = w.kind == LX_WORD && *ap_ws(we) == '(' && lx_kw(w.s, w.n) == LXK_RANGE;
-        if (!table && w.kind == LX_WORD && (*we == '(' || rg)) {                                              /* range(A, B, STEP): another call is no generator */
+        LxTok w; const char *we = lx_tok(P->s0, q, LX_NAMES | LX_DATA, &w); int kw = w.kind == LX_WORD && *ap_ws(we) == '(' ? lx_kw(w.s, w.n) : 0, rg = kw == LXK_RANGE || kw == LXK_DATES;
+        if (!table && w.kind == LX_WORD && (*we == '(' || rg)) {                                              /* range(...) or dates(...): another call is no generator */
             if (!rg) return ap_fail(P, q);
-            ap_seek(P, q); it = ap_set_word(P); if (!ap_hcall(P, it)) return NULL; it->kind = AK_CALL; q = P->p;
+            ap_seek(P, q); it = ap_word_node(P); if (!ap_hcall(P, it)) return NULL; it->kind = AK_CALL; q = P->p;
         } else if (table) {
             const char *ar = ap_item_end(P, q, 1); if (!ar) return NULL;
             if (ar[0] != '=' || ar[1] != '>') return ap_fail(P, q);
@@ -269,11 +253,11 @@ static AstNode *ap_braces(AstP *P, int table) {
         }
         *tail = it; tail = &it->next;
         q = ap_ws(q);
-        if (*q == ',') { q++; if (*ap_ws(q) == '}') L->fl |= AF_TRAIL; continue; }
+        if (*q == ',') { q = ap_ws(q + 1); if (*q == '}') return ap_fail(P, q); continue; }                   /* {a, }: the empty text is written "" */
         if (*q == '}') { q++; break; }
         return *q ? ap_fail(P, q) : ap_fail(P, o.s);
     }
-    ap_seek(P, q); return L;
+    ap_seek(P, q); return ap_ends(P, L, L->pos);
 }
 static AstNode *ap_list(AstP *P) { return ap_braces(P, 0); }
 /* a call with expressions as its arguments: count(P), sum(E, P), count(distinct X), ascending(K, where P), count(x, y, C). The cursor is on the '(' */
@@ -405,6 +389,7 @@ static int ap_binop(AstP *P, int *prec, int *ntok) {
     return 0;
 }
 static int ap_is_test(const AstNode *n) { return (n->kind == AK_BIN && n->op >= AO_EQ && n->op <= AO_GE) || n->kind == AK_IN || n->kind == AK_LIKE || n->kind == AK_MATCHES; }
+static AstNode *ap_plain(AstP *P);
 /* the pattern of like / matches: a text in quotes */
 static AstNode *ap_pattern_text(AstP *P, const LxTok *op) {
     LxTok t = *ap_peek(P);
@@ -414,12 +399,12 @@ static AstNode *ap_pattern_text(AstP *P, const LxTok *op) {
 }
 /* in / like / matches with the subject implied, at the start of an operand */
 static AstNode *ap_test_rhs(AstP *P, int op, const LxTok *at, AstNode *subj) {
-    AstNode *r = op != AO_IN ? ap_pattern_text(P, at) : ap_set_term(P); if (!r) return NULL;
+    AstNode *r = op != AO_IN ? ap_pattern_text(P, at) : ap_plain(P); if (!r) return NULL;
     AstNode *n = ap_new(P, op == AO_LIKE ? AK_LIKE : op == AO_MATCHES ? AK_MATCHES : AK_IN, subj ? P->s0 + subj->pos : at->s); n->s = at->s; n->n = (int)at->n;
     if (subj) { n->kid = subj; subj->next = r; } else { n->kid = r; n->fl |= AF_IMPLIED; }
     return n;
 }
-static AstNode *ap_prefix(AstP *P, int minp) {
+static AstNode *ap_prefix1(AstP *P, int minp) {
     LxTok t = *ap_peek(P);
     if (ap_word(&t, LXK_NOT)) {
         if (minp > PR_NOT) return ap_fail(P, t.s);
@@ -433,10 +418,11 @@ static AstNode *ap_prefix(AstP *P, int minp) {
     if (lx_sym(&t, '+')) { ap_next(P); return ap_prefix(P, PR_UNARY); }                          /* +N: the number itself */
     return ap_primary(P);
 }
+static AstNode *ap_prefix(AstP *P, int minp) { int b = ap_at(P); return ap_ends(P, ap_prefix1(P, minp), b); }
 /* PRECEDENCE CLIMBING: an operand, then every operator of precedence >= minp with its right operand (left associative; one test per operand) */
 static AstNode *ap_expr(AstP *P, int minp) {
     if (++P->depth > AST_MAXDEPTH) { P->depth--; return ap_fail(P, NULL); }
-    AstNode *l = ap_prefix(P, minp);
+    int b = ap_at(P); AstNode *l = ap_prefix(P, minp);
     while (l) {
         int prec = 0, ntok = 1, op = ap_binop(P, &prec, &ntok);
         if (!op) break;
@@ -444,66 +430,105 @@ static AstNode *ap_expr(AstP *P, int minp) {
         LxTok at = *ap_peek(P);
         if (prec == PR_TEST && ap_is_test(l) && !(l->fl & AF_PAREN)) { l = ap_fail(P, at.s); break; }
         ap_next(P); if (ntok == 2) { if (op != AO_IN) at = *ap_peek(P); ap_next(P); }      /* (not in: the node starts at not; like and matches at their word) */
-        if (prec == PR_TEST && op >= AO_IN) { if ((l = ap_test_rhs(P, op, &at, l)) && ntok == 2) l->fl |= AF_NOT; continue; }
+        if (prec == PR_TEST && op >= AO_IN) { if ((l = ap_ends(P, ap_test_rhs(P, op, &at, l), b)) && ntok == 2) l->fl |= AF_NOT; continue; }
         AstNode *r = ap_expr(P, prec == PR_TEST ? PR_ADD : prec + 1); if (!r) { l = NULL; break; }
-        l = ap_two(P, AK_BIN, op, P->s0 + l->pos, l, r); l->s = at.s; l->n = (int)at.n;
+        l = ap_ends(P, ap_two(P, AK_BIN, op, P->s0 + l->pos, l, r), b); l->s = at.s; l->n = (int)at.n;
     }
     P->depth--; return l;
 }
 
-/* ---- the sets and the header ----
- * AN OPERAND: a name, [name], {list}, a call that gives a set (cross(...), range(...), file(...), distinct(...), ...), pick N from OPERAND, or a set in parentheses.
- * A SET, where a set goes (after in and sep, a component, the set of change / insert, inside distinct(...) and in parentheses): the operands joined by union, then its steps
- * (the functions, where), which hold for the whole set. It reaches the end of what contains it (the ')' or the ',' that closes it, the end of a where without parentheses,
- * which takes the rest) or a word that cannot go on with a set (and, or, a comparison, then, at ...). A text in quotes is not a set */
+/* ---- the sets ----
+ * AN OPERAND: a name, [name], {list}, a call that gives a set (cross(...), range(...), file(...), distinct(...), ...), a set in parentheses: what follows in, sep, tail and from.
+ * A SOURCE: an operand or pick N from OPERAND, each with its own parts right after it: sep SET [at CONDITION], tail SET and directions both of a cross or a permute, with
+ * replacement and sep of a pick.
+ * A SET, where a whole set goes (a declaration, a component, the set of change / insert, inside distinct(...) and in parentheses): the sources joined by union, then its steps
+ * (functions and where) in the order they are applied, which hold for the whole set. What contains it says what may follow. A text in quotes is not a set */
 static AstNode *ap_group(AstP *P);
-static AstNode *ap_pick(AstP *P);
-static AstNode *ap_where_item(AstP *P);
-static AstNode *ap_operand(AstP *P) {
-    const LxTok *t = ap_peek(P);
+static AstNode *ap_plain(AstP *P) {
+    const LxTok *t = ap_peek(P); int b = ap_at(P);
     if (lx_sym(t, '{')) return ap_list(P);
     if (lx_sym(t, '(')) return ap_group(P);
-    if (t->kind == LX_NAME) return ap_qname(P);
-    if (ap_word(t, LXK_PICK)) return ap_pick(P);
-    if (t->kind != LX_WORD && t->kind != LX_NUM) return ap_fail(P, t->s);                       /* (a text in quotes is not a set) */
-    LxTok t2; ap_peek2(P, &t2); int k = hc_wordkind(t->kw);
-    if (lx_sym(&t2, '(') ? k != 1 : k) return ap_fail(P, t->s);                                 /* a word of the header is never the bare name of a set, and only a source is called */
-    AstNode *n = ap_set_word(P);
-    if (lx_sym(ap_peek(P), '(')) { n->kind = AK_CALL; return ap_hcall(P, n); }
-    return n;
-}
-/* a step of a set: where, or a word of the header with its arguments (a function, only) */
-static AstNode *ap_step(AstP *P) { if (ap_word(ap_peek(P), LXK_WHERE)) return ap_where_item(P); AstNode *n = ap_set_word(P); if (lx_sym(ap_peek(P), '(')) { n->kind = AK_CALL; return ap_hcall(P, n); } return n; }
-/* A SET where a set goes: its items (the operands, union, the steps) in a header; a where without parentheses ends it. After an error (P->bad) the items read before it */
-static AstNode *ap_setx(AstP *P) {
-    AstNode *h = ap_new(P, AK_HEADER, ap_peek(P)->s), **tail = &h->kid; int steps = 0;
-    for (AstNode *it = ap_operand(P); it; ) {
-        *tail = it; tail = &it->next;
-        const LxTok *t = ap_peek(P);
-        if (it->kind == AK_WHERE && (it->fl & AF_BAREFORM)) break;
-        if (ap_word(t, LXK_UNION)) {
-            if (steps) { ap_fail(P, t->s); break; }
-            AstNode *u = ap_tok(P, AK_UNION, t); ap_next(P);
-            if (ap_end(ap_peek(P))) { ap_fail(P, u->s); break; }
-            if ((it = ap_operand(P))) { *tail = u; tail = &u->next; }
-        } else if (t->kind == LX_WORD && (t->kw == LXK_WHERE || hc_wordkind(t->kw) == 2)) { steps = 1; it = ap_step(P); }
-        else if (lx_sym(t, '{') || lx_sym(t, '(') || t->kind == LX_NAME || (t->kind == LX_WORD && hc_wordkind(t->kw) == 1 && *ap_ws(t->s + t->n) == '(')) { ap_fail(P, t->s); break; }
-        else break;
+    if (t->kind == LX_WORD) {
+        LxTok t2; ap_peek2(P, &t2); int k = hc_wordkind(t->kw);
+        if (lx_sym(&t2, '(') ? k != 1 : k) return ap_fail(P, t->s);                             /* a word of the header is never the bare name of a set, and only a source is called */
     }
-    return h;
+    AstNode *n = ap_name(P); if (!n || n->kind != AK_NAME || !lx_sym(ap_peek(P), '(')) return n;
+    n->kind = AK_CALL; return ap_ends(P, ap_hcall(P, n), b);
 }
-/* a set where a set goes: one operand as it is, otherwise the set in parentheses that it is (AF_BAREFORM: written without them) */
+static int ast_ispart(const AstNode *n) { return n->kind == AK_SEP || n->kind == AK_TAIL || n->kind == AK_DIRS; }      /* a part of a source: its last children */
+/* THE PARTS of the source n, right after it, in any order */
+static AstNode *ap_parts(AstP *P, AstNode *n) {
+    AstNode **tail = &n->kid; int pick = n->kind == AK_PICK, w = n->kind == AK_CALL ? lx_kw(n->s, (size_t)n->n) : 0;
+    if (!pick && w != LXK_CROSS && w != LXK_PERMUTE) return n;
+    while (*tail) tail = &(*tail)->next;
+    for (;;) {
+        LxTok t = *ap_peek(P); int kw = t.kind == LX_WORD ? t.kw : 0, b = ap_at(P); AstNode *x;
+        if (pick && kw == LXK_WITH) {
+            ap_next(P); if (!ap_word(ap_peek(P), LXK_REPLACEMENT)) return ap_fail(P, ap_peek(P)->s);
+            ap_next(P); n->fl |= AF_REPL; ap_ends(P, n, n->tb); continue;
+        }
+        if (kw == LXK_SEP || (kw == LXK_TAIL && !pick)) {
+            ap_next(P); AstNode *v = ap_plain(P); if (!v) return NULL;
+            x = ap_one(P, kw == LXK_SEP ? AK_SEP : AK_TAIL, t.s, v);
+            if (kw == LXK_SEP && ap_word(ap_peek(P), LXK_AT)) { ap_next(P); if (!(v->next = ap_expr(P, 1))) return NULL; x->fl |= AF_AT; }
+        } else if (kw == LXK_DIRECTIONS && !pick) {
+            ap_next(P); if (!ap_word(ap_peek(P), LXK_BOTH)) return ap_fail(P, ap_peek(P)->s);
+            ap_next(P); x = ap_new(P, AK_DIRS, t.s);
+        } else return n;
+        *tail = ap_ends(P, x, b); tail = &x->next; ap_ends(P, n, n->tb);
+    }
+}
+static AstNode *ap_source(AstP *P) {
+    LxTok k = *ap_peek(P); int b = ap_at(P); AstNode *n;
+    if (ap_word(&k, LXK_PICK)) {                                                                /* pick SIZE from POOL */
+        ap_next(P); if (ap_word(ap_peek(P), LXK_FROM)) return ap_fail(P, ap_peek(P)->s);
+        AstNode *size = ap_expr(P, 1); if (!size) return NULL;
+        if (!ap_word(ap_peek(P), LXK_FROM)) return ap_fail(P, ap_peek(P)->s);
+        ap_next(P); AstNode *pool = ap_plain(P); if (!pool) return NULL;
+        n = ap_ends(P, ap_two(P, AK_PICK, 0, k.s, size, pool), b);
+    } else n = ap_plain(P);
+    return n ? ap_parts(P, n) : NULL;
+}
+/* a step of a set: where CONDITION [per NAME], which ends at the first word that cannot go on with the condition, or a word of the header with its arguments (a function, only) */
+static AstNode *ap_step(AstP *P) {
+    LxTok w = *ap_peek(P); int b = ap_at(P); AstNode *n;
+    if (ap_word(&w, LXK_WHERE)) {
+        ap_next(P); AstNode *c = ap_expr(P, 1); if (!c) return NULL;
+        n = ap_one(P, AK_WHERE, w.s, c);
+        if (ap_word(ap_peek(P), LXK_PER)) { ap_next(P); if (!(c->next = ap_name(P))) return NULL; n->fl |= AF_PER; }
+    } else {
+        if (!(n = ap_name(P))) return NULL;
+        if (lx_sym(ap_peek(P), '(')) { n->kind = AK_CALL; if (!ap_hcall(P, n)) return NULL; }
+    }
+    return ap_ends(P, n, b);
+}
+/* A SET where a whole set goes: its items (the sources with union between them, the steps) in a header */
+static AstNode *ap_setx(AstP *P) {
+    int b = ap_at(P); AstNode *h = ap_new(P, AK_HEADER, ap_peek(P)->s), **tail = &h->kid;
+    for (;;) {
+        AstNode *it = ap_source(P); if (!it) return NULL;
+        *tail = it; tail = &it->next;
+        const LxTok *t = ap_peek(P); if (!ap_word(t, LXK_UNION)) break;
+        *tail = ap_tok(P, AK_UNION, t); tail = &(*tail)->next; ap_next(P);
+    }
+    for (const LxTok *t; (t = ap_peek(P))->kind == LX_WORD && t->kw != LXK_UNION && hc_wordkind(t->kw) == 2; ) {
+        AstNode *it = ap_step(P); if (!it) return NULL;
+        *tail = it; tail = &it->next;
+    }
+    return ap_ends(P, h, b);
+}
+/* a set as an argument: one operand as it is, otherwise the set in parentheses that it is (AF_BAREFORM: written without them) */
 static AstNode *ap_set_term(AstP *P) {
-    AstNode *h = ap_setx(P); if (P->bad || !h->kid->next) return P->bad ? NULL : h->kid;
-    AstNode *g = ap_one(P, AK_GROUP, P->s0 + h->pos, h); g->fl |= AF_BAREFORM; return g;
+    AstNode *h = ap_setx(P); if (!h || !h->kid->next) return h ? h->kid : NULL;
+    AstNode *g = ap_one(P, AK_GROUP, P->s0 + h->pos, h); g->fl |= AF_BAREFORM; return ap_ends(P, g, h->tb);
 }
 /* a set written in parentheses */
 static AstNode *ap_group(AstP *P) {
-    AstNode *into = ap_new(P, AK_GROUP, ap_peek(P)->s); LxTok o = *ap_peek(P); ap_next(P);
-    if (lx_sym(ap_peek(P), ')')) return ap_fail(P, o.s);
-    AstNode *h = ap_setx(P); if (P->bad) return NULL;
+    int b = ap_at(P); AstNode *g = ap_new(P, AK_GROUP, ap_peek(P)->s); ap_next(P);
+    if (++P->depth > AST_MAXDEPTH) { P->depth--; return ap_fail(P, NULL); }
+    AstNode *h = ap_setx(P); P->depth--; if (!h) return NULL;
     if (!lx_sym(ap_peek(P), ')')) return ap_fail(P, ap_peek(P)->s);
-    ap_next(P); into->kid = h; return into;
+    ap_next(P); g->kid = h; return ap_ends(P, g, b);
 }
 /* the end of a unit: nothing may follow */
 static AstNode *ap_at_end(AstP *P, AstNode *n) {
@@ -535,16 +560,15 @@ static AstNode *ap_raw(AstP *P) {
     AstNode *n = ap_span(P, AK_RAW, st, end); if (!n->n) return ap_fail(P, st);
     ap_seek(P, end); return n;
 }
-/* NAME = value (in every call): a name (a word, also with hyphens, or [name]; a text in quotes is not one) followed by one '=' ('==' is a syntax error) */
+/* NAME = value (in every call): a name (a word or [name]; a text in quotes is not one) followed by one '=' ('==' is a syntax error) */
 static int ap_is_named(AstP *P) {
     const char *p0 = P->p; LxTok t = *ap_peek(P); int r = 0;
-    if (t.kind == LX_WORD || t.kind == LX_NAME || t.kind == LX_TEXT) { if (t.kind != LX_WORD) ap_next(P); else ap_set_word(P); r = lx_sym(ap_peek(P), '='); }
+    if (t.kind == LX_WORD || t.kind == LX_NAME || t.kind == LX_TEXT) { ap_next(P); r = lx_sym(ap_peek(P), '='); }
     ap_seek(P, p0); return r;
 }
 /* NAME = value: a condition (cond: the classes), a list in braces, or an argument */
 static AstNode *ap_named(AstP *P, int cond) {
-    const LxTok *t = ap_peek(P); if (t->kind == LX_TEXT) return ap_fail(P, t->s);
-    AstNode *nm = ap_peek(P)->kind == LX_NAME ? ap_qname(P) : ap_set_word(P); if (!nm) return NULL;
+    AstNode *nm = ap_name(P); if (!nm) return NULL;
     ap_next(P); const char *vs = ap_peek(P)->s;
     if (lx_sym(ap_peek(P), ',') || lx_sym(ap_peek(P), ')')) return ap_fail(P, nm->s);
     AstNode *v = cond ? ap_expr(P, 1) : lx_sym(ap_peek(P), '{') ? ap_list(P) : ap_harg(P, 0); if (!v) return NULL;
@@ -583,117 +607,54 @@ static AstNode *ap_hcall(AstP *P, AstNode *call) {
         return ap_fail(P, t->s);
     }
 }
-/* where(COND) or where COND (without parentheses: the condition takes the rest of the header, or of what contains the set: its ')' or ',') */
-static AstNode *ap_where_item(AstP *P) {
-    LxTok w = *ap_peek(P); ap_next(P); AstNode *W = ap_new(P, AK_WHERE, w.s);
-    const LxTok *t = ap_peek(P);
-    if (ap_end(t) || lx_sym(t, ')') || lx_sym(t, ',')) return ap_fail(P, w.s);
-    if (lx_sym(t, '(')) {
-        const char *e = lx_scan(t->s + 1, ")"); if (!e) return ap_open(P, t->s);
-        if (*ap_ws(t->s + 1) == ')') return ap_fail(P, w.s);
-        LxTok f; lx_tok(P->s0, e + 1, LX_NAMES, &f);
-        if (!(ap_word(&f, LXK_AND) || ap_word(&f, LXK_OR) || (f.kind == LX_SYM && strchr("=!<>+-*/%", f.s[0])))) {   /* where(COND): followed by something that does not go on with it */
-            ap_next(P); AstNode *c = ap_expr(P, 1);
-            if (c && (!lx_sym(ap_peek(P), ')') || ap_peek(P)->s != e)) c = ap_fail(P, ap_peek(P)->s);
-            if (!c) return NULL;
-            ap_seek(P, e + 1); W->kid = c; return W;
-        }
-    }
-    AstNode *c = ap_expr(P, 1);
-    if (c && !ap_end(ap_peek(P)) && !lx_sym(ap_peek(P), ')') && !lx_sym(ap_peek(P), ',')) c = ap_fail(P, ap_peek(P)->s);
-    if (!c) return NULL;
-    W->kid = c; W->fl |= AF_BAREFORM; return W;
-}
-/* pick SIZE from POOL [with replacement] */
-static AstNode *ap_pick(AstP *P) {
-    LxTok k = *ap_peek(P); ap_next(P);
-    if (ap_end(ap_peek(P)) || ap_word(ap_peek(P), LXK_FROM)) return ap_fail(P, k.s);
-    AstNode *size = ap_expr(P, 1); if (!size) return NULL;
-    if (!ap_word(ap_peek(P), LXK_FROM)) return ap_fail(P, ap_peek(P)->s);
-    ap_next(P); AstNode *pool = ap_operand(P); if (!pool) return NULL;
-    AstNode *n = ap_two(P, AK_PICK, 0, k.s, size, pool);
-    if (ap_word(ap_peek(P), LXK_WITH)) {
-        ap_next(P); if (!ap_word(ap_peek(P), LXK_REPLACEMENT)) return ap_fail(P, ap_peek(P)->s);
-        ap_next(P); n->fl |= AF_REPL;
-    }
-    return n;
-}
-/* an item of a header or of a chain that is not an operand: where, a word of the header with its arguments (also a source written without its '(': the builder says it) */
-static AstNode *ap_hitem(AstP *P) {
-    LxTok t = *ap_peek(P);
-    if (t.kind == LX_SYM && !lx_sym(&t, '{') && !lx_sym(&t, '(')) return ap_fail(P, t.s);
-    return t.kind == LX_WORD ? ap_step(P) : ap_operand(P);
-}
-/* THE HEADER of a set: its roles and its steps, anywhere, and ONE source: the operands joined by union, read as a set where a set goes (ap_setx: the steps after it go on
- * in the header). A pick followed by union is one operand: pick 1 from p union q is (pick 1 from p) union q. The signs ? and ! go right after the name (the reader
- * of the file reads them there). It is the root from the start: after an error, the items read before it (hdr_build) */
-static AstNode *ap_header(AstP *P) {
-    AstNode *h = P->t->root = ap_new(P, AK_HEADER, NULL), **tail = &h->kid; int src = 0;
-    for (const LxTok *t; !ap_end(t = ap_peek(P)); ) {
-        LxTok t2; ap_peek2(P, &t2); int k = t->kind == LX_WORD ? hc_wordkind(t->kw) : 0;
-        if (ap_word(t, LXK_UNION)) return ap_fail(P, t->s);                                    /* (union goes between two sets, before the functions) */
-        if (t->kind == LX_WORD ? !k ? t->kw != LXK_WHERE : k == 1 && lx_sym(&t2, '(') : !(t->kind == LX_SYM && !lx_sym(t, '{') && !lx_sym(t, '('))) {    /* an operand */
-            if (src) return ap_fail(P, t->s);
-            for (*tail = ap_setx(P)->kid; *tail; ) tail = &(*tail)->next;
-            if (P->bad) return NULL;
-            src = 1; continue;
-        }
-        AstNode *it = ap_hitem(P); if (!it) return NULL;
-        *tail = it; tail = &it->next;
-    }
-    return h;
-}
 
-/* ---- the lines ---- */
-/* a where line of a pick: CONDITION [per NAME] */
-static AstNode *ap_pick_where(AstP *P) {
-    AstNode *e = ap_expr(P, 1); if (!e) return NULL;
-    AstNode *n = ap_one(P, AK_PICKWHERE, P->s0 + e->pos, e);
-    if (ap_word(ap_peek(P), LXK_PER)) {
-        ap_next(P); const LxTok *t = ap_peek(P);
-        if (t->kind != LX_WORD && t->kind != LX_NUM && t->kind != LX_NAME) return ap_fail(P, t->s);
-        AstNode *c = t->kind == LX_NAME ? ap_qname(P) : ap_set_word(P); if (!c) return NULL;
-        e->next = c; n->fl |= AF_PER;
+/* ---- the file ---- */
+/* the chains of [@renders] (words and calls), one on each line, or more on a line with a comma between them */
+static AstNode *ap_renders(AstP *P, const char *at) {
+    AstNode *r = ap_new(P, AK_RENDERS, at), **rt = &r->kid, **tail = NULL; int line = -1;
+    for (const LxTok *t; !ap_end(t = ap_peek(P)) && t->kind != LX_NAME; ) {
+        int l = ast_line(P->t, ap_at(P));
+        if (tail && lx_sym(t, ',')) { ap_next(P); tail = NULL; if (ap_peek(P)->kind != LX_WORD) return ap_fail(P, ap_peek(P)->s); continue; }
+        if (t->kind != LX_WORD) return ap_fail(P, t->s);
+        if (!tail || l != line) { *rt = ap_new(P, AK_HEADER, t->s); tail = &(*rt)->kid; rt = &(*rt)->next; }
+        AstNode *it = ap_step(P); if (!it) return NULL;
+        *tail = it; tail = &it->next; line = ast_line(P->t, it->te - 1);
     }
-    return ap_at_end(P, n);
+    return r;
 }
-/* a sep line: a set (a bare word is a name; range(1, 2) is a set; a text in quotes is not one), then [at CONDITION] */
-static AstNode *ap_sep(AstP *P) {
-    const char *s0 = ap_peek(P)->s; AstNode *v = ap_set_term(P);
-    if (!v) return NULL;
-    AstNode *n = ap_one(P, AK_SEP, s0, v);
-    if (ap_word(ap_peek(P), LXK_AT)) {
-        LxTok at = *ap_peek(P); ap_next(P);
-        if (ap_end(ap_peek(P))) return ap_fail(P, at.s);
-        AstNode *c = ap_at_end(P, ap_expr(P, 1)); if (!c) return NULL;
-        v->next = c; n->fl |= AF_AT;
+/* THE FILE: the declarations, [name] (with '!': switched off) and its set, and the sections [@renders]. A line break is a space like the others: where a set is complete, a name
+ * in brackets begins the next declaration */
+static AstNode *ap_file(AstP *P) {
+    AstNode *f = ap_new(P, AK_FILE, NULL), **tail = &f->kid;
+    for (const LxTok *t; !ap_end(t = ap_peek(P)); ) {
+        if (t->kind != LX_NAME) return ap_fail(P, t->s);
+        LxTok k = *t; const char *a = ap_ws(k.s + 1), *e = k.s + k.n - 1; while (e > a && lx_space(e[-1])) e--;
+        P->from = k.s; AstNode *d;
+        if (e > a && *a == '@' && lx_is(a + 1, (size_t)(e - a - 1), LXK_RENDERS)) { ap_next(P); d = ap_renders(P, k.s); }
+        else if ((d = ap_qname(P))) {
+            d->kind = AK_DECL; if (lx_sym(ap_peek(P), '!')) { ap_next(P); d->fl |= AF_OFF; }
+            d->kid = ap_setx(P); if (d->kid && !ap_end(ap_peek(P)) && ap_peek(P)->kind != LX_NAME) ap_fail(P, ap_peek(P)->s);
+        }
+        if (P->bad) return NULL;
+        *tail = d; tail = &d->next;
     }
-    return ap_at_end(P, n);
+    return f;
 }
-/* a line of [@renders]: the items of a chain (words and calls) */
-static AstNode *ap_chain(AstP *P) {
-    AstNode *h = ap_new(P, AK_HEADER, NULL); AstNode **tail = &h->kid;
-    while (!ap_end(ap_peek(P))) {
-        AstNode *it = ap_hitem(P); if (!it) return NULL;
-        *tail = it; tail = &it->next;
-    }
-    return h;
-}
-/* THE PARSER: reads text (copied) as START; line: the line of the sets file. 0 = ok (t->root), -1 = a syntax error (t->nerr, at t->epos) */
+/* THE PARSER: reads text (copied) as START; line: the line of a text on its own. 0 = ok (t->root), -1 = a syntax error (t->nerr, at t->epos) */
 static int ast_parse(AstTree *t, int start, const char *text, int line) {
-    memset(t, 0, sizeof *t); size_t len = strlen(text);
-    t->src = (char *)ast_alloc(t, len + 1); memcpy(t->src, text, len + 1); t->line = line; t->start = start;
-    AstP P; memset(&P, 0, sizeof P); P.t = P.et = t; P.s0 = P.from = P.p = t->src;
-    AstNode *r = NULL;
-    switch (start) {
-    case AST_EXPR: r = ap_at_end(&P, ap_expr(&P, 1)); break;
-    case AST_HEADER: ap_header(&P); r = t->root; break;
-    case AST_PICKWHERE: r = ap_pick_where(&P); break;
-    case AST_SEP: r = ap_sep(&P); break;
-    case AST_CHAIN: r = ap_chain(&P); break;
+    memset(t, 0, sizeof *t); size_t len = strlen(text); char *f = (char *)ast_alloc(t, len + 1); memcpy(f, text, len + 1); int open = 0;
+    t->src = f; t->line = line; t->start = start;
+    if (start != AST_EXPR) {
+        size_t nl = 1; for (const char *p = text; (p = strchr(p, '\n')); p++) nl++;
+        t->src = (char *)ast_alloc(t, len + 2); t->seg = (LxSeg *)ast_alloc(t, sizeof *t->seg * nl); t->nseg = lx_lines(f, t->src, t->seg, &open);
     }
-    t->root = r; return t->nerr ? -1 : 0;
+    AstP P; memset(&P, 0, sizeof P); P.t = P.et = t; P.s0 = P.from = P.p = t->src;
+    t->root = start == AST_EXPR ? ap_at_end(&P, ap_expr(&P, 1)) : start == AST_FILE ? ap_file(&P) : ap_at_end(&P, ap_renders(&P, NULL));
+    if (open && !t->nerr) ap_fail(&P, lx_unclosed(t->src));
+    return t->nerr ? -1 : 0;
 }
+/* a text of the context, read as START into a tree that stays until the context is freed */
+static AstTree *tree_read(MosaicCtx *sx, int start, const char *text) { AstTree *t = (AstTree *)xcalloc(1, sizeof *t); ast_parse(t, start, text, 0); t->next = sx->trees; sx->trees = t; return t; }
 
 /* ---------------------------------------------------------------------------------------------------- the canonical text */
 /* a name in brackets: its text without the brackets and the spaces at its edges (*s, the length) */
@@ -732,8 +693,8 @@ static void ast_print_node(Sb *o, const AstNode *n, int minp) {
     case AK_UNION: sb_add(o, "union"); break;
     case AK_CALL:                                                                                  /* a set as an argument needs no parentheses: cross(a uppercase, b union c?) */
         ast_word(o, n->s, n->n); sb_add(o, !a && lx_kw(n->s, (size_t)n->n) == LXK_COUNT ? "(*" : "(");
-        for (int i = 0; a; a = a->next, i++) { const AstNode *g = a->kind == AK_OPTQ ? a->kid : a; sb_add(o, "%s", i ? lx_kw(n->s, (size_t)n->n) == LXK_PATTERN ? " " : ", " : ""); ast_print_node(o, g->kind == AK_GROUP ? g->kid : g, 1); if (g != a) sb_add(o, "?"); }
-        sb_add(o, ")"); break;
+        for (int i = 0; a && !ast_ispart(a); a = a->next, i++) { const AstNode *g = a->kind == AK_OPTQ ? a->kid : a; sb_add(o, "%s", i ? lx_kw(n->s, (size_t)n->n) == LXK_PATTERN ? " " : ", " : ""); ast_print_node(o, g->kind == AK_GROUP ? g->kid : g, 1); if (g != a) sb_add(o, "?"); }
+        sb_add(o, ")"); for (; a; a = a->next) ast_print_node(o, a, 1); break;
     case AK_LIST: case AK_TABLE: sb_add(o, "{"); for (int i = 0; a; a = a->next, i++) { int k = ast_plain(a); sb_add(o, i ? ", " : ""); if (k) sb_add(o, "%.*s", k, a->s + 1); else ast_print_node(o, a, 1); } sb_add(o, "}"); break;
     case AK_RULE: ast_print_node(o, a, 1); sb_add(o, " => "); ast_print_node(o, a->next, 1); break;
     case AK_BIN: ast_print_node(o, a, p == PR_TEST ? PR_ADD : p); sb_add(o, " %s ", AO_TEXT[n->op]); ast_print_node(o, a->next, p == PR_TEST ? PR_ADD : p + 1); break;
@@ -759,13 +720,14 @@ static void ast_print_node(Sb *o, const AstNode *n, int minp) {
     case AK_HEADER: ast_kids(o, a, " "); break;
     case AK_GROUP: sb_add(o, "("); ast_print_node(o, a, 1); sb_add(o, ")"); break;
     case AK_OPTQ: ast_print_node(o, a, PR_PRIMARY); sb_add(o, "?"); break;
-    case AK_PICK: sb_add(o, "pick "); ast_print_node(o, a, 1); sb_add(o, " from "); ast_print_node(o, a->next, PR_PRIMARY); if (n->fl & AF_REPL) sb_add(o, " with replacement"); break;
-    case AK_WHERE: sb_add(o, "where("); ast_print_node(o, a, 1); sb_add(o, ")"); break;
-    case AK_PICKWHERE: ast_print_node(o, a, 1); if (n->fl & AF_PER) { sb_add(o, " per "); ast_print_node(o, a->next, 1); } break;
-    case AK_SEP: ast_print_node(o, a, 1); if (n->fl & AF_AT) { sb_add(o, " at "); ast_print_node(o, a->next, 1); } break;
+    case AK_PICK: sb_add(o, "pick "); ast_print_node(o, a, 1); sb_add(o, " from "); ast_print_node(o, a->next, PR_PRIMARY); if (n->fl & AF_REPL) sb_add(o, " with replacement"); for (a = a->next->next; a; a = a->next) ast_print_node(o, a, 1); break;
+    case AK_WHERE: sb_add(o, "where "); ast_print_node(o, a, 1); if (n->fl & AF_PER) { sb_add(o, " per "); ast_print_node(o, a->next, 1); } break;
+    case AK_SEP: case AK_TAIL: sb_add(o, n->kind == AK_SEP ? " sep " : " tail "); ast_print_node(o, a, 1); if (n->fl & AF_AT) { sb_add(o, " at "); ast_print_node(o, a->next, 1); } break;
+    case AK_DIRS: sb_add(o, " directions both"); break;
+    case AK_DECL: { const char *x; int k = ast_qtrim(n, &x); sb_add(o, "[%.*s]%s ", k, x, (n->fl & AF_OFF) ? "!" : ""); ast_print_node(o, a, 1); break; }
+    case AK_RENDERS: sb_add(o, "[@renders] "); ast_kids(o, a, ", "); break;
+    case AK_FILE: ast_kids(o, a, "\n"); break;
     default: sb_add(o, "?"); break;
     }
     if (par) sb_add(o, ")");
 }
-/* THE CANONICAL TEXT of a tree, appended to o */
-static void ast_print(Sb *o, const AstTree *t) { if (t->root) ast_print_node(o, t->root, 1); }

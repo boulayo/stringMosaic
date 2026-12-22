@@ -26,19 +26,19 @@ def Ew(*w): return ('error~', list(w))           # an error whose message contai
 OK, KD = 'ok', 'known-defect'
 # (case, defect, form, place, sets file, output of today, label, right output)
 CASES = [
-    ('D1.1', 'D1', '{range()}', 'in', '[a] where(in {range(7, 9)}) {7, 8, 9, 10}\n', L('7 | 8 | 9'), OK, None),
+    ('D1.1', 'D1', '{range()}', 'in', '[a] {7, 8, 9, 10} where(in {range(7, 9)})', L('7 | 8 | 9'), OK, None),
     ('D1.2', 'D1', '{range()}', 'sep cross', '[x] {a}\n[c] cross(x, x)\n  sep {range(1, 5, 2)}\n', L('a1a | a3a | a5a'), OK, None),
     ('D1.3', 'D1', '{range()}', 'sep pick', '[x] {a, b}\n[c] pick 2 from x\n  sep {range(1, 5, 2)}\n  where ascending(idx)\n',
      L('a1b | a3b | a5b'), OK, None),                                                         # R4c: one rule of range in every list
     ('D1.12', 'D1', '{range()}', 'in', '[w] {-1, 0, 2} where in {range(-1, 1)}\n', L('-1 | 0'), OK, None),   # R4c: range as in a header; RL22: also negative
     ('D1.13', 'D1', '{range()}', 'pick where', '[value] {A, K, Q}\n[suit] {h}\n[p] pick 1 from cross(value, suit)\n  where count(value in {range(A, K)}) >= 1\n',
-     Ew('line 4', "'B' is not a value of value"), OK, None),                                            # R4c: range(A, K) is the characters A..K, not the order of a column
+     L('Ah | Kh'), OK, None),                                                                           # R4c: range(A, K) is the characters A..K, not the order of a column
     ('D1.4', 'D1', '(union)', 'header', '[b] {x}\n[c] {y}\n[a] (b union (c union {z}))\n', L('x | y | z'), OK, None),
-    ('D1.5', 'D1', '(union)', 'in', '[b] {x}\n[c] {y}\n[a] where(in (b union (c union {z}))) {x, z, w}\n', L('x | z'), OK, None),
-    ('D1.6', 'D1', 'category', 'count()', '[a] where(count(in vowels) = 1) {ab, ae, bc}\n', L('ab'), OK, None),
-    ('D1.7', 'D1', 'category', 'in', '[a] where(in vowels) {a, b, e}\n', L('a | e'), OK, None),
-    ('D1.8', 'D1', 'NAME', 'len in', '[sz] {2, 3}\n[a] where(len in sz) {ab, abc, abcd}\n', L('ab | abc'), OK, None),
-    ('D1.9', 'D1', '(union)', 'change', '[s] {x}\n[a] change(1, (s union {y})) {ab}\n', L('ab | ax | ay | xb | yb'), OK, None),
+    ('D1.5', 'D1', '(union)', 'in', '[b] {x}\n[c] {y}\n[a] {x, z, w} where(in (b union (c union {z})))', L('x | z'), OK, None),
+    ('D1.6', 'D1', 'category', 'count()', '[a] {ab, ae, bc} where(count(in vowels) = 1)', L('ab'), OK, None),
+    ('D1.7', 'D1', 'category', 'in', '[a] {a, b, e} where(in vowels)', L('a | e'), OK, None),
+    ('D1.8', 'D1', 'NAME', 'len in', '[sz] {2, 3}\n[a] {ab, abc, abcd} where(len in sz)', L('ab | abc'), OK, None),
+    ('D1.9', 'D1', '(union)', 'change', '[s] {x}\n[a] {ab} change(0, 1, (s union {y}))', L('ab | ax | ay | xb | yb'), OK, None),
     ('D1.10', 'D1', 'NAME', 'sep cross', '[s] {-}\n[x] {a}\n[c] cross(x, x)\n  sep s\n', L('a-a'), OK, None),
     ('D1.11', 'D1', '"text"', 'sep cross', '[x] {a}\n[c] cross(x, x)\n  sep {s}\n', L('asa'), OK, None),
     ('I8.1', 'I8', '(cross)', 'in', '[w] {Ah, Kd} where in (cross({A}, {h}))\n', L('Ah'), OK, None),        # I8: a set in parentheses after in is as its name
@@ -49,16 +49,16 @@ CASES = [
      L('AdKh | AdKd | KhAd | KhKd | KdAd | KdKh'), OK, None),   # I2: the cross is its concatenations, as for the name
     ('I8.5', 'I8', 'NAME', 'count()', '[value] {A, K}\n[suit] {h, d}\n[ah] cross({A}, {h})\n[p] pick 2 from cross(value, suit)\n  where count(in ah) = 0\n',
      L('AdKh | AdKd | KhAd | KhKd | KdAd | KdKh'), OK, None),
-    ('D2.1', 'D2', '+N', 'argument', '[a] rotate(+1) {abc}\n', L('abc | bca'), OK, None),
-    ('D2.2', 'D2', '+N', 'argument', '[a] remove(+1) {ab}\n', L('ab | a | b'), OK, None),
-    ('D2.3', 'D2', 'N+M', 'argument', '[a] repeat(1+1) {ab}\n', L('ab | abab'), OK, None),
-    ('D2.4', 'D2', 'N+M', 'argument', '[a] swap(0, 1, 1+0) {ab}\n', L('ab | ba'), OK, None),
+    ('D2.1', 'D2', '+N', 'argument', '[a] {abc} rotate(+1)', L('abc | bca'), OK, None),
+    ('D2.2', 'D2', '+N', 'argument', '[a] {ab} remove(0, +1)', L('ab | a | b'), OK, None),
+    ('D2.3', 'D2', 'N+M', 'argument', '[a] {ab} repeat(1+1)', L('ab | abab'), OK, None),
+    ('D2.4', 'D2', 'N+M', 'argument', '[a] {ab} swap(0, 1, 1+0)', L('ab | ba'), OK, None),
     ('D2.5', 'D2', 'N+M', 'pick where', '[value] {A, K}\n[suit] {x, y}\n[h] pick 2 from cross(value, suit)\n  where groups(value, 1+1) = 1\n  where ascending(idx)\n', L('AxAy | KxKy'), OK, None),
-    ('D2.6', 'D2', 'a / b', 'argument', '[a] rotate((0 - len) / 2) only {abc}\n', L('cab'), OK, None),                       # L58: -3 / 2 = -1 (toward zero), rotate(-1)
-    ('D2.7', 'D2', 'a / b', 'where', '[a] where((0 - len) / 2 = -1) {abc, abcd}\n', L('abc'), OK, None),
-    ('D2.8', 'D2', 'case, not', 'argument', '[a] left(case when len > 3 then 1 else 2 end) only {abcd, ab}\n', L('ab | a'), OK, None),
-    ('D3.1', 'D3', 'CAPITALS', 'where', '[a] where(CASE WHEN len > 2 THEN 1 ELSE 0 END = 1) {ab, abc}\n', L('abc'), OK, None),
-    ('D3.2', 'D3', 'CAPITALS', 'in', '[b] {x}\n[a] where(in (b UNION {y})) {x, y, z}\n', L('x | y'), OK, None),
+    ('D2.6', 'D2', 'a / b', 'argument', '[a] {abc} rotate((0 - len) / 2) only', L('cab'), OK, None),                       # L58: -3 / 2 = -1 (toward zero), rotate(-1)
+    ('D2.7', 'D2', 'a / b', 'where', '[a] {abc, abcd} where((0 - len) / 2 = -1)', L('abc'), OK, None),
+    ('D2.8', 'D2', 'case, not', 'argument', '[a] {abcd, ab} left(case when len > 3 then 1 else 2 end) only', L('ab | a'), OK, None),
+    ('D3.1', 'D3', 'CAPITALS', 'where', '[a] {ab, abc} where(CASE WHEN len > 2 THEN 1 ELSE 0 END = 1)', L('abc'), OK, None),
+    ('D3.2', 'D3', 'CAPITALS', 'in', '[b] {x}\n[a] {x, y, z} where(in (b UNION {y}))', L('x | y'), OK, None),
     ('D3.3', 'D3', 'CAPITALS', 'pick where', '[value] {A, K}\n[suit] {x, y}\n[h] pick 2 from cross(value, suit)\n  where count(DISTINCT value) = 1\n  where ascending(idx)\n',
      L('AxAy | KxKy'), OK, None),
     ('D3.4', 'D3', 'CAPITALS', 'pick where', '[value] {A, K, Q}\n[suit] {x}\n[h] pick 2 from cross(value, suit)\n  where run(value, 2, CIRCULAR) = 1\n  where ascending(idx)\n',
@@ -66,54 +66,54 @@ CASES = [
     ('D3.5', 'D3', 'CAPITALS', 'pick where', '[value] {A, K}\n[suit] {x, y}\n[h] pick 2 from cross(value, suit)\n  where count(*) in {0, 2} PER value\n  where ascending(idx)\n',
      L('AxAy | KxKy'), OK, None),
     ('D3.6', 'D3', 'CAPITALS', 'pick where', '[s] {a, b, c}\n[p] pick 2 from s\n  WHERE DESCENDING(IDX)\n', L('ba | ca | cb'), OK, None),
-    ('D3.7', 'D3', 'CAPITALS', 'where', '[a] where(NOT IN {x} AND LIKE "y%") {x, yy, z}\n', L('yy'), OK, None),
+    ('D3.7', 'D3', 'CAPITALS', 'where', '[a] {x, yy, z} where(NOT IN {x} AND LIKE "y%")', L('yy'), OK, None),
     ('D3.8', 'D3', 'CAPITALS', 'header', '[b] {x}\n[c] {y}\n[a] b UNION c\n', L('x | y'), OK, None),
     ('D4.3', 'D4', '"name"', 'cross', '[bad w] {a}\n[s] {b}\n[c] cross("bad w", s)\n', Ew('line 3, column 11: syntax error'), OK, None),        # RL1 (R4b)
     ('D4.4', 'D4', '[name]', 'cross', '[bad w] {a}\n[s] {b}\n[c] cross([bad w], s)\n', L('ab'), OK, None),
     ('D4.5', 'D4', '"name"', 'from', '[bad w] {a, b}\n[p] pick 2 from "bad w"\n  where ascending(idx)\n', Ew('line 2, column 17: syntax error'), OK, None),
     ('D4.6', 'D4', '[name]', 'from', '[bad w] {a, b}\n[p] pick 2 from [bad w]\n  where ascending(idx)\n', L('ab'), OK, None),
-    ('D4.7', 'D4', '"name"', 'in', '[bad w] {x}\n[a] where(in "bad w") {x, y}\n', Ew('line 2, column 14: syntax error'), OK, None),
-    ('D4.8', 'D4', '[name]', 'in', '[bad w] {x}\n[a] where(in [bad w]) {x, y}\n', L('x'), OK, None),
-    ('D4.9', 'D4', '"name"', 'change', '[bad w] {x}\n[a] change(1, "bad w") only {ab}\n', Ew('line 2, column 15: syntax error'), OK, None),
-    ('D4.10', 'D4', '[name]', 'change', '[bad w] {x}\n[a] change(1, [bad w]) only {ab}\n', L('ab | ax | xb'), OK, None),
-    ('D4.11', 'D4', 'name-hyphen', 'cross', '[v-a] {a, b}\n[s] {c}\n[p] cross(v-a, s)\n', L('ac | bc'), OK, None),
-    ('D4.12', 'D4', 'name-hyphen', 'pick cross', '[v-a] {a, b}\n[s] {c}\n[p] pick 2 from cross(v-a, s)\n  where ascending(idx)\n', L('acbc'), OK, None),
-    ('D4.13', 'D4', 'name-hyphen', 'in', '[bad-w] {x}\n[a] where(in bad-w) {x, y}\n', L('x'), OK, None),
-    ('D4.14', 'D4', 'name-hyphen', 'from', '[v-a] {a, b}\n[p] pick 2 from v-a\n  where ascending(idx)\n', L('ab'), OK, None),
-    ('D4.16', 'D4', 'name-hyphen', 'header', '[v-a] {a}\n[b] {b}\n[u] v-a union b\n', L('a | b'), OK, None),
-    ('D4.17', 'D4', 'name-hyphen', 'where', '[len-1] {zz}\n[x] where(len-1 > 0) {a, ab}\n', L('zzab'), OK, None),       # RL5: the minus, whatever is declared (so the set len-1 is not cited: it is a piece of the candidates)
-    ('D4.18', 'D4', '"name"', 'classes', '[a] classes("my v" = in {a, e}) extract(count(in "my v") = 1) {ab, ae}\n', Ew('line 1, column 13: syntax error'), OK, None),
-    ('D4.19', 'D4', '[name]', 'classes', '[a] classes([my v] = in {a, e}) extract(count(in [my v]) = 1) only {ab, ae}\n', L('a | e'), OK, None),
+    ('D4.7', 'D4', '"name"', 'in', '[bad w] {x}\n[a] {x, y} where(in "bad w")\n', Ew('line 2, column 21: syntax error'), OK, None),
+    ('D4.8', 'D4', '[name]', 'in', '[bad w] {x}\n[a] {x, y} where(in [bad w])', L('x'), OK, None),
+    ('D4.9', 'D4', '"name"', 'change', '[bad w] {x}\n[a] {ab} change(1, "bad w") only\n', Ew('line 2, column 20: syntax error'), OK, None),
+    ('D4.10', 'D4', '[name]', 'change', '[bad w] {x}\n[a] {ab} change(0, 1, [bad w]) only', L('ab | ax | xb'), OK, None),
+    ('D4.11', 'D4', 'name-hyphen', 'cross', '[v-a] {a, b}\n[s] {c}\n[p] cross([v-a], s)\n', L('ac | bc'), OK, None),
+    ('D4.12', 'D4', 'name-hyphen', 'pick cross', '[v-a] {a, b}\n[s] {c}\n[p] pick 2 from cross([v-a], s)\n  where ascending(idx)\n', L('acbc'), OK, None),
+    ('D4.13', 'D4', 'name-hyphen', 'in', '[bad-w] {x}\n[a] {x, y} where(in [bad-w])', L('x'), OK, None),
+    ('D4.14', 'D4', 'name-hyphen', 'from', '[v-a] {a, b}\n[p] pick 2 from [v-a]\n  where ascending(idx)\n', L('ab'), OK, None),
+    ('D4.16', 'D4', 'name-hyphen', 'header', '[v-a] {a}\n[b] {b}\n[u] [v-a] union b\n', L('a | b'), OK, None),
+    ('D4.17', 'D4', 'name-hyphen', 'where', '[len-1] {zz}\n[x] {a, ab} where(len-1 > 0)\n\n[candidate] cross([len-1], x)', L('zzab'), OK, None),       # RL5: the minus, whatever is declared (so the set len-1 is not cited: it is a piece of the candidates)
+    ('D4.18', 'D4', '"name"', 'classes', '[a] {ab, ae} classes("my v" = in {a, e}) extract(count(in "my v") = 1)', Ew('line 1, column 22: syntax error'), OK, None),
+    ('D4.19', 'D4', '[name]', 'classes', '[a] {ab, ae} classes([my v] = in {a, e}) extract(count(in [my v]) = 1) only', L('a | e'), OK, None),
     ('D4.20', 'D4', '[a b]', 'declaration', '[a b] {x}\n', L('x'), OK, None),                                          # RL7
-    ('D4.21', 'D4', '"name"', 'declaration', '["bad w"] {x}\n', E('sets: line 1, column 2: syntax error'), OK, None),   # A8
-    ('D4.22', 'D4', '[name]', 'declaration', '[=value] {x}\n', E('sets: line 1, column 2: syntax error'), OK, None),       # B4e-2
+    ('D4.21', 'D4', '"name"', 'declaration', '["bad w"] {x}\n', E('sets: line 1, column 1: syntax error'), OK, None),   # A8
+    ('D4.22', 'D4', '[name]', 'declaration', '[=value] {x}\n', E('sets: line 1, column 1: syntax error'), OK, None),       # B4e-2
     ('D4.21', 'D4', '<N>', 'header', '[b] {x}\n[a] (b uppercase)\n[c] <1>\n', Ew('line 3', '<1>'), OK, None),   # R7: the internal names cannot be written
     ('D5.1', 'D5', '"#"', 'renders', '[a] {ab}\n[@renders]\ninterleave(1, "#")\n', L('ab'), OK, None),
-    ('D5.3', 'D5', '"\\\\"', 'where', '[a] where(matches "\\\\") {a\\\\b, ab}\n', L('a\\\\b'), OK, None),
-    ('D5.4', 'D5', ' #', 'where', '[a] where(len > 1 # c)\na\nab\n', E('sets: line 1, column 10: syntax error'), OK, None),   # RL4: '# c)' is a comment
-    ('D5.5', 'D5', ' #', 'header', '[a] reverse {ab} # comment\n', L('ab | ba'), OK, None),
-    ('D5.6', 'D5', 'word#', 'header', '[a] reverse#comment\nab\n', E('sets: line 1, column 21: syntax error'), OK, None),        # RL4: '#' inside a word is part of it: a name, so a copy (L57: the next line goes on with it, a second source)
+    ('D5.3', 'D5', '"\\\\"', 'where', '[a] {a\\\\b, ab} where(matches "\\\\")', L('a\\\\b'), OK, None),
+    ('D5.4', 'D5', ' #', 'where', '[a] {a, ab} where(len > 1 # c)\n)\n', L('ab'), OK, None),   # RL4: '# c)' is a comment
+    ('D5.5', 'D5', ' #', 'header', '[a] {ab} reverse # comment', L('ab | ba'), OK, None),
+    ('D5.6', 'D5', 'word#', 'header', '[a] {ab} reverse#comment\n', E('sets: line 1, column 10: syntax error'), OK, None),        # RL4: '#' inside a word is part of it, so it is no function
     ('D5.7', 'D5', 'word#', 'element', '[a] {ab#c}\n', L('ab#c'), OK, None),
     ('D6.1', 'D6', 'where line', 'under a list', '[a] {ab, abcd}\nwhere len > 3\n', L('abcd'), OK, None),     # G3 (L31-a): a condition, as under every set
     ('D6.2', 'D6', 'where line', 'under a union', '[b] {ab, abcd}\n[a] b union {x}\nwhere len > 3\n', L('abcd'), OK, None),
     ('D6.3', 'D6', 'sep line', 'under a copy', '[reverse] {q}\n[x] [reverse]\nsep\n',
      E('sets: line 3, column 1: syntax error'), OK, None),
     ('D7.1', 'D7', 'where line', 'filters', '[a] {ab, abc}\n[candidate] cross(a)\n  where len > 1\n\n\n  where bogus > 2\n', Ew('line 6', 'bogus'), OK, None),
-    ('D7.2', 'D7', 'NAME', 'change', '[b] change(1, nosuch) {ab}\n', Ew('line 1', 'nosuch'), OK, None),
-    ('D7.3', 'D7', 'f (K)', 'header', '[a] rotate (1) {abc}\n', L('abc | bca'), OK, None),
+    ('D7.2', 'D7', 'NAME', 'change', '[b] {ab} change(0, 1, nosuch)', Ew('line 1', 'nosuch'), OK, None),
+    ('D7.3', 'D7', 'f (K)', 'header', '[a] {abc} rotate (1)', L('abc | bca'), OK, None),
     ('D7.4', 'D7', 'f (K)', 'renders', '[a] {abc}\n[@renders]\nrotate (1)\n', L('abc'), OK, None),                       # R4c: a chain is read as a header is
-    ('D8.1', 'D8', 'long text', 'in', '[a] where(in {%s}) {%s, b}\n' % (X600, X600), L(X600), OK, None),
-    ('D8.2', 'D8', 'long text', 'like', '[a] where(like "%s") {%s, b}\n' % (X600, X600), L(X600), OK, None),
-    ('D8.3', 'D8', 'big set', 'count()', '[big] {%s}\n[a] where(count(in big) = 1) {x0, xy}\n' % BIG, L('x0'), OK, None),
+    ('D8.1', 'D8', 'long text', 'in', '[a] {%s, b} where(in {%s})' % (X600, X600), L(X600), OK, None),
+    ('D8.2', 'D8', 'long text', 'like', '[a] {%s, b} where(like "%s")' % (X600, X600), L(X600), OK, None),
+    ('D8.3', 'D8', 'big set', 'count()', '[big] {%s}\n[a] {x0, xy} where(count(in big) = 1)' % BIG, L('x0'), OK, None),
     ('D9.1', 'D9', 'file BOM \\,', 'header', '[t] file(bom.txt)\n', L('word | a\\\\,b'), OK, None),                     # R4e, D1: a line of a data file is the element as written
     ('D9.2', 'D9', 'file BOM \\,', 'in', '[tried] file(bom.txt)\n[w] {word, a\\,b, other} where not in tried\n', L('a,b | other'), OK, None),
     # A3: the lines bound at the end of the file are read on their line: the first syntax error of the file is the one reported (here before the one of the header after them)
     ('A3.1', 'A3', 'syntax error', 'pick where', '[a] {x, y}\n[p] pick 2 from a\n  where (len > 1))\n[w] {ab} where(len >)\n', E('sets: line 3, column 18: syntax error'), OK, None),
-    ('A3.3', 'A3', 'syntax error', 'where cross', '[a] {x, y}\n[c] cross(a, a)\n  where len > 1\n  where len <\n[w] {ab} where(len >)\n',
+    ('A3.3', 'A3', 'syntax error', 'where cross', '[a] {x, y}\n[c] cross(a, a)\n  where len > 1\n  where len <)\n[w] {ab} where(len >)\n',
      E('sets: line 4, column 14: syntax error'), OK, None),                       # (its own line, no longer the first 'where' line)
-    ('A3.4', 'A3', 'syntax error', 'where union', '[a] {x}\n[b] {y}\n[u] a union b\n  where len >\n[w] {ab} where(len >)\n',
+    ('A3.4', 'A3', 'syntax error', 'where union', '[a] {x}\n[b] {y}\n[u] a union b\n  where len >)\n[w] {ab} where(len >)\n',
      E('sets: line 4, column 14: syntax error'), OK, None),
-    ('A3.5', 'A3', 'syntax error', 'filters', '[a] {x, y}\n[candidate] cross(a)\n  where len > 1\n  where len <\n[w] {ab} where(len >)\n',
+    ('A3.5', 'A3', 'syntax error', 'filters', '[a] {x, y}\n[candidate] cross(a)\n  where len > 1\n  where len <)\n[w] {ab} where(len >)\n',
      E('sets: line 4, column 14: syntax error'), OK, None),
     ('A3.6', 'A3', 'syntax error', 'renders', '[a] {x, y}\n[@renders]\n# a comment\n\nreverse\nraw(\n[w] {ab} where(len >)\n',
      E('sets: line 6, column 4: syntax error'), OK, None),

@@ -2,38 +2,32 @@
  * (one rule), the brackets, the tokens with their position, the lines of the sets file (logical lines, data lines and clause lines) and the messages with the line, the column and
  * a mark under the place. Every reader of the sets file takes these rules from here instead of writing them again.
  *
- *   characters    a NAME is written with letters, digits, '_' and the bytes >= 0x80 (name_ch); where a set goes a hyphen joins two words (the parser)
+ *   characters    a NAME is written with letters, digits, '_' and the bytes >= 0x80 (name_ch); any other name goes in brackets ([bad-words])
  *   words         LX_WORDS below: every word of the language once, with its category (reserved: never a name in a condition; the others can be a name too, as in
  *                 PostgreSQL's kwlist.h) and the readers that know it; lx_kw finds a word in any case (CASE = case, UNION = union)
- *   texts         "..." is a text; the apostrophe is always a character (don't, 'tis); a '"' opens a text unless it follows a name character (5"); a backslash takes
+ *   texts         "..." is a text; the apostrophe is always a character (don't, 'tis); a '"' always opens a text (5\" is written with a backslash), which takes
  *                 the character that follows it, so \" never ends a text (lx_qend); an element (of a list, a text argument) is read by one rule (lx_item)
  *                 and its escapes \\ \n \r \t \uXXXX \u{X...} and '\' + a sign (lx_esc) decoded by one function (lx_decode); matches and the paths take the span as written
  *   comments      '#' starts a comment at the start of a line or after a space or a tab, outside quotes, everywhere (lx_comment); '#' attached to a word is part of the word
- *   brackets      ( [ { open and ) ] } close outside quotes; a backslash makes the bracket that follows it a character (lx_depth, lx_scan)
+ *   brackets      ( [ { open and ) ] } close outside quotes; a backslash makes the bracket that follows it a character (lx_unclosed, lx_scan)
  *   tokens        lx_tok: a word, a number, a text in quotes, a [name] (only when the reader asks for it), a symbol (!= <= >= => or one character; == too, which no
  *                 rule takes: a syntax error, never two =), an escape \x;
  *                 each with its span in the line (no copy: no length limit) and whether a space comes before it
- *   lines         lx_src_*: the lines of the file or of MosaicOptions.sets_text (the BOM of the first line and the line ends removed); lx_line_kind says what a line is;
- *                 lx_join makes a logical line: without its comment, continued on the next lines while a bracket is open (as Python does); lx_clause says whether a line
- *                 is a clause (where, sep, tail, directions: what a block allows is the table BLK of mosaic_reader.h); lx_more reads the rest of a header (up to
- *                 the next declaration or the first clause)
+ *   text          lx_open reads the file (or takes MosaicOptions.sets_text); lx_lines makes ONE TEXT of its lines: each without its comment and the spaces at its ends, joined
+ *                 by one space (the end of a line is a space like the others), with the map of the places (LxSeg) that the messages need
  *   messages      lx_diag: "sets: line L, column C: MESSAGE", then the line and a '^' under the column (lx_mark: a long line is shown around the place). A text that does
  *                 not follow the grammar has ONE message, LX_SYNTAX, at the place where the reading stops (a bracket or a quote never closed: where it opens); the other
  *                 errors (the text follows the grammar and asks for what cannot be done) say what is wrong in a short sentence, and never how to write it */
 #define LX_SYNTAX "syntax error"
 
 /* ---------------------------------------------------------------------------------------------------- characters */
-/* THE character of a name written bare, everywhere (the header, the conditions, the pick lines): an ASCII letter, a digit, '_', or a byte >= 0x80 (a letter of another script: Città, Σ).
- * Anything else in a name (a space, a symbol) needs brackets: [bad words], in [bad words]. The hyphen is not a name character in a condition, where it is also the minus: there a name
- * with a hyphen is one where a set or a name goes (in bad-words, pick 2 from bad-words: the parser joins the words); the lines that are not read by the parser yet take it as a
- * part of the word (hc_isid). */
+/* THE character of a name written bare, everywhere: an ASCII letter, a digit, '_', or a byte >= 0x80 (a letter of another script: Città, Σ). A name with anything else (a space, a
+ * hyphen, a symbol) is written in brackets: [bad-words], in [bad-words] */
 static inline int name_ch(int c) { unsigned char u = (unsigned char)c; return (u >= 'a' && u <= 'z') || (u >= 'A' && u <= 'Z') || (u >= '0' && u <= '9') || u == '_' || u >= 0x80; }
-static int hc_isid(int c) { return name_ch(c) || c == '-'; }
 static inline int lx_space(int c) { return c == ' ' || c == '\t'; }
 static const char *hc_ws(const char *p) { while (*p == ' ' || *p == '\t') p++; return p; }
 /* comparison of a text with a word ignoring case (ASCII only: accented letters are compared as they are; the words of the language are found with lx_kw). User names are compared
  * with name_eq (mosaic_util.h). */
-static int name_ncmp(const char *a, const char *b, size_t n) { for (; n; a++, b++, n--) { int x = (unsigned char)*a, y = (unsigned char)*b; if (x >= 'A' && x <= 'Z') x += 32; if (y >= 'A' && y <= 'Z') y += 32; if (x != y) return x < y ? -1 : 1; if (!x) return 0; } return 0; }
 
 /* ---------------------------------------------------------------------------------------------------- the words of the language
  * One entry per word, X(ID, "word", flags), in ALPHABETICAL ORDER (lx_kw searches the table by halves, as PostgreSQL does with its kwlist.h; tests/t_readers.py checks the
@@ -100,9 +94,7 @@ static int lx_kw_exact(const char *w) { int k = lx_kw(w, strlen(w)); return k &&
 static int lx_is(const char *s, size_t n, int kw) { return lx_kw(s, n) == kw; }
 
 /* ---------------------------------------------------------------------------------------------------- texts and escapes */
-/* THE DELIMITER OF A TEXT is the double quote; the apostrophe is always a character (don't, 'tis, rock'n'roll). A '"' at p (in the line that starts at s0) opens a text,
- * unless it follows a letter, a digit or a non-ASCII character (5" is a character) */
-static inline int lx_qopen(const char *s0, const char *p) { return *p == '"' && (p == s0 || !name_ch((unsigned char)p[-1])); }
+/* THE DELIMITER OF A TEXT is the double quote; the apostrophe is always a character (don't, 'tis, rock'n'roll). A '"' opens a text, \" is the character */
 /* THE END OF A TEXT. p on the opening '"': the closing one, NULL if missing. A backslash takes the character that follows it. */
 static const char *lx_qend(const char *p) {
     char q = *p;
@@ -149,45 +141,33 @@ static const char *file_line_elem(char *line) {
 }
 
 /* ---------------------------------------------------------------------------------------------------- comments and brackets */
-/* THE COMMENT of a line s: where it starts (the '#' at the start of s or after a space or a tab, outside quotes; a backslash takes the character that follows it, so \# is
- * a '#'), or the end of s */
-static const char *lx_comment(const char *s) {
+/* THE COMMENT of a line s: where it starts (the '#' at the start of s or after a space or a tab, outside quotes; a backslash takes the character that follows it, so \\# is
+ * a '#'), or the end of s. *open = 1 when a quote is not closed */
+static const char *lx_comment(const char *s, int *open) {
     const char *p = s;
     for (; *p; p++) {
         if (*p == '\\') { if (p[1]) p++; continue; }
-        if (lx_qopen(s, p)) { const char *e = lx_qend(p); if (!e) return p + strlen(p); p = e; continue; }
+        if (*p == '"') { const char *e = lx_qend(p); if (!e) { *open = 1; return p + strlen(p); } p = e; continue; }
         if (*p == '#' && (p == s || lx_space(p[-1]))) return p;
     }
     return p;
 }
-static void lx_strip_comment(char *s) { *(char *)lx_comment(s) = 0; }
-/* the depth of the open brackets ( [ { of s (outside quotes; a backslash makes the bracket that follows it a character): a line with open brackets goes on in the next line.
- * *q = 1 when a quote is not closed: the depth counts no further */
-static int lx_depth_q(const char *s, int *q) {
-    int d = 0; const char *s0 = s;
-    for (; *s; s++) {
-        if (*s == '\\') { if (s[1]) s++; continue; }
-        if (lx_qopen(s0, s)) { const char *e = lx_qend(s); if (!e) { *q = 1; break; } s = e; continue; }
-        if (*s == '(' || *s == '[' || *s == '{') d++; else if (*s == ')' || *s == ']' || *s == '}') d--;
-    }
-    return d;
-}
-static int lx_depth(const char *s) { int q = 0; return lx_depth_q(s, &q); }
-/* the bracket of s that is still open at its end (the innermost one, counted as lx_depth counts), or the quote that is not closed; NULL when everything is closed */
+/* the bracket of s that is still open at its end (the innermost one; the three kinds count together; a backslash makes the bracket that follows it a character), or the quote that
+ * is not closed; NULL when everything is closed */
 static const char *lx_unclosed(const char *s) {
-    int D = lx_depth(s), d = 0; const char *o = NULL, *s0 = s;
-    for (; *s; s++) {
-        if (*s == '\\') { if (s[1]) s++; continue; }
-        if (lx_qopen(s0, s)) { const char *e = lx_qend(s); if (!e) return s; s = e; continue; }
-        if (*s == '(' || *s == '[' || *s == '{') { if (++d == D) o = s; } else if (*s == ')' || *s == ']' || *s == '}') d--;
+    const char *o = NULL; int d = 0, D = 0;
+    for (int pass = 0; pass < 2; pass++, D = d, d = 0) for (const char *p = s; *p; p++) {
+        if (*p == '\\') { if (p[1]) p++; continue; }
+        if (*p == '"') { const char *e = lx_qend(p); if (!e) return p; p = e; continue; }
+        if (*p == '(' || *p == '[' || *p == '{') { if (++d == D && pass) o = p; } else if (*p == ')' || *p == ']' || *p == '}') d--;
     }
-    return D > 0 ? o : NULL;
+    return o;
 }
 /* p inside an expression: advances to the first character of 'stops' outside quotes, braces and parentheses (a backslash skips the character that follows). NULL = not found / open quotes */
 static const char *lx_scan(const char *p, const char *stops) {
-    int depth = 0; const char *p0 = p;
+    int depth = 0;
     for (; *p; p++) {
-        if (lx_qopen(p0, p)) { const char *e = lx_qend(p); if (!e) return NULL; p = e; continue; }
+        if (*p == '"') { const char *e = lx_qend(p); if (!e) return NULL; p = e; continue; }
         if (*p == '\\' && p[1]) { p++; continue; }
         if (*p == '{' || *p == '(') { depth++; continue; }
         if (*p == '}' || *p == ')') { if (depth == 0 && strchr(stops, *p)) return p; if (depth) depth--; continue; }
@@ -195,12 +175,12 @@ static const char *lx_scan(const char *p, const char *stops) {
     }
     return NULL;
 }
-/* p on a bracket ( [ { of the text that starts at s0: the bracket that closes it (the kinds count together, as in lx_depth), NULL if it is not closed or a quote is not closed */
-static const char *lx_close(const char *s0, const char *p) {
+/* p on a bracket ( [ {: the bracket that closes it (the kinds count together), NULL if it is not closed or a quote is not closed */
+static const char *lx_close(const char *p) {
     int d = 0;
     for (; *p; p++) {
         if (*p == '\\') { if (p[1]) p++; continue; }
-        if (lx_qopen(s0, p)) { const char *e = lx_qend(p); if (!e) return NULL; p = e; continue; }
+        if (*p == '"') { const char *e = lx_qend(p); if (!e) return NULL; p = e; continue; }
         if (*p == '(' || *p == '[' || *p == '{') d++; else if ((*p == ')' || *p == ']' || *p == '}') && --d == 0) return p;
     }
     return NULL;
@@ -213,17 +193,17 @@ enum { LX_END, LX_WORD, LX_NUM, LX_TEXT, LX_NAME, LX_SYM, LX_ESC, LX_BAD };
 typedef struct { int kind, kw, sp; const char *s; size_t n; } LxTok;
 #define LX_NAMES 2                    /* [name] is a token (otherwise '[' and ']' are symbols) */
 #define LX_DATA 4                     /* a word is not looked up among the words of the language (kw 0): an element of a list */
-/* the token at p in the text that starts at s0 (fl: LX_NAMES, LX_DATA): fills *t and returns where it ends. A comment ('#' at the start or after a space) is the end. */
+/* the token at p in the text that starts at s0 (fl: LX_NAMES, LX_DATA): fills *t and returns where it ends */
 static const char *lx_tok(const char *s0, const char *p, int fl, LxTok *t) {
     const char *b = p; while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
     memset(t, 0, sizeof *t); t->s = p; t->sp = p > b || (p > s0 && lx_space(p[-1]));
-    if (!*p || (*p == '#' && (p == s0 || lx_space(p[-1])))) { t->kind = LX_END; return p; }
+    if (!*p) { t->kind = LX_END; return p; }
     if (name_ch(*p)) {
         const char *e = p; int digits = 1;
         while (name_ch(*e) || (*e == '#' && e > p)) { if (*e < '0' || *e > '9') digits = 0; e++; }
         t->kind = digits ? LX_NUM : LX_WORD; t->n = (size_t)(e - p); if (!digits && !(fl & LX_DATA)) t->kw = lx_kw(p, t->n); return e;
     }
-    if (lx_qopen(s0, p)) { const char *e = lx_qend(p); if (!e) { t->kind = LX_BAD; t->n = strlen(p); return p + t->n; } t->kind = LX_TEXT; t->n = (size_t)(e + 1 - p); return e + 1; }
+    if (*p == '"') { const char *e = lx_qend(p); if (!e) { t->kind = LX_BAD; t->n = strlen(p); return p + t->n; } t->kind = LX_TEXT; t->n = (size_t)(e + 1 - p); return e + 1; }
     if (*p == '[' && (fl & LX_NAMES)) { const char *e = strchr(p, ']'); if (e) { t->kind = LX_NAME; t->n = (size_t)(e + 1 - p); return e + 1; } }
     if (*p == '\\' && p[1]) { t->kind = LX_ESC; t->n = 2; return p + 2; }
     static const char two[][3] = { "==", "!=", "<=", ">=", "=>" };
@@ -232,81 +212,54 @@ static const char *lx_tok(const char *s0, const char *p, int fl, LxTok *t) {
     return p + t->n;
 }
 static int lx_sym(const LxTok *t, char c) { return t->kind == LX_SYM && t->n == 1 && t->s[0] == c; }      /* the token is the one-character symbol c */
-/* A NAME IN BRACKETS, where a set is declared and wherever a name is cited: s[0..n) (without its brackets and the spaces at its edges) has no text in
- * quotes ([bad words], never ["bad words"]) and begins with a letter, of any script (so no name cites a set written in parentheses, <N>, and an object such as 2c is written
- * in a list, {2c}). 0, or 1 and *at the place of the error */
+/* A NAME IN BRACKETS, where a set is declared and wherever a name is cited: s[0..n) (without its brackets and the spaces at its edges) has no text in quotes ([bad words], never
+ * ["bad words"]) nor another bracket (a '[' never closed), and begins with a letter, of any script (so no name cites a set written in parentheses, <N>, and an object such as 2c is
+ * written in a list, {2c}). 0, or 1 and *at the place of the error */
 static int lx_qname_bad(const char *s, size_t n, const char **at) {
     *at = s;
-    for (size_t i = 0; i < n; i++) if (lx_qopen(s, s + i)) { *at = s + i; return 1; }
+    for (size_t i = 0; i < n; i++) if (s[i] == '"' || s[i] == '[') { if (s[i] == '"') *at = s + i; return 1; }
     return !(n && (uni_class(u8_dec((const unsigned char *)s, u8_clen((const unsigned char *)s, (int)n))) & UC_LETTER));
 }
 
-/* ---------------------------------------------------------------------------------------------------- the lines of the sets file */
-/* the sets file, or the text given in MosaicOptions.sets_text: the readers take their lines from here */
-typedef struct { const char *mem; char *own; size_t len, pos; char *buf; size_t cap, n; int lineno, back, nul; } LxSrc;   /* mem: the text (own: read from the file); n: the length of the current line; back: it is read again; nul: the line of a NUL byte */
-/* the whole text: a file is read into memory (a sets file is small), and a NUL byte in it, which no text can hold, is noted in s->nul (the reader refuses the file). -1: the
- * file cannot be read */
-static int lx_src_open(MosaicCtx *sx, LxSrc *s, const char *path) {
-    memset(s, 0, sizeof *s);
-    if (sx->sets_text) { s->mem = sx->sets_text; s->len = strlen(sx->sets_text); return 0; }
-    FILE *f = sys_fopen(path, "rb"); if (!f) return -1;
-    size_t cap = 1 << 16; s->own = (char *)xmalloc(cap + 1);
-    for (size_t k; (k = fread(s->own + s->len, 1, cap - s->len, f)) > 0; ) if ((s->len += k) == cap) s->own = (char *)xrealloc(s->own, (cap *= 2) + 1);
-    fclose(f); s->own[s->len] = 0; s->mem = s->own;
-    const char *z = (const char *)memchr(s->own, 0, s->len);
-    if (z) { s->nul = 1; for (const char *q = s->own; (q = (const char *)memchr(q, '\n', (size_t)(z - q))); q++) s->nul++; }
-    return 0;
+/* ---------------------------------------------------------------------------------------------------- the text of the sets file */
+/* the sets file (read into memory: it is small; to free), or the text given in MosaicOptions.sets_text (*own NULL). *nul: the line of a NUL byte, which no text can hold (0: none).
+ * NULL: the file cannot be read */
+static const char *lx_open(MosaicCtx *sx, const char *path, char **own, int *nul) {
+    *own = NULL; *nul = 0; if (sx->sets_text) return sx->sets_text;
+    FILE *f = sys_fopen(path, "rb"); if (!f) return NULL;
+    size_t cap = 1 << 16, n = 0; char *s = (char *)xmalloc(cap + 1);
+    for (size_t k; (k = fread(s + n, 1, cap - n, f)) > 0; ) if ((n += k) == cap) s = (char *)xrealloc(s, (cap *= 2) + 1);
+    fclose(f); s[n] = 0; *own = s;
+    const char *z = (const char *)memchr(s, 0, n);
+    if (z) { *nul = 1; for (const char *q = s; (q = (const char *)memchr(q, '\n', (size_t)(z - q))); q++) ++*nul; }
+    return s;
 }
-/* the next line of the source, without its end (\n, \r) and, on the first line, without the UTF-8 BOM. NULL at the end. s->lineno is its number. */
-static char *lx_src_line(LxSrc *s) {
-    if (s->back) { s->back = 0; return s->buf; }
-    long long n;
-    if (s->pos >= s->len) n = -1;
-    else {
-        const char *p = s->mem + s->pos, *e = memchr(p, '\n', s->len - s->pos); size_t k = e ? (size_t)(e - p) + 1 : s->len - s->pos;
-        if (!s->buf || s->cap < k + 1) { s->cap = k + 1 > (1u << 12) ? k + 1 : (1u << 12); s->buf = (char *)xrealloc(s->buf, s->cap); }
-        memcpy(s->buf, p, k); s->buf[k] = 0; s->pos += k; n = (long long)strlen(s->buf);
+/* a line of the file in the text that is parsed: where its part starts there (at), its number, the line as it is written (s) and where its part starts in it (in) */
+typedef struct { int at, line, in; const char *s; } LxSeg;
+/* THE TEXT OF THE FILE f (changed: its lines are ended in place; without the BOM of Notepad) into w (room for its length + 1): its lines, each without its comment and the spaces at
+ * its ends, joined by one space, and their places in seg (room for all the lines); returns how many. A quote never closed on its line (*open) ends the text: it is an error there */
+static int lx_lines(char *f, char *w, LxSeg *seg, int *open) {
+    int ns = 0, n = 0, line = 0; *open = 0;
+    if (!strncmp(f, "\xEF\xBB\xBF", 3)) f += 3;
+    for (char *l = f, *nx; l && !*open; l = nx) {
+        if ((nx = strchr(l, '\n'))) *nx++ = 0;
+        size_t k = strlen(l); while (k && l[k - 1] == '\r') l[--k] = 0;
+        const char *a = hc_ws(l), *e = lx_comment(l, open); while (e > a && lx_space(e[-1])) e--;
+        line++; if (e <= a) continue;
+        if (n) w[n++] = ' ';
+        seg[ns++] = (LxSeg){ n, line, (int)(a - l), l }; memcpy(w + n, a, (size_t)(e - a)); n += (int)(e - a);
     }
-    if (n < 0) return NULL;
-    char *l = s->buf; size_t r = (size_t)n; s->lineno++;
-    if (s->lineno == 1 && r >= 3 && (unsigned char)l[0] == 0xEF && (unsigned char)l[1] == 0xBB && (unsigned char)l[2] == 0xBF) { memmove(l, l + 3, r - 2); r -= 3; }   /* UTF-8 BOM (Notepad) */
-    while (r && (l[r - 1] == '\n' || l[r - 1] == '\r')) l[--r] = 0;
-    s->n = r; return l;
-}
-static void lx_src_close(LxSrc *s) { free(s->own); s->own = NULL; free(s->buf); s->buf = NULL; s->cap = 0; }
-/* what a line of the sets file is: empty or a comment (also after spaces), a [header] or a [@section] (the '[' in the first column), or something else: an element, a clause or a
- * line of a section, as the header above it decides */
-enum { LL_BLANK, LL_HEADER, LL_SECTION, LL_TEXT };
-static int lx_line_kind(const char *l) {
-    const char *f = hc_ws(l);
-    if (!*f || *f == '#') return LL_BLANK;
-    if (l[0] == '[') return l[1] == '@' ? LL_SECTION : LL_HEADER;
-    return LL_TEXT;
-}
-/* THE LOGICAL LINE that starts with the text t (the rest of the current line of s): t without its comment and, while a bracket is open in what has been read, the next lines of s,
- * each without its comment and the spaces at its edges, joined by one space (an empty line is skipped). The text goes to *j (reset first; clause = 2: after what *j has, t
- * being a next line). A header keeps the first part as it is written (clause = 0); a clause (clause = 1) keeps the spaces before it (the messages show the line as it is written)
- * and loses those at its end. The depth is counted on each line once: a long list over many lines is read in linear time */
-static void lx_join(LxSrc *s, const char *t, int clause, Sb *j) {
-    if (clause < 2) { j->n = 0; if (j->s) j->s[0] = 0; }
-    for (int first = clause < 2, d = 0, q = 0;; first = 0) {
-        const char *a = t, *c = lx_comment(t); size_t n0 = j->n;
-        if (clause || !first) { if (!first) a = hc_ws(t); while (c > a && lx_space(c[-1])) c--; }
-        if (first && !clause) sb_add(j, "%.*s", (int)(c - a), a);
-        else if (c > a) sb_add(j, "%s%.*s", j->n || clause == 2 ? " " : "", (int)(c - a), a);
-        if (!q) d += lx_depth_q(j->s ? j->s + n0 : "", &q);
-        if (d <= 0 || !(t = lx_src_line(s))) return;
-    }
+    w[n] = 0; return ns;
 }
 
-/* THE ELEMENT written in s0[a..e) (an element of a list, an argument that is a text: one rule): without the spaces and tabs at its two
+/* THE ELEMENT written in [a, e) (an element of a list, an argument that is a text: one rule): without the spaces and tabs at its two
  * ends (a space after an odd number of backslashes is escaped and stays), the whole element in quotes or a bare text, *a and *e its ends. 0, or 1 with *a on the place
  * of the error (the quote that is not closed, the text after the closing one). (The elements read with file() and text() are data of another kind: file_line_elem.) */
-static int lx_item(const char *s0, const char **a, const char **e) {
+static int lx_item(const char **a, const char **e) {
     const char *p = hc_ws(*a), *z = *e, *q;
     while (z > p && lx_space(z[-1])) { const char *b = z - 1; while (b > p && b[-1] == '\\') b--; if ((z - 1 - b) & 1) break; z--; }
     *a = p; *e = z;
-    if (z == p || !lx_qopen(s0, p)) return 0;
+    if (z == p || *p != '"') return 0;
     if (!(q = lx_qend(p))) return 1;
     if (q + 1 != z) { *a = q + 1; return 1; }
     return 0;
@@ -332,26 +285,3 @@ static int lx_vdiag(MosaicCtx *sx, const char *pre, int line, int col, const cha
     sys_mutex_unlock(&sx->msg_lock); return -2;
 }
 static int lx_diag(MosaicCtx *sx, const char *pre, int line, int col, const char *src, const char *fmt, ...) { va_list ap; va_start(ap, fmt); int r = lx_vdiag(sx, pre, line, col, src, fmt, ap); va_end(ap); return r; }
-static int lx_syntax(MosaicCtx *sx, int line, int col, const char *src) { return lx_diag(sx, "sets: ", line, col, src, LX_SYNTAX); }      /* the one message of a text that does not follow the grammar */
-
-/* ---------------------------------------------------------------------------------------------------- the clauses */
-/* THE CLAUSES: the words that start a clause line (a block allows some of them: a bit for each) */
-enum { CL_WHERE = 1, CL_SEP = 2, CL_TAIL = 4, CL_DIR = 8, CL_N = 4 };
-static const int CL_KW[] = { LXK_WHERE, LXK_SEP, LXK_TAIL, LXK_DIRECTIONS };
-/* THE FIRST WORD OF A LINE: the clause among ok (CL_*) that the text starts with, in any case, followed by what it takes after a space or attached (where(len > 3),
- * sep{"-"}; where-x and where#x are words of their own, as for lx_tok): its index k (CL_KW[k]), -1 otherwise. It runs on every data line: the word is not read as a token */
-static int lx_clause(const char *text, int ok) {
-    const char *p = text; while (lx_space(*p) || *p == '\r') p++;
-    for (int k = 0; ok >> k; k++) { const LxWord *w = &LX_WORDTAB[CL_KW[k]]; if ((ok >> k & 1) && !name_ncmp(p, w->w, w->len) && !hc_isid(p[w->len]) && p[w->len] != '#') return k; }
-    return -1;
-}
-/* A HEADER GOES ON TO THE NEXT DECLARATION. The lines after it (in *j, read by lx_join) are a part of it, an end of line being a space, up to a [header], a [@section] or a
- * line that starts with a clause word (put back for the reader of the lines); the empty lines and the comments are skipped */
-static void lx_more(LxSrc *s, Sb *j) {
-    for (char *t; (t = lx_src_line(s)); ) {
-        int k = lx_line_kind(t);
-        if (k == LL_BLANK) continue;
-        if (k != LL_TEXT || lx_clause(t, (1 << CL_N) - 1) >= 0) { s->back = 1; return; }
-        lx_join(s, t, 2, j);
-    }
-}

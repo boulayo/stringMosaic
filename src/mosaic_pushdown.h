@@ -1,6 +1,6 @@
 /* mosaic_pushdown.h - a where(...) used INSIDE the generator that comes before it, so that the strings that cannot pass are not even built:
  *
- *   substring(1, all) where(count(in M) == 7 and count(in F) == 20)    the windows: for every start, only the lengths whose counts can be right (prefix sums, binary search)
+ *   substring(1, 1000) where(count(in M) == 7 and count(in F) == 20)    the windows: for every start, only the lengths whose counts can be right (prefix sums, binary search)
  *   cross(a, b, c) where(len <= 8 and like "ab%")                  the concatenations: a prefix is dropped as soon as no completion can satisfy the bounds
  *   the candidate where len <= 8 and like "ab%"                         the same bounds (CombPrune) on the prefixes of the candidates (mosaic_compose.h)
  *
@@ -88,7 +88,7 @@ static int fx_sub_windows(ExpCtx *c, const char *s, const StepFns *x, const int 
     char *buf = exp_buf(bb, bc, strlen(s) + 2);
     for (long a = a1; a <= a2; a++) {
         if (w.prelen && (be[L - 1] - bs[a - 1] < w.prelen || memcmp(s + bs[a - 1], w.pre, (size_t)w.prelen))) continue;       /* the window must start with the fixed start of the like */
-        long maxlen = (long)L - a + 1; long lo = x->sn0, hi = x->sn1 == LONG_MAX || x->sn1 > maxlen ? maxlen : x->sn1;
+        long maxlen = (long)L - a + 1; long lo = x->mn ? x->mn : 1, hi = x->mx > maxlen ? maxlen : x->mx;
         for (int k = 0; k < nb && lo <= hi; k++) {                                   /* the measure grows with the length: the good lengths are an interval, found by bisection */
             const long long *p = P + (size_t)k * (L + 1); long long base = p[a - 1] + sepm[k];      /* a window of pieces has one separator less than its pieces */
             long l0 = lo, h0 = hi;                                                     /* first length with measure >= b.lo */
@@ -102,7 +102,7 @@ static int fx_sub_windows(ExpCtx *c, const char *s, const StepFns *x, const int 
             }
         }
         for (long len = lo; len <= hi; len++) {
-            int b0 = bs[a - 1], b1 = len > 0 ? be[a - 2 + len] : bs[a - 1];
+            int b0 = bs[a - 1], b1 = be[a - 2 + len];
             memcpy(buf, s + b0, (size_t)(b1 - b0)); buf[b1 - b0] = 0; exp_add(c, buf);
         }
     }

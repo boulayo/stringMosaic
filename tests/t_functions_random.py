@@ -111,27 +111,27 @@ def ref_substring(s, k, n):                   # k: None (any position) | (a, b) 
 
 WORDS = ['mandy', 'Luke', 'sun', 'tiSta', 'Oste', 'ab', 'x', 'paper', 'èsito', 'aaa', 'pink', 'Zeta', 'note']
 def pick(n=None): return random.sample(WORDS, n or random.randint(1, 4))
-def body(els): return '{' + ', '.join(els) + '}\n'
+def body(els): return '{' + ', '.join(els) + '}'
 
 # ------------------------------------------------------------------------------------------------ upper / lower / sha256 and the modes
 els = ['Ab', 'cd', 'EF', 'gH1']
-same('uppercase (adds by default)', '[s] uppercase\n' + body(els), set(els) | {e.upper() for e in els})
-same('lowercase (adds by default)', '[s] lowercase\n' + body(els), set(els) | {e.lower() for e in els})
-same('uppercase only', '[s] uppercase only\n' + body(els), {e.upper() for e in els})
-same('lowercase only', '[s] lowercase only\n' + body(els), {e.lower() for e in els})
-same('sha256 (adds the hexadecimal)', '[s] sha256\n' + body(els), set(els) | {hashlib.sha256(e.encode()).hexdigest() for e in els})
-same('sha256 only', '[s] sha256 only\n' + body(els), {hashlib.sha256(e.encode()).hexdigest() for e in els})
-same('sha256 uppercase in two functions: sha256 only, then uppercase', '[s] sha256 only uppercase only\n' + body(els), {hashlib.sha256(e.encode()).hexdigest().upper() for e in els})
-same('upper/lower case of an accented letter', '[s] uppercase {èsito, ÀB}\n', {'èsito', 'ÈSITO', 'ÀB'})
+same('uppercase (adds by default)', '[s] ' + body(els) + ' uppercase\n', set(els) | {e.upper() for e in els})
+same('lowercase (adds by default)', '[s] ' + body(els) + ' lowercase\n', set(els) | {e.lower() for e in els})
+same('uppercase only', '[s] ' + body(els) + ' uppercase only\n', {e.upper() for e in els})
+same('lowercase only', '[s] ' + body(els) + ' lowercase only\n', {e.lower() for e in els})
+same('sha256 (adds the hexadecimal)', '[s] ' + body(els) + ' sha256\n', set(els) | {hashlib.sha256(e.encode()).hexdigest() for e in els})
+same('sha256 only', '[s] ' + body(els) + ' sha256 only\n', {hashlib.sha256(e.encode()).hexdigest() for e in els})
+same('sha256 uppercase in two functions: sha256 only, then uppercase', '[s] ' + body(els) + ' sha256 only uppercase only\n', {hashlib.sha256(e.encode()).hexdigest().upper() for e in els})
+same('upper/lower case of an accented letter', '[s] {èsito, ÀB} uppercase', {'èsito', 'ÈSITO', 'ÀB'})
 
 # ------------------------------------------------------------------------------------------------ substring
-same('substring(3) only on mandy', '[s] substring(3) only {mandy}\n', {'man', 'and', 'ndy'})
-same('substring(2, 3) only on mandy', '[s] substring(2, 3) only {mandy}\n', {'ma', 'an', 'nd', 'dy', 'man', 'and', 'ndy'})
-same('substring(2, all) on mandy: from 2 characters up to the end', '[s] substring(4, all) only {mandy}\n', {'mand', 'andy', 'mandy'})
-same('H5-u: substring(3, 3): the original stays, as with every function', '[s] substring(3, 3) {mandy}\n', {'mandy', 'man', 'and', 'ndy'})
-same('an element that is too short produces nothing', '[s] substring(4) only {mandy, abc}\n', {'mand', 'andy'})
-same('H5-u: an element that is too short stays without only', '[s] substring(4) {mandy, abc}\n', {'mandy', 'abc', 'mand', 'andy'})
-same('substring on UTF-8: whole characters', '[s] substring(2) only {èsito}\n', {'ès', 'si', 'it', 'to'})
+same('substring(3) only on mandy', '[s] {mandy} substring(3) only', {'man', 'and', 'ndy'})
+same('substring(2, 3) only on mandy', '[s] {mandy} substring(2, 3) only', {'ma', 'an', 'nd', 'dy', 'man', 'and', 'ndy'})
+same('substring(2, all) on mandy: from 2 characters up to the end', '[s] {mandy} substring(4, 1000) only', {'mand', 'andy', 'mandy'})
+same('H5-u: substring(3, 3): the original stays, as with every function', '[s] {mandy} substring(3, 3)', {'mandy', 'man', 'and', 'ndy'})
+same('an element that is too short produces nothing', '[s] {mandy, abc} substring(4) only', {'mand', 'andy'})
+same('H5-u: an element that is too short stays without only', '[s] {mandy, abc} substring(4)', {'mandy', 'abc', 'mand', 'andy'})
+same('substring on UTF-8: whole characters', '[s] {èsito} substring(2) only', {'ès', 'si', 'it', 'to'})
 for it in range(N):
     els = pick(); n0 = random.randint(1, 3); n1 = random.randint(n0, 4)
     arg = '%d, %d' % (n0, n1) if n1 != n0 or random.random() < 0.3 else str(n0)
@@ -139,7 +139,7 @@ for it in range(N):
     mode = random.choice(['', ' only'])
     want = set()
     for e in els: want |= ref_substring(e, None, (n0, n1)) | ({e} if mode == '' else set())
-    same('substring(%s)%s on %s' % (arg, mode, els), '[s] substring(%s)%s\n' % (arg, mode) + body(els), want)
+    same('substring(%s)%s on %s' % (arg, mode, els), '[s] %s substring(%s)%s\n' % (body(els), arg, mode), want)
 
 # ------------------------------------------------------------------------------------------------ swap(min, max, distance)
 def ref_swap_min(s, lo, hi, k):               # the strings at minimum distance (minimum number of swaps) between lo and hi; k = maximum distance of each swap (None: any)
@@ -156,34 +156,34 @@ def ref_swap_min(s, lo, hi, k):               # the strings at minimum distance 
 for it in range(N):
     els = pick(); nn = random.randint(1, 3); k = random.choice([None, 1, 2, 3]); lo = random.choice([0, 0, 1, 2]) if nn > 1 else random.choice([0, 1])
     lo = min(lo, nn)
-    if k is None and random.random() < 0.5 and lo == 0: arg = '%d' % nn
+    if k is None and random.random() < 0.5 and lo == nn: arg = '%d' % nn
     elif k is None: arg = '%d, %d' % (lo, nn)
     else: arg = '%d, %d, %d' % (lo, nn, k)
     mode = random.choice(['', ' only']); want = set()
     for e in els: want |= ref_swap_min(e, lo, nn, k) | ({e} if mode == '' else set())
-    same('swap(%s)%s on %s' % (arg, mode, els), '[s] swap(%s)%s\n' % (arg, mode) + body(els), want)
-same('swap(1) only = swap(1)', '[s] swap(1) only {abc}\n', ref_swap('abc', 1, None))
-same('H5-u: swap(1, 1): the original stays', '[s] swap(1, 1) {abc}\n', ref_swap('abc', 1, None))
-same('swap(1, 1) only: without the original', '[s] swap(1, 1) only {abc}\n', ref_swap('abc', 1, None) - {'abc'})
+    same('swap(%s)%s on %s' % (arg, mode, els), '[s] %s swap(%s)%s\n' % (body(els), arg, mode), want)
+same('swap(1) only = swap(1)', '[s] {abc} swap(0, 1) only', ref_swap('abc', 1, None))
+same('H5-u: swap(1, 1): the original stays', '[s] {abc} swap(1, 1)', ref_swap('abc', 1, None))
+same('swap(1, 1) only: without the original', '[s] {abc} swap(1, 1) only', ref_swap('abc', 1, None) - {'abc'})
 
 # ------------------------------------------------------------------------------------------------ case(K), leet(K), remove(K), change(K, ..)
 for it in range(N):
     els = pick(); K = random.choice([0, 1, 2, 3])
     want = set()
     for e in els: want |= ref_case_k(e, None if K == 0 else K)
-    ka = 'all' if K == 0 else str(K)
-    same('swapcase(%s) on %s' % (ka, els), '[s] swapcase(%s)\n' % ka + body(els), want)
+    ka = '0, %d' % (K or 1000)
+    same('swapcase(%s) on %s' % (ka, els), '[s] %s swapcase(%s)\n' % (body(els), ka), want)
 for it in range(N):
     els = pick(); K = random.choice([0, 1, 2, 3])
     want = set()
     for e in els: want |= ref_leet_k(e, None if K == 0 else K)
-    ka = 'all' if K == 0 else str(K)
-    same('leet(%s) on %s' % (ka, els), '[s] leet(%s)\n' % ka + body(els), want)
+    ka = '0, %d' % (K or 1000)
+    same('leet(%s) on %s' % (ka, els), '[s] %s leet(%s)\n' % (body(els), ka), want)
 for it in range(N):
     els = pick(); K = random.choice([1, 2, 3])
     want = set()
     for e in els: want |= ref_remove_k(e, K)
-    same('remove(%d) on %s' % (K, els), '[s] remove(%d)\n' % K + body(els), want)
+    same('remove(%d) on %s' % (K, els), '[s] %s remove(0, %d)\n' % (body(els), K), want)
 # the counts (min, max): the variants that require from min to max changes, added to the element (H5-u); with only the element stays when min is 0 (zero changes)
 def nchanged(a, b): return sum(1 for x, y in zip(a, b) if x != y)
 def ref_case_min(s, lo, hi): return {x for x in ref_case_k(s, hi) if lo <= nchanged(s, x) <= hi}
@@ -209,7 +209,7 @@ for it in range(N):
         for e in els:
             want |= ref(e, lo, hi)
             if mode == '' or lo == 0: want.add(e)
-        same('%s(%s)%s on %s' % (fn, arg, mode, els), '[s] %s(%s)%s\n' % (fn, arg, mode) + body(els), want)
+        same('%s(%s)%s on %s' % (fn, arg, mode, els), '[s] %s %s(%s)%s\n' % (body(els), fn, arg, mode), want)
 for it in range(N):
     els = pick(3); hi = random.choice([1, 2]); lo = random.randint(0, hi); chars = random.sample(['0', '1', '!', 'x', '9'], random.randint(1, 3)); mode = random.choice(['', ' only'])
     want = set()
@@ -217,23 +217,23 @@ for it in range(N):
         want |= ref_change_min(e, lo, hi, chars)
         if lo == 0 or mode == '': want.add(e)
     ins = '{' + ', '.join(random.choice(['"%s"' % c, c]) for c in chars) + '}'
-    same('change(%d, %d, %s)%s on %s' % (lo, hi, ins, mode, els), '[s] change(%d, %d, %s)%s\n' % (lo, hi, ins, mode) + body(els), want)
+    same('change(%d, %d, %s)%s on %s' % (lo, hi, ins, mode, els), '[s] %s change(%d, %d, %s)%s\n' % (body(els), lo, hi, ins, mode), want)
     want2 = set()
     for e in els[:2]:
         if len(e) <= 4:
             want2 |= ref_insert_min(e, lo, hi, chars)
             if mode == '': want2.add(e)
     if len(els[0]) <= 4 and len(els[1]) <= 4:
-        same('insert(%d, %d, %s)%s' % (lo, hi, ins, mode), '[s] insert(%d, %d, %s)%s\n' % (max(lo, 0), hi, ins, mode) + body(els[:2]), want2)
+        same('insert(%d, %d, %s)%s' % (lo, hi, ins, mode), '[s] %s insert(%d, %d, %s)%s\n' % (body(els[:2]), max(lo, 0), hi, ins, mode), want2)
 for it in range(N):
     els = pick(3); K = random.choice([1, 2]); chars = random.sample(['0', '1', '!', 'x', '9'], random.randint(1, 3))
     want = set()
     for e in els: want |= ref_change(e, K, chars)
     ins = '{' + ', '.join('"%s"' % c for c in chars) + '}'
-    same('change(%d, %s) on %s' % (K, ins, els), '[s] change(%d, %s)\n' % (K, ins) + body(els), want)
-    same('change(%d, NAME) with the declared set' % K, '[sim]\n' + body(chars) + '\n[s] change(%d, sim)\n' % K + body(els), want)
-same('lowercase uppercase: the original plus lowercase and UPPERCASE', '[s] lowercase uppercase {Ab, cD}\n', {'Ab', 'ab', 'AB', 'cD', 'cd', 'CD'})
-same('lowercase only uppercase: only lowercase and UPPERCASE', '[s] lowercase only uppercase {Ab, cd}\n', {'ab', 'AB', 'cd', 'CD'})
+    same('change(%d, %s) on %s' % (K, ins, els), '[s] %s change(0, %d, %s)\n' % (body(els), K, ins), want)
+    same('change(%d, NAME) with the declared set' % K, '[sim] %s\n[s] %s change(0, %d, sim)\n' % (body(chars), body(els), K), want)
+same('lowercase uppercase: the original plus lowercase and UPPERCASE', '[s] {Ab, cD} lowercase uppercase', {'Ab', 'ab', 'AB', 'cD', 'cd', 'CD'})
+same('lowercase only uppercase: only lowercase and UPPERCASE', '[s] {Ab, cd} lowercase only uppercase', {'ab', 'AB', 'cd', 'CD'})
 
 # ------------------------------------------------------------------------------------------------ replace
 RULES = [[('a', '4')], [('a', '4'), ('e', '3')], [('ar', 'X')], [('a', 'AA'), ('i', '')], [('o', '0'), ('s', '$')]]
@@ -244,13 +244,13 @@ for it in range(N):
     for e in els:
         r = ref_replace_all(e, rules); want.add(r)
         if mode == '': want.add(e)
-    same('replace(%s)%s on %s' % (rtxt(rules), mode, els), '[s] replace(%s)%s\n' % (rtxt(rules), mode) + body(els), want)
+    same('replace(%s)%s on %s' % (rtxt(rules), mode, els), '[s] %s replace(%s)%s\n' % (body(els), rtxt(rules), mode), want)
 for it in range(N):
     els = pick(); rules = random.choice(RULES); K = random.choice([0, 1, 2])
     want = set()
     for e in els: want |= ref_replace_each(e, rules, None if K == 0 else K)
-    ka = 'all' if K == 0 else str(K)
-    same('replace(%s, %s) on %s' % (ka, rtxt(rules), els), '[s] replace(%s, %s)\n' % (ka, rtxt(rules)) + body(els), want)
+    ka = '0, %d' % (K or 1000)
+    same('replace(%s, %s) on %s' % (ka, rtxt(rules), els), '[s] %s replace(%s, %s)\n' % (body(els), ka, rtxt(rules)), want)
 
 # ------------------------------------------------------------------------------------------------ where(COND)
 def has(s, f): return f(s)
@@ -263,13 +263,13 @@ CONDS = [('len >= 4', lambda s: len(s) >= 4), ('len = 2', lambda s: len(s) == 2)
          ('(len < 3 or len > 4) and count(in letters) = len', lambda s: (len(s) < 3 or len(s) > 4) and sum('a' <= c <= 'z' for c in s) == len(s))]
 base = ['mandy', 'Luke', 'sun', 'a1b', 'ab', 'x', 'paper', 'PINK', 'note', 'ae', 'aia']
 for cond, f in CONDS:
-    same('where(%s)' % cond, '[s] where(%s)\n' % cond + body(base), {e for e in base if f(e)})
-same('where after uppercase: it acts on the variants produced', '[s] uppercase where(like "M%") {mandy, sun}\n', {'MANDY'})
+    same('where(%s)' % cond, '[s] %s where(%s)\n' % (body(base), cond), {e for e in base if f(e)})
+same('where after uppercase: it acts on the variants produced', '[s] {mandy, sun} uppercase where(like "M%")', {'MANDY'})
 # 'lung' is the old Italian word for len: it must stay rejected (the Italian is the data of this test)
-r, out = lst('[s] where(lung >= 3) {abc}\n')
+r, out = lst('[s] {abc} where(lung >= 3)')
 check('where(lung ...): lung is not a word of the language', r.returncode == 2 and "unknown name 'lung'" in r.stderr, r.stderr[-300:])
 # 'e' is the old Italian 'and': it must stay rejected too
-r, out = lst('[s] where(len >= 3 e vowels > 0) {abc}\n')
+r, out = lst('[s] {abc} where(len >= 3 e vowels > 0)\n')
 check("where(... e ...): an error", r.returncode == 2, (r.returncode, r.stderr[-300:]))
 
 # ------------------------------------------------------------------------------------------------ cross / permute / floating / sep
@@ -316,7 +316,7 @@ perm3 = ref_cross([(A, 1, 1, True), (B, 1, 1, True), (Cc, 1, 1, True)])
 check('permute(a, b, c): 24 strings (checked by hand)', len(perm3) == 24, len(perm3))
 same_set('permute(a, b, c)', SETS + SC + '[t] permute(a, b, c)\n', perm3)
 NAME = ['luke', 'anna']; YEAR = ['1990', '2001']; SYMB = ['!']
-SETS2 = '[name]\n' + body(NAME) + '\n[year]\n' + body(YEAR) + '\n[symbol]\n' + body(SYMB) + '\n'
+SETS2 = '[name]\n' + body(NAME) + '[year]\n' + body(YEAR) + '[symbol]\n' + body(SYMB) + '\n'
 r28 = ref_cross([(NAME, 1, 1, True), (YEAR, 1, 1, True), (SYMB, 0, 1, True)])
 check('permute(name, year, symbol?): 8 without the symbol + 24 with it = 32', len(r28) == 32, len(r28))
 same_set('permute(name, year, symbol?)', SETS2 + '[t] permute(name, year, symbol?)\n', r28)
@@ -329,10 +329,10 @@ same_set('the functions after cross act on the whole string', SETS + '[t] cross(
 same_set('where after cross', SETS + '[t] cross(a, b) where(len >= 9)\n', {x for x in ref_cross([(A, 1, 1, False), (B, 1, 1, False)]) if len(x) >= 9})
 # the ingredients do not enter on their own
 same_set('an ingredient does not enter the assembly on its own', SETS + '[t] cross(a, b)\n', ref_cross([(A, 1, 1, False), (B, 1, 1, False)]))
-same('as: the copy has the elements and the functions (not the roles: off stays with the original)', '[a]! a_src\n[a_src] uppercase {x, y}\n[a2] a_src\n', {'x', 'y', 'X', 'Y'})
+same('as: the copy has the elements and the functions (not the roles: off stays with the original)', '[a]! a_src\n[a_src] {x, y} uppercase\n[a2] a_src\n', {'x', 'y', 'X', 'Y'})
 same('as: its own elements after the copied ones', '[a]! a_src\n[a_src] {x}\n[a2] a_src union {y}\n', {'x', 'y'})
-same('as a chain', '[a]! a_src\n[a_src] capitalize {x}\n[b]! b_src\n[b_src] a_src\n[c] b_src\n', {'x', 'X'})
-for name, txt, frag in (('copy: a name that does not exist', '[b] zz union {x}\n', 'there is no set named "zz"'), ('two names in a row', '[a] {x}\n[c] {y}\n[b] a c\n', 'syntax error'), ('union without the second set', '[a] {x}\n[b] a union\n', 'line 2, column 7: syntax error')):
+same('as a chain', '[a]! a_src\n[a_src] {x} capitalize\n[b]! b_src\n[b_src] a_src\n[c] b_src\n', {'x', 'X'})
+for name, txt, frag in (('copy: a name that does not exist', '[b] zz union {x}\n', 'there is no set named "zz"'), ('two names in a row', '[a] {x}\n[c] {y}\n[b] a c\n', 'syntax error'), ('union without the second set', '[a] {x}\n[b] a union\n', 'line 2, column 12: syntax error')):
     r, out = lst(txt); check(name + ': clear error', r.returncode == 2 and frag in r.stderr, (r.returncode, r.stderr[-300:]))
 for it in range(N):
     sets = [pick(random.randint(1, 3)) for _ in range(3)]
@@ -357,7 +357,7 @@ for it in range(N):
 # ------------------------------------------------------------------------------------------------ roles: tail and separator, without defaults
 def lines(text, extra=()):
     r = run(['--sets', w('s.txt', text), '--list', '100000', '--quiet'] + list(extra)); return r, r.stdout.splitlines()
-r, out = lines('[a] {x, y}\n\n[b] {1, 2}\n')
+r, out = lines('[a] {x, y}\n\n[b] {1, 2}\n\n[candidate] cross(a, b)')
 check('without separator nor tail: the pieces are glued with nothing (x1 = the two pieces) and there are no tails', r.returncode == 0 and 'x1' in out and 'x-1' not in out and 'x1!' not in out and 'x1.' not in out, out[:20])
 r, out = lines('[a] {x, y}\n\n[b] {1, 2}\n\n[sep] {-, _}\n\n[candidate] cross(a, b)\n  sep {""}\n  sep [sep]\n')
 check('a declared separator: "-" and "_" between the pieces, nothing else', r.returncode == 0 and 'x-1' in out and 'y_2' in out and 'x1' in out and 'x.1' not in out, out[:30])
@@ -367,7 +367,7 @@ r, out = lines('[a] {x}\n\n[e1] {!}\n[e2] {?}\n\n[candidate] cross(a)\n  tail {"
 check('two tail lines add up (L11)', r.returncode == 0 and sorted(out) == ['x', 'x!', 'x?'], (out, r.stderr[-300:]))
 r, out = lines('[a] {x}\n[b] {y}\n\n[s1] {-}\n[s2] {+}\n\n[candidate] cross(a, b)\n  sep {""}\n  sep [s1]\n  sep {""}\n  sep [s2]\n')
 check('two sep lines add up (L11)', r.returncode == 0 and sorted(out) == ['x+y', 'x-y', 'xy'], (out, r.stderr[-300:]))
-r, out = lines('[a] {x}\n\n[end]? {!}\n\n[candidate] cross(a)\n  tail {""}\n  tail [end]\n')
+r, out = lines('[a] {x}\n\n[end] {!}\n\n[candidate] cross(a)\n  tail [end]?\n')
 check('tail ?: error', r.returncode == 2, r.stderr[-300:])
 
 # ------------------------------------------------------------------------------------------------ the lines of the candidate, chained renders, removed options
@@ -395,48 +395,47 @@ for it in range(max(4, N // 4)):
     same_multi('the candidate: sep %s, directions %s' % (seps, 'both' if both else 'forward'), txt, ref_assembly(A2, B2, seps, both))
 # 'all' = no limit in every count (not in insert), max = all in [@length], minus/intersect with a list
 import itertools as _it
-same('remove(all): every subset of the characters (the empty one never enters)', '[w] remove(all) {abc}\n', {''.join(c) for r in range(1, 4) for c in _it.combinations('abc', r)})
-same('remove(2, all) only: at least two characters removed', '[w] remove(2, all) only {abc}\n', {'a', 'b', 'c'})
-same('swap(all): every order', '[w] swap(all) {abc}\n', {''.join(p) for p in _it.permutations('abc')})
-same('change(all, {x}): every character x or not', '[w] change(all, {x}) {ab}\n', {'ab', 'xb', 'ax', 'xx'})
-r = run(['--sets', w('s.txt', '[w] insert(all, {x}) {ab}\n'), '--count']); check("insert(all) = error (no end)", r.returncode == 2 and "'insert': 'all' is not accepted" in r.stderr, r.stderr[-200:])
+same('remove(all): every subset of the characters (the empty one never enters)', '[w] {abc} remove(0, 1000)', {''.join(c) for r in range(1, 4) for c in _it.combinations('abc', r)})
+same('remove(2, all) only: at least two characters removed', '[w] {abc} remove(2, 1000) only', {'a', 'b', 'c'})
+same('swap(all): every order', '[w] {abc} swap(0, 1000)', {''.join(p) for p in _it.permutations('abc')})
+same('change(all, {x}): every character x or not', '[w] {ab} change(0, 1000, {x})', {'ab', 'xb', 'ax', 'xx'})
+r = run(['--sets', w('s.txt', '[w] {ab} insert(0, 1000, {x})'), '--count']); check('at most 8 characters are inserted', r.returncode == 2 and "'insert': at most 8" in r.stderr, r.stderr[-200:])
 same('[@length] max = all', '[w] {ab, abcdef}\n[candidate] cross(w)\n  where len >= 3\n', {'abcdef'})
-same('minus({..}) and intersect({..})', '[w] where(not in {b, "c d"}) {a, b, c d}\n[v] where(in {k}) {k, z}\n[candidate] cross(w?, v?)\n  directions both\n', {'a', 'k', 'ak', 'ka'})
-for name, txt, frag in (('the candidate: an unknown word', '[a] {x}\n[candidate] cross(a)\n  direction forward\n', 'line 2, column 22: syntax error'),
+same('minus({..}) and intersect({..})', '[w] {a, b, c d} where(not in {b, "c d"})\n[v] {k, z} where(in {k})\n[candidate] cross(w?, v?)\n  directions both\n', {'a', 'k', 'ak', 'ka'})
+for name, txt, frag in (('the candidate: an unknown word', '[a] {x}\n[candidate] cross(a)\n  direction forward\n', 'line 3, column 3: syntax error'),
                         ('the candidate: a wrong value', '[a] {x}\n[candidate] cross(a)\n  directions yes\n', 'line 3, column 14: syntax error'),
                         ('the candidate: the old form key = value (L40)', '[a] {x}\n[candidate] cross(a)\n  directions = both\n', 'line 3, column 14: syntax error'),
-                        ('the candidate: directions written twice', '[a] {x}\n[candidate] cross(a)\n  directions both\n  directions both\n', "'directions' is already written at line 3"),
-                        ('the candidate: spaces is not a word of it', '[a] {x}\n[candidate] cross(a)\n  spaces = true\n', 'line 2, column 22: syntax error')):
+                        ('the candidate: spaces is not a word of it', '[a] {x}\n[candidate] cross(a)\n  spaces = true\n', 'line 3, column 3: syntax error')):
     r, out = lst(txt); check(name + ': clear error', r.returncode == 2 and frag in r.stderr, (r.returncode, r.stderr[-300:]))
 # 'grezza' and 'sha-dei-pezzi' are old Italian render names: they must stay rejected (the Italian is the data of this test)
-for name, txt, frag in (('renders: a name of the 2.x', 'grezza\n', 'line 3, column 1: syntax error'), ('renders: sha-dei-pezzi', 'sha-dei-pezzi\n', 'line 3, column 1: syntax error'),
+for name, txt, frag in (('renders: a name of the 2.x', 'grezza\n', 'line 3, column 1: syntax error'), ('renders: sha-dei-pezzi', 'sha-dei-pezzi\n', 'line 3, column 4: syntax error'),
                         ('renders: a word that does not exist', 'sha256 upper\n', 'line 3, column 8: syntax error'), ('renders: a repeated line', 'raw\nRAW\n', "the render 'raw' is written twice")):
     r = run(['--sets', w('s.txt', '[a] {x}\n[@renders]\n' + txt), '--count'])
     check(name + ': clear error', r.returncode == 2 and frag in r.stderr, r.stderr[-300:])
 # ------------------------------------------------------------------------------------------------ defects found by the review
 # 'off' applies also to tail and separator: the set that is off does not contribute
-same('tail off: the tail that is off is not tried', '[a] ? {x}\n\n[b] ? {y}\n\n[t]! {!}\n\n[s]! {-}\n', ['x', 'y', 'xy'])
+same('tail off: the tail that is off is not tried', '[a] {x}\n\n[b] {y}\n\n[t]! {!}\n\n[s]! {-}\n\n[candidate] cross(a?, b?)', ['x', 'y', 'xy'])
 same('a tail that is off and one that is on are not "two tails"', '[a] {x}\n\n[t1]! {!}\n\n[t2] {?}\n\n[candidate] cross(a)\n  tail {""}\n  tail [t2]\n', ['x', 'x?'])
 # the new functions in the header of a deck (before they were silently ignored)
 r = run(['--sets', w('d.txt', '[d] {a, b} uppercase\n[c] pick 1 from d\n'), '--list', '100', '--quiet'])
 check('a pool with uppercase in the header: the uppercase spellings are there', r.returncode == 0 and sorted(r.stdout.split()) == ['A', 'B', 'a', 'b'], (r.returncode, r.stdout[:200], r.stderr[-200:]))
 # change(K, NAME) in a [@rules] clause
-same('change(K, NAME) in on COND:', '[a] (a_src where(not (like "a%"))) union (a_src where((like "a%")) change(1, sym))\n[a_src] {ab, cd}\n\n[sym] {x, y}\n', ['ab', 'ax', 'ay', 'xb', 'yb', 'cd'])
-r = run(['--sets', w('s.txt', '[a] (a_src where(not (like "a%"))) union (a_src where((like "a%")) change(1, sym))\n[a_src] {ab}\n\n[sym] {x}\n'), '--count'])
+same('change(K, NAME) in on COND:', '[a_src] {ab, cd}\n\n[sym] {x, y}\n[a] (a_src where(not (like "a%"))) union (a_src where((like "a%")) change(0, 1, sym))', ['ab', 'ax', 'ay', 'xb', 'yb', 'cd'])
+r = run(['--sets', w('s.txt', '[a_src] {ab}\n\n[sym] {x}\n[a] (a_src where(not (like "a%"))) union (a_src where((like "a%")) change(0, 1, sym))'), '--count'])
 check('... and NAME stays an ingredient', r.returncode == 0 and re.search(r'^\s*sym\s+1\s+ingredient of a$', r.stderr, re.M), r.stderr[-300:])
 # 3.1: zero is not valid (write all), uppercase/lowercase/swapcase/capitalize, bytes/len, in {..}, [@length] min:/max:
-for name, txt, frag in (('swapcase(0)', '[a] swapcase(0) {ab}\n', "'swapcase': the maximum number of changes must be at least 1"), ('leet(0)', '[a] leet(0) {ab}\n', "'leet': the maximum number of changes must be at least 1"), ('replace(0, ..)', '[a] replace(0, {"a"=>"b"}) {ab}\n', "'replace': the maximum number of changes must be at least 1"),
-                        ('case()', '[a] case() {ab}\n', 'line 1, column 5: syntax error'), ('upper', '[a] upper {ab}\n', 'line 1, column 11: syntax error'), ('lower', '[a] lower {ab}\n', 'line 1, column 11: syntax error'),
-                        ('min(3)', '[a] min(3) {ab}\n', 'syntax error'), ('in [..]', '[a] where(in ["ab"]) {ab}\n', 'line 1, column 15: syntax error\n')):
+for name, txt, frag in (('case()', '[a] {ab} case()\n', 'line 1, column 10: syntax error'), ('upper', '[a] {ab} upper\n', 'line 1, column 10: syntax error'), ('lower', '[a] {ab} lower\n', 'line 1, column 10: syntax error'),
+                        ('min(3)', '[a] {ab} min(3)\n', 'line 1, column 10: syntax error'), ('in [..]', '[a] {ab} where(in ["ab"])\n', 'line 1, column 19: syntax error\n')):
     r = run(['--sets', w('s.txt', txt), '--count']); check('3.1, %s: error' % name, r.returncode == 2 and frag in r.stderr, r.stderr[-300:])
-same('swapcase', '[a] swapcase {aBc, Èx}\n', ['aBc', 'AbC', 'Èx', 'èX'])
-same('swapcase only', '[a] swapcase only {aBc}\n', ['AbC'])
-same('capitalize', '[a] capitalize {hello}\n', ['hello', 'Hello'])
-same('swapcase(all)', '[a] swapcase(all) {ab}\n', ['ab', 'Ab', 'aB', 'AB'])
-same('len counts the characters, bytes the bytes', '[a] where(len = 2) {èa, abc, ab}\n', ['èa', 'ab'])
-same('bytes counts the bytes', '[a] where(bytes = 3) {èa, abc, ab}\n', ['èa', 'abc'])
-same('name in {..} with commas', '[a] where(in {ab, c}) {ab, c, xy}\n', ['ab', 'c'])
-same('name not in {..}', '[a] where(not in {"ab", "c"}) {ab, c, xy}\n', ['xy'])
+same('SL5: no change at all: the element itself', '[a] {ab} swapcase(0) only leet(0) only replace(0, 0, {"a"=>"b"}) only remove(0) only swap(0, 0) only change(0, {"1"}) only insert(0, {"x"}) only repeat(1) only\n', ['ab'])
+same('swapcase', '[a] {aBc, Èx} swapcase', ['aBc', 'AbC', 'Èx', 'èX'])
+same('swapcase only', '[a] {aBc} swapcase only', ['AbC'])
+same('capitalize', '[a] {hello} capitalize', ['hello', 'Hello'])
+same('swapcase(all)', '[a] {ab} swapcase(0, 1000)', ['ab', 'Ab', 'aB', 'AB'])
+same('len counts the characters, bytes the bytes', '[a] {èa, abc, ab} where(len = 2)', ['èa', 'ab'])
+same('bytes counts the bytes', '[a] {èa, abc, ab} where(bytes = 3)', ['èa', 'abc'])
+same('name in {..} with commas', '[a] {ab, c, xy} where(in {ab, c})', ['ab', 'c'])
+same('name not in {..}', '[a] {ab, c, xy} where(not in {"ab", "c"})', ['xy'])
 same('[@length] min: e max:', '[a] {ab, abc, abcd}\n[candidate] cross(a)\n  where len >= 3 and len <= 3\n', ['abc']) if False else None
 r, out = lst('[a] {ab, abc, abcd}\n\n[candidate] cross(a)\n  where len >= 3 and len <= 3\n'); check('[@length] min: 3 max: 3', r.returncode == 0 and sorted(out) == ['abc'], (r.returncode, r.stderr[-200:], out))
 r, out = lst('[a] {ab, abc, abcd}\n\n[candidate] cross(a)\n  where len >= 3\n'); check('[@length] max: infinity', r.returncode == 0 and sorted(out) == ['abc', 'abcd'], (r.returncode, r.stderr[-200:], out))
@@ -452,19 +451,19 @@ for it in range(max(6, N // 3)):
     for e in els: want |= ref_insert(e, K, chars) if len(e) <= 5 else {e}
     els = [e for e in els if len(e) <= 5]; want = set()
     for e in els: want |= ref_insert(e, K, chars)
-    if els: same('insert(%d, %s) on %s' % (K, chars, els), '[s] insert(%d, {%s})\n' % (K, ', '.join('"%s"' % c for c in chars)) + body(els), want)
-same('insert(K, NAME) = insert(K, {..})', '[s] insert(2, sym) {ab}\n\n[sym] {!, 1}\n', sorted(ref_insert('ab', 2, ['!', '1'])))
-same('insert only = the same set (the original is "zero insertions")', '[s] insert(1, {"!"}) only {ab}\n', sorted(ref_insert('ab', 1, ['!'])))
-same('insert in a clause on COND:', '[s] (s_src where(not (like "a%"))) union (s_src where((like "a%")) insert(1, {"!"}))\n[s_src] {ab, cd}\n', sorted(ref_insert('ab', 1, ['!']) | {'cd'}))
+    if els: same('insert(%d, %s) on %s' % (K, chars, els), '[s] %s insert(0, %d, {%s})\n' % (body(els), K, ', '.join('"%s"' % c for c in chars)), want)
+same('insert(K, NAME) = insert(K, {..})', '[sym] {!, 1}\n[s] {ab} insert(0, 2, sym)', sorted(ref_insert('ab', 2, ['!', '1'])))
+same('insert only = the same set (the original is "zero insertions")', '[s] {ab} insert(0, 1, {"!"}) only', sorted(ref_insert('ab', 1, ['!'])))
+same('insert in a clause on COND:', '[s_src] {ab, cd}\n[s] (s_src where(not (like "a%"))) union (s_src where((like "a%")) insert(0, 1, {"!"}))', sorted(ref_insert('ab', 1, ['!']) | {'cd'}))
 for name, hdr, want in (('mirror', 'mirror', lambda e: {e, e + e[::-1]}), ('double', 'double', lambda e: {e, ''.join(c * 2 for c in e)}), ('repeat(3)', 'repeat(3)', lambda e: {e, e * 3}),
                        ('repeat(2, 4)', 'repeat(2, 4)', lambda e: {e, e * 2, e * 3, e * 4}), ('swapcase', 'swapcase', lambda e: {e, e.swapcase()}), ('mirror only', 'mirror only', lambda e: {e + e[::-1]}),
                        ('repeat(2) only', 'repeat(2) only', lambda e: {e * 2}), ('double only', 'double only', lambda e: {''.join(c * 2 for c in e)})):
     els = ['ab', 'Xy1', 'è', 'a_b']
-    same(name, '[s] %s\n' % hdr + body(els), set().union(*[want(e) for e in els]))
-same('mirror after case (the order matters)', '[s] lowercase uppercase mirror {ab}\n', {'ab', 'AB', 'abba', 'ABBA'})
-for name, txt, frag in (('insert(0, ..)', '[a] insert(0, {"x"}) {ab}\n', 'the maximum number of changes must be at least 1'), ('insert with an element of several characters', '[a] insert(1, {"xy"}) {ab}\n', 'each element of the list must be ONE character'),
-                        ('insert beyond 8', '[a] insert(9, {"x"}) {ab}\n', 'at most 8 characters can be inserted'), ('repeat(1)', '[a] repeat(1) {ab}\n', 'must be from 2 to 100'), ('repeat(101)', '[a] repeat(101) {ab}\n', 'must be from 2 to 100'),
-                        ('insert(1, NONEXISTENT)', '[a] insert(1, zz) {ab}\n', "insert(1, zz) in 'a': 'zz' is not the name of a set"), ('insert(1, NAME) with long elements', '[a] insert(1, s) {ab}\n[s] {xy}\n', "every element of 's' must be ONE character")):
+    same(name, '[s] %s %s\n' % (body(els), hdr), set().union(*[want(e) for e in els]))
+same('mirror after case (the order matters)', '[s] {ab} lowercase uppercase mirror', {'ab', 'AB', 'abba', 'ABBA'})
+for name, txt, frag in (('insert with an element of several characters', '[a] {ab} insert(0, 1, {"xy"})', 'each element of the list must be ONE character'),
+                        ('insert beyond 8', '[a] {ab} insert(0, 9, {"x"})', "'insert': at most 8"), ('repeat(101)', '[a] {ab} repeat(101)', "'repeat': at most 100"),
+                        ('insert(1, NONEXISTENT)', '[a] {ab} insert(0, 1, zz)', "insert(..., zz) in 'a': 'zz' is not the name of a set"), ('insert(1, NAME) with long elements', '[s] {xy}\n[a] {ab} insert(0, 1, s)', "every element of 's' must be ONE character")):
     r = run(['--sets', w('s.txt', txt), '--count']); check('3.1, %s: clear error' % name, r.returncode == 2 and frag in r.stderr, r.stderr[-300:])
 # 3.1: range / dates / different / minus / intersect
 import datetime
@@ -480,7 +479,7 @@ same('range(0, a) among the pieces', '[t] {ab, 5x}\n[s] t classes(A = in range(0
 same('range plus elements written under it', '[a] {range(1, 3), x}\n', ['1', '2', '3', 'x'])
 same('range copied from as', '[a]! a_src\n[a_src] range(1, 3)\n[b] a_src\n', ['1', '2', '3'])
 for place, txt in (('a header', '[a] range(%s)\n'), ('a list', '[a] {range(%s)}\n'), ('the size of a pick', '[w] {a, b}\n[p] pick range(%s) from w\n'),
-                   ('a list after in', '[w] where(len in {range(%s)}) {ab}\n'), ('the pieces', '[a] classes(A = in range(%s)) extract(count(in A) = 1) {ab}\n')):
+                   ('a list after in', '[w] {ab} where(len in {range(%s)})'), ('the pieces', '[a] {ab} classes(A = in range(%s)) extract(count(in A) = 1)')):
     for args, msg in (('3, 2', "'range': the end is before the start"), ('c, a', "'range': the end is before the start"), ('3', "'range': wrong number of arguments"),
                       ('1, 99999999', "'range': 1e+08 elements are too many (at most")):       # I5: one message, with the line and the place, wherever range is written
         r = run(['--sets', w('s.txt', txt % args), '--count'])
@@ -493,8 +492,8 @@ same('dates with two formats (D and M without the zero, YY)', '[a] dates(2024-02
 same('dates with a step of 30 days', '[a] dates(2024-01-01, 2024-04-30, MMDD, 30)\n', [(datetime.date(2024, 1, 1) + datetime.timedelta(k)).strftime('%m%d') for k in range(0, 121, 30)])
 same('dates leap year', '[a] dates(2024-02-28, 2024-03-01, "DD/MM")\n', ['28/02', '29/02', '01/03'])
 for name, txt, frag in (('range reversed', '[a] range(5, 1)\n', 'the end is before the start'), ('range reversed, characters', '[a] range(c, a)\n', 'the end is before the start'),
-                        ('range of a text', '[a] range(ab, 1)\n', "'range': the bounds are two integers or two characters"), ('range reversed among the pieces', '[a] classes(A = in range(c, a)) extract(count(in A) = 1) {ab}\n', 'the end is before the start'), ('range with a single end', '[a] range(12)\n', "line 1, column 5: 'range': wrong number of arguments"),
-                        ('pad on characters', '[a] range(a, c, pad = 2)\n', 'line 1, column 17: syntax error'), ('a huge range', '[a] range(0, 999999999)\n', 'are too many (at most 5e+07 here)'), ('dates without a format', '[a] dates(2024-01-01, 2024-01-02)\n', "'dates': wrong number of arguments"),
+                        ('range of a text', '[a] range(ab, 1)\n', "'range': the bounds are two integers or two characters"), ('range reversed among the pieces', '[a] {ab} classes(A = in range(c, a)) extract(count(in A) = 1)', 'the end is before the start'), ('range with a single end', '[a] range(12)\n', "line 1, column 5: 'range': wrong number of arguments"),
+                        ('pad on characters', '[a] range(a, c, pad = 2)\n', 'line 1, column 17: syntax error'), ('a huge range', '[a] range(0, 999999999)\n', 'are too many (at most 5e+07)'), ('dates without a format', '[a] dates(2024-01-01, 2024-01-02)\n', "'dates': wrong number of arguments"),
                         ('dates with a date that does not exist', '[a] dates(2023-02-29, 2023-03-02, DD)\n', "line 1, column 5: 'dates': a bound is not a date YYYY-MM-DD that exists"), ('dates backwards', '[a] dates(2024-02-02, 2024-02-01, DD)\n', 'the end date is before the start date'),
                         ('dates with a format of Y only', '[a] dates(2024-01-01, 2024-01-02, Y)\n', 'YYYY'), ('range in a clause', '[a] (a_src where(not (len > 0))) union (a_src where((len > 0)) range(1, 3))\n[a_src] {x}', 'range'),
                         ('range with cross', '[a] {x}\n[b] cross(a, a) range(1, 3)\n', 'range')):
@@ -509,23 +508,23 @@ for name, txt, frag in (('H3: cross ... without replacement', '[p] {x, y}\n[f] c
                         ('H3: without replacement alone', '[a] {x}\n[b] without replacement\n', 'line 2, column 13: syntax error')):
     r = run(['--sets', w('s.txt', txt), '--count']); check('3.1, %s: clear error' % name, r.returncode == 2 and frag in r.stderr, r.stderr[-300:])
 BAN = w('ban.txt', 'moon\nsea\n\nSUN\n')
-same('minus(NAME)', '[w]! w_src\n[w_src] {pink, moon, sun, sea}\n\n[x] w_src where(not in bad)\n\n[bad] {moon, sea}\n', ['pink', 'sun'])
-same('minus(file "..")', '[w_minus1] file("%s")\n[w] where(not in w_minus1) {pink, moon, sun, sea}\n' % BAN.replace('\\', '/'), ['pink', 'sun'])
-same('intersect(file "..")', '[w_intersect1] file("%s")\n[w] where(in w_intersect1) {pink, moon, sun, sea}\n' % BAN.replace('\\', '/'), ['moon', 'sea'])
-same('intersect(NAME) after uppercase: exact comparison of the uppercase', '[w] uppercase where(in bad) {pink, moon}\n\n[bad] {MOON, xyz}\n', ['MOON'])
-same('minus after lowercase uppercase: it removes the variants too', '[w] lowercase uppercase where(not in bad) {pink, moon}\n\n[bad] {MOON}\n', ['pink', 'PINK', 'moon'])
-for name, txt, frag in (('minus of a set that does not exist', '[w] where(not in zz) {pink}\n', "unknown name 'zz'"), ('minus of itself', '[w] where(not in w) {pink}\n', "'w' contains itself"),
-                        ('minus of a file that does not exist', '[w_minus1] file("nonexistent.txt")\n[w] where(not in w_minus1) {pink}\n', 'text file not found'),
-                        ('in of a text set', '[t] text(%s, max = 2)\n[w] where(not in t) {pink}\n' % BAN.replace('\\', '/'), "'t' reads from a text: a condition cannot name it")):
+same('minus(NAME)', '[w]! w_src\n[w_src] {pink, moon, sun, sea}\n[bad] {moon, sea}\n[x] w_src where(not in bad)', ['pink', 'sun'])
+same('minus(file "..")', '[w_minus1] file("%s")\n[w] {pink, moon, sun, sea} where(not in w_minus1)' % BAN.replace('\\', '/'), ['pink', 'sun'])
+same('intersect(file "..")', '[w_intersect1] file("%s")\n[w] {pink, moon, sun, sea} where(in w_intersect1)' % BAN.replace('\\', '/'), ['moon', 'sea'])
+same('intersect(NAME) after uppercase: exact comparison of the uppercase', '[bad] {MOON, xyz}\n[w] {pink, moon} uppercase where(in bad)', ['MOON'])
+same('minus after lowercase uppercase: it removes the variants too', '[bad] {MOON}\n[w] {pink, moon} lowercase uppercase where(not in bad)', ['pink', 'PINK', 'moon'])
+for name, txt, frag in (('minus of a set that does not exist', '[w] {pink} where(not in zz)', "unknown name 'zz'"), ('minus of itself', '[w] {pink} where(not in w)', "'w' contains itself"),
+                        ('minus of a file that does not exist', '[w_minus1] file("nonexistent.txt")\n[w] {pink} where(not in w_minus1)', 'text file not found'),
+                        ('in of a text set', '[t] text(%s, max = 2)\n[w] {pink} where(not in t)' % BAN.replace('\\', '/'), "'t' reads from a text: a condition cannot name it")):
     r = run(['--sets', w('s.txt', txt), '--count']); check('3.1, %s: clear error' % name, r.returncode == 2 and frag in r.stderr, r.stderr[-300:])
 # only: where it cannot be written
 for name, hdr, frag in (('min(1) unknown', 'uppercase min(1)', 'syntax error'), ('max(5) unknown', 'uppercase max(5)', 'syntax error'), ('only only in a row', 'uppercase only only', "'only' is written once, right after the function"),
                         ('only after where', 'where(len > 0) only', 'where')):
-    r = run(['--sets', w('s.txt', '[base] uppercase {x}\n\n[b] ' + hdr + '\ny\n'), '--count'])
+    r = run(['--sets', w('s.txt', '[base] {x} uppercase\n\n[b] {y} ' + hdr + '\n'), '--count'])
     check(name + ': clear error', r.returncode == 2 and frag in r.stderr, r.stderr[-300:])
-same('only after a function, with the copy too', '[base]! base_src\n[base_src] uppercase {x}\n\n[b] base_src union {y} lowercase only\n', ['x', 'y'])
+same('only after a function, with the copy too', '[base]! base_src\n[base_src] {x} uppercase\n\n[b] base_src union {y} lowercase only\n', ['x', 'y'])
 # 'as': copies one inside another without limit
-chain = '[c0] uppercase {x}\n\n' + ''.join('[c%d] c%d\n\n' % (i, i - 1) for i in range(1, 60)) + '[z] c59\n\n'
+chain = '[c0] {x} uppercase' + ''.join('[c%d] c%d\n\n' % (i, i - 1) for i in range(1, 60)) + '[z] c59\n\n'
 r = run(['--sets', w('s.txt', chain), '--count'])
 check("chained copies (60): no limit", r.returncode == 0, r.stderr[-300:])
 for name, txt, frag in (("copy + cross", '[a] {x}\n\n[b] a cross(a)\n', 'syntax error'), ("copy + file", '[a] {x}\n\n[b] a file(' + w('f.txt', 'q\n') + ')\n', 'syntax error')):
@@ -535,14 +534,14 @@ same('cross(a, floating (b)) with the space', '[a] {x}\n\n[b] {y}\n\n[c] cross(a
 
 
 # ------------------------------------------------------------------------------------------------ second independent review
-same('change(K, NAME) on an ingredient used twice: the functions apply once only', '[e] {0, 1}\n\n[d] change(1, e) {ab, cd}\n\n[w] cross(d, d)\n',
+same('change(K, NAME) on an ingredient used twice: the functions apply once only', '[e] {0, 1}\n\n[d] {ab, cd} change(0, 1, e)\n\n[w] cross(d, d)\n',
      [x + y for x in ['ab', 'cd', 'a0', 'a1', '0b', '1b', 'c0', 'c1', '0d', '1d'] for y in ['ab', 'cd', 'a0', 'a1', '0b', '1b', 'c0', 'c1', '0d', '1d']])
 big = '[big] {' + ', '.join('w%03d' % i for i in range(120)) + '}\n\n'
-t_ch = '[e] {0, 1}\n\n[d] change(1, e) {ab, cd}\n\n' + big + '[w] cross(big, d)\n[candidate] cross(w)\n'
+t_ch = '[e] {0, 1}\n\n[d] {ab, cd} change(0, 1, e)\n' + big + '[w] cross(big, d)\n[candidate] cross(w)\n'
 r1, o1 = lst(t_ch); r2, o2 = lst(t_ch, ['--ram-budget', '0.003']); r3 = run(['--sets', w('s.txt', t_ch), '--count', '--ram-budget', '0.003'])
 check('a composite on the fly with change(K, NAME) on the last component: the same candidates as the composite in RAM', r1.returncode == 0 and r2.returncode == 0 and 'generated on the fly' in r3.stderr and set(o1) == set(o2) and len(o1) == 1200, (r3.returncode, r3.stderr[:300], len(set(o1)), len(set(o2)), sorted(set(o1) ^ set(o2))[:5]))
 for name, kw in (('tail', 'tail'), ('separator', 'sep')):
-    r = run(['--sets', w('s.txt', '[a] {x}\n\n[t] swapcase(all) {abcdefghijklmnopqrst}\n[candidate] cross(a)\n  %s [t]\n' % kw), '--count', '--ram-budget', '1'])
+    r = run(['--sets', w('s.txt', '[a] {x}\n\n[t] {abcdefghijklmnopqrst} swapcase(0, 1000)\n[candidate] cross(a)\n  %s [t]\n' % kw), '--count', '--ram-budget', '1'])
     check('a %s set beyond the memory budget: a clear error, it is not generated on the fly' % name, r.returncode == 2 and 'cannot be generated on the fly' in r.stderr and 'FATAL ERROR' not in r.stderr, (r.returncode, r.stderr[-300:]))
 sp2 = '[a] {x, ab}\n\n[b] {y}\n\n[@renders]\nraw\ninterleave(1, " ")\n\n[candidate] cross(a, b)\n  sep {"", "-"}\n'
 r = run(['--sets', w('s.txt', sp2), '--count', '--quiet']); mc = re.search(r'candidates: (?:about |fewer than )?(\d+)', r.stdout); rl, ol = lst(sp2)
@@ -554,7 +553,7 @@ r = run(['--sets', w('s.txt', '[a] max(0) {x}\n'), '--count']); check('max(0): u
 r = run(['--sets', w('s.txt', '[a] {x}\n[candidate] cross(a)\n  where len <= 0\n'), '--count']); check('the candidate: len <= 0 gives no candidate, as under a cross', r.returncode == 0 and 'candidates: 0' in r.stdout, r.stdout[-200:] + r.stderr[-200:])
 r = run(['--sets', w('s.txt', '[a] {x}\n[candidate] cross(a)\n  where len >= 5 and len <= 3\n'), '--count']); check('the candidate: min greater than max gives no candidate, as under a cross', r.returncode == 0 and 'candidates: 0' in r.stdout, r.stdout[-200:] + r.stderr[-200:])
 r = run(['--sets', w('s.txt', '[a] {x}\n[candidate] cross(a?)\n  where len <= 0 or len > 3 and len < 2\n'), '--count']); check('the candidate: len <= 0 keeps the empty candidate', r.returncode == 0 and 'candidates: 1' in r.stdout, r.stdout[-200:] + r.stderr[-200:])
-r = run(['--sets', w('s.txt', '[a] leet {abc}\n\n[s] {-}\n\n[b] {x}\n\n[c] cross(a, b)\n\n[candidate] cross(c?)\n  sep {""}\n  sep [s]\n'), '--count', '--explain'])
+r = run(['--sets', w('s.txt', '[a] {abc} leet(0, 1000)\n\n[s] {-}\n\n[b] {x}\n\n[c] cross(a, b)\n\n[candidate] cross(c?)\n  sep {""}\n  sep [s]\n'), '--count', '--explain'])
 check('--explain on the sets: memory plan, ingredients, directions', r.returncode == 0 and 'memory budget' in r.stderr and 'variants after the functions' in r.stderr and re.search(r'^\s*a\s+2\s+ingredient of c$', r.stderr, re.M) and re.search(r'^\s*s\s+1\s+off$', r.stderr, re.M) and 'directions: 1' in r.stderr, r.stderr[-500:])
 
 
@@ -562,7 +561,7 @@ check('--explain on the sets: memory plan, ingredients, directions', r.returncod
 for name, txt, frag in (("the operator 'e' in the condition", '[a] where(len > 1 e len < 3) {ab}\n', 'syntax error'),
                         ("'where variant' without s", '[a] a_src where((variant len > 1))\n[a_src] {ab}', 'line 1, column 26: syntax error'),
                         ("'where variants' in the header", '[a] {ab} where variants(len > 1)\n', "unknown name 'variants'"),
-                        ('the candidate: a line without where', '[a] {ab}\n[candidate] cross(a)\n  1 2\n', 'line 2, column 22: syntax error'),
+                        ('the candidate: a line without where', '[a] {ab}\n[candidate] cross(a)\n  1 2\n', 'line 3, column 3: syntax error'),
                         ("'off' on an ingredient", '[x]! {1}\n[c] cross(x, {"a"})\n', "'x' is switched off (!) but 'c' uses it as an ingredient")):
     r = run(['--sets', w('s.txt', txt), '--count']); check(name + ': clear error', r.returncode == 2 and frag in r.stderr, r.stderr[-300:])
 r = run(['--sets', w('s.txt', '[a] {x}\n[@renders]\n#raw\n'), '--count']); check('renders: a file with no render on = an error', r.returncode == 2 and 'enables no render' in r.stderr, r.stderr[-200:])
@@ -577,24 +576,21 @@ for name, txt, frag in (("'vero'", '[d] {a, b}\n[c] pick 1 from d\n  where vero\
 r = run(['--sets', w('s.txt', '[a] ? {x}\n[b] {y}\n[t] ? cross(a) cross(b)\n'), '--count']); check("two cross: a set has one source (G2-b)", r.returncode == 2 and 'syntax error' in r.stderr, r.stderr[-200:])
 for name, txt, frag in (
                         ("the candidate: where without a condition", '[a] {x}\n[candidate] cross(a)\n  where\n', 'line 3, column 8: syntax error'),
-                        ('remove(0)', '[a] remove(0) {x}\n', 'the maximum number of changes must be at least 1'),
-                        ('swap(0)', '[a] swap(0) {x}\n', 'the maximum number of changes must be at least 1'),
-                        ('change(0, ..)', '[a] change(0, {"1"}) {x}\n', 'the maximum number of changes must be at least 1'),
-                        ('number beyond long', '[a] remove(99999999999999999999) {x}\n', "'remove': the number 99999999999999999999 is too large"),
+                        ('a number beyond its limit, also beyond long', '[a] {x} repeat(99999999999999999999)\n', "'repeat': at most 100"),
                         ('the candidate: beyond int', '[a] {x}\n[candidate] cross(a)\n  where len <= 99999999999\n', 'length too large'),
                         ('permute with too many orders: an error at once', '[a] {x}\n[p] permute(a, a, a, a, a, a, a, a, a, a, a, a)\n', 'too many different shapes'),
-                        ('[@rules] no longer exists: line', '[@rules zz]\nwhere len > 1\n\n[a] {x}\n', 'line 1, column 2: syntax error'),
-                        ("'?' on an ingredient: line", '[a] ? {x}\n\n[b] cross(a, a)\n', "line 1: 'a' is an ingredient")):
+                        ('[@rules] no longer exists: line', '[@rules zz]\nwhere len > 1\n\n[a] {x}\n', 'line 1, column 1: syntax error'),
+                        ("'?' after the name of a set", '[a] ? {x}\n\n[b] cross(a, a)\n', 'line 1, column 5: syntax error')):
     r = run(['--sets', w('s.txt', txt), '--count']); check('fuzz, %s: clear error' % name, r.returncode == 2 and frag in r.stderr, r.stderr[-300:])
-open(os.path.join(WORK, 's.txt'), 'wb').write(b'[a] change(1, {"\xff"})\nx\n'); r = run(['--sets', os.path.join(WORK, 's.txt'), '--count']); check('fuzz, bytes that are not UTF-8 in braces: an error', r.returncode == 2 and 'UTF-8' in r.stderr, r.stderr[-200:])
-same('name with spaces around: [a ] = [a]', '[a ] {x}\n\n[b] cross( a , a)\n', ['xx'])
-r = run(['--sets', w('s.txt', '[a ] {x}\n\n[A] {y}\n\n[b] cross(a, A)\n'), '--count']); check('names do not distinguish case: [a] and [A] are one set, defined twice', r.returncode == 2 and "the set 'A' is already defined at line 1" in r.stderr, r.stderr[-200:])
-same('a name in another case is the same set: cross(a, A)', '[a ] {x}\n\n[b] cross(a, A)\n', ['xx'])
+open(os.path.join(WORK, 's.txt'), 'wb').write(b'[a] {x} change(1, {"\xff"})\n'); r = run(['--sets', os.path.join(WORK, 's.txt'), '--count']); check('fuzz, bytes that are not UTF-8 in braces: an error', r.returncode == 2 and 'UTF-8' in r.stderr, r.stderr[-200:])
+same('name with spaces around: [a ] = [a]', '[a] {x}\n\n[b] cross( a , a)\n', ['xx'])
+r = run(['--sets', w('s.txt', '[a] {x}\n\n[A] {y}\n\n[b] cross(a, A)\n'), '--count']); check('names do not distinguish case: [a] and [A] are one set, defined twice', r.returncode == 2 and "the set 'A' is already defined at line 1" in r.stderr, r.stderr[-200:])
+same('a name in another case is the same set: cross(a, A)', '[a] {x}\n\n[b] cross(a, A)\n', ['xx'])
 import time as _tm
-asch = '[s0] {' + ', '.join('w%d' % i for i in range(30)) + '}' + ''.join('\n\n[s%d] s%d' % (i, i - 1) for i in range(1, 1500)) + '\n'
+asch = '[s0] {' + ', '.join('w%d' % i for i in range(30)) + '}' + ''.join('[s%d] s%d' % (i, i - 1) for i in range(1, 1500)) + '\n'
 t0 = _tm.time(); r = run(['--sets', w('s.txt', asch), '--count']); dt = _tm.time() - t0
 check("a chain of 1500 copies: solved in linear time (< 5 s)", r.returncode == 0 and 'candidates: 30' in r.stdout and dt < 5, (r.returncode, dt, r.stdout[-100:]))
-same('replace with a long table (precomputed lengths)', '[a] replace({' + ', '.join('"%s"=>"%d"' % (chr(97 + i), i) for i in range(26)) + '}) only {abz}\n', ['0125'])
+same('replace with a long table (precomputed lengths)', '[a] {abz} replace({' + ', '.join('"%s"=>"%d"' % (chr(97 + i), i) for i in range(26)) + '}) only\n', ['0125'])
 
 # ------------------------------------------------------------------------------------------------ 3.2: rotate, named alt, file/draw wherever one wants, no name*N
 def ref_rot(s, k):                                                   # k > 0 to the left, k < 0 to the right; k = None: all the rotations
@@ -603,22 +599,23 @@ def ref_rot(s, k):                                                   # k > 0 to 
     ks = range(1, n) if k is None else [k % n]
     return [s[r:] + s[:r] for r in ks if r]
 for w_, k_ in (('hello', 1), ('hello', -1), ('hello', 2), ('hello', 5), ('abcde', -3), ('a', 1), ('èaiu', 1), ('日本語です', -2)):
-    same('rotate(%d) of %s' % (k_, w_), '[a] rotate(%d) {%s}\n' % (k_, w_), [w_] + ref_rot(w_, k_))
-same('rotate(all)', '[a] rotate(all) {abcd}\n', ['abcd'] + ref_rot('abcd', None))
-same('rotate only', '[a] rotate(1) only {abc}\n', ref_rot('abc', 1))
-same('rotate and uppercase in the written order', '[a] rotate(1) uppercase {ab}\n', ['ab', 'ba', 'AB', 'BA'])
-for name, txt, frag in (('rotate(0)', '[a] rotate(0) {x}\n', 'expected a nonzero integer'), ('rotate without arguments', '[a] rotate {x}\n', "line 1, column 5: 'rotate' takes its arguments in parentheses"), ('rotate(x)', '[a] rotate(x) {x}\n', "unknown name 'x'")):
+    same('rotate(%d) of %s' % (k_, w_), '[a] {%s} rotate(%d)\n' % (w_, k_), [w_] + ref_rot(w_, k_))
+same('rotate(all)', '[a] {abcd} rotate(0, 1000)', ['abcd'] + ref_rot('abcd', None))
+same('rotate only', '[a] {abc} rotate(1) only', ref_rot('abc', 1))
+same('rotate and uppercase in the written order', '[a] {ab} rotate(1) uppercase', ['ab', 'ba', 'AB', 'BA'])
+same('rotate(0): the element itself', '[a] {ab} rotate(0) only\n', ['ab'])
+for name, txt, frag in (('rotate without arguments', '[a] {x} rotate', "line 1, column 9: 'rotate' takes its arguments in parentheses"), ('rotate(x)', '[a] {x} rotate(x)', "unknown name 'x'")):
     r = run(['--sets', w('s.txt', txt), '--count']); check('clear error: ' + name, r.returncode == 2 and frag in r.stderr, r.stderr[-200:])
-same('alt with a name', '[choice] ? a union b\n[a] {x}\n\n[b] {y}\n\n[c] ? {z}\n', ['x', 'y', 'z', 'xz', 'yz'])
-r = run(['--sets', w('s.txt', '[Choice] ? a\n[a] {x}\n\n[cHOICE] ? b\n[b] {y}\n'), '--count']); check('alt: the names of the groups do not distinguish case (one name, defined twice)', r.returncode == 2 and "the set 'cHOICE' is already defined at line 1" in r.stderr, r.stderr[-200:])
-same('alt: a name in quotes, with spaces', '[alt_two words] a union b\n[a] {x}\n\n[b] {y}\n', ['x', 'y'])
-same('alt: two groups with different names', '[g1] ? a union b\n[a] {x}\n\n[b] {y}\n\n[g2] ? c union d\n[c] {z}\n\n[d] {w}\n', ['x', 'y', 'z', 'w', 'xz', 'xw', 'yz', 'yw'])
-same('alt: a number works as a name', '[alt_1] a union b\n[a] {x}\n\n[b] {y}\n', ['x', 'y'])
+same('alt with a name', '[choice] a union b\n[a] {x}\n\n[b] {y}\n\n[c] {z}\n\n[candidate] cross(choice?, c?)', ['x', 'y', 'z', 'xz', 'yz'])
+r = run(['--sets', w('s.txt', '[Choice] a\n[a] {x}\n\n[cHOICE] b\n[b] {y}\n\n[candidate] cross(Choice?, cHOICE?)'), '--count']); check('alt: the names of the groups do not distinguish case (one name, defined twice)', r.returncode == 2 and "the set 'cHOICE' is already defined at line 1" in r.stderr, r.stderr[-200:])
+same('alt: a name in quotes, with spaces', '[a] {x}\n\n[b] {y}\n[alt_two words] a union b', ['x', 'y'])
+same('alt: two groups with different names', '[g1] a union b\n[a] {x}\n\n[b] {y}\n\n[g2] c union d\n[c] {z}\n\n[d] {w}\n\n[candidate] cross(g1?, g2?)', ['x', 'y', 'z', 'w', 'xz', 'xw', 'yz', 'yw'])
+same('alt: a number works as a name', '[a] {x}\n\n[b] {y}\n[alt_1] a union b', ['x', 'y'])
 r = run(['--sets', w('s.txt', '[a] alt {x}\n'), '--count']); check("alt without a name: an error", r.returncode == 2 and 'line 1, column 9: syntax error' in r.stderr, r.stderr[-200:])
 LP = os.path.join(WORK, 'list words.txt'); open(LP, 'w').write('one\ntwo\n')
 same('file before the functions', '[p] file("%s") uppercase\n' % LP, ['one', 'ONE', 'two', 'TWO'])
-same('file after the functions', '[p] uppercase file("%s")\n' % LP, ['one', 'ONE', 'two', 'TWO'])
-same('file, functions after it: remove(1)', '[p] file("%s") remove(1)\n' % LP, ['one', 'on', 'oe', 'ne', 'two', 'tw', 'to', 'wo'])
+same('file after the functions', '[p] file("%s") uppercase' % LP, ['one', 'ONE', 'two', 'TWO'])
+same('file, functions after it: remove(1)', '[p] file("%s") remove(0, 1)\n' % LP, ['one', 'on', 'oe', 'ne', 'two', 'tw', 'to', 'wo'])
 same('file: a path with spaces can also be written without quotes (the parentheses close it)', '[p] file(%s)\n' % LP, ['one', 'two'])
 r = run(['--sets', w('s.txt', '[p] file("%s") file("%s")\n' % (LP, LP)), '--count']); check('two sources: error', r.returncode == 2 and 'syntax error' in r.stderr, r.stderr[-200:])
 for name, txt in (('cross(a*2)', '[a] {x}\n[t] cross(a*2)\n'), ('permute(a*1..3)', '[a] {x}\n[t] permute(a*1..3)\n')):
