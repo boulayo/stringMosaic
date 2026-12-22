@@ -588,7 +588,7 @@ and digits (`AKQJ…`); `max_words = 3`, because a card is a word; `min = max = 
 **Memory.** For the **different** substrings the program sorts the starting positions of the text (about 5 bytes per character of the views): a text of 10 MB with `max = 30`
 becomes 125 million different substrings in about 3 seconds, and `--count` is exact. If the memory budget (§ 9.2) is not enough for that index, the module says so and goes on
 in **text order**, without removing the repeated substrings: `--count` is then a maximum and the same substring can be tried more than once; the mode is part of the memory
-plan, so a resumed run does the same. The order of the substrings is never part of the contract (`words` can change it); the units of work, the split over several machines and
+plan, so a resumed run does the same. The order of the substrings is never part of the contract; the units of work, the split over several machines and
 the resume work as for every streamed set.
 
 ### 2.6 Files and texts in a union: read part after part
