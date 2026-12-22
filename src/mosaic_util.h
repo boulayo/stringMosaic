@@ -43,11 +43,15 @@ static int u8_clen(const unsigned char *s, int rest) {          /* bytes of the 
     if ((c == 0xE0 && s[1] < 0xA0) || (c == 0xED && s[1] >= 0xA0) || (c == 0xF0 && s[1] < 0x90) || (c == 0xF4 && s[1] >= 0x90)) return 1;   /* overlong forms (E0 80.., F0 80..), surrogates (ED A0..) and anything beyond U+10FFFF (F4 90..) are not characters */
     return l;
 }
+/* 8 bytes: 0 if they are all printable ASCII and no backslash, what u8_line copies as it is (the bits set: a byte below 32, 127, above 127, a backslash) */
+static inline uint64_t u8_odd(uint64_t w) { const uint64_t one = 0x0101010101010101ULL; return ((w - one * 32) | (w + one) | w | ((w ^ one * '\\') - one)) & one << 7; }
 /* THE TEXT OF A CANDIDATE on one line, as every program should print it (mosaic_print_text, mosaic_compose_parallel): the UTF-8 characters as they are; a backslash, \n \r \t,
  * the other control characters (C0, DEL, C1) and the bytes that are not UTF-8 as \\ \n \r \t \xHH. out has room for 4 * n bytes; returns the bytes written */
 static size_t u8_line(char *out, const char *s, size_t n) {
     const unsigned char *p = (const unsigned char *)s, *e = p + n; char *o = out;
     while (p < e) {
+        for (uint64_t w; e - p >= 8 && (memcpy(&w, p, 8), !u8_odd(w)); p += 8, o += 8) memcpy(o, &w, 8);
+        if (p == e) break;
         if (*p >= 32 && *p < 127 && *p != '\\') { *o++ = (char)*p++; continue; }
         int l = *p >= 0x80 ? u8_clen(p, (int)(e - p)) : 1;
         if (l > 1 && !(p[0] == 0xC2 && p[1] < 0xA0)) { memcpy(o, p, (size_t)l); o += l; p += l; continue; }   /* a character (U+0080..U+009F are controls) */

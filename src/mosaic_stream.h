@@ -94,7 +94,7 @@ static long long file_lines(MosaicCtx *sx, FILE *f, long long lo, long long hi, 
     long long pos = lo, n = 0; int c = '\n';
     if (lo > 0) { MOSAIC_FSEEK(f, lo - 1, SEEK_SET); c = fgetc(f); } else { MOSAIC_FSEEK(f, 0, SEEK_SET); skip_bom(f); pos = MOSAIC_FTELL(f); }
     while (c != '\n' && c != EOF && pos < hi) { c = fgetc(f); pos++; }            /* in the middle of a line: it belongs to the one before (no further than hi: no line starts there) */
-    while (pos < hi && !STOP && !*stop && read_line(f, line, cap) >= 0) { const char *e = file_line_elem(*line); pos = MOSAIC_FTELL(f); if (e) { fn(user, e); n++; } }
+    for (long long r; pos < hi && !STOP && !*stop && (r = read_line(f, line, cap)) >= 0; ) { const char *e = file_line_elem(*line); pos += r; if (e) { fn(user, e); n++; } }
     return n;
 }
 /* about 'max' seeds of the source S, spread over all of it: fn(user, seed) for each; the number of seeds given. A list gives one element in each of 'max' equal strata of its
@@ -117,6 +117,13 @@ static long long src_sample(MosaicCtx *sx, const StreamSrc *S, long long max, Se
     for (long long k = 0; k < m; k++) { long long lo = m > 1 ? strat_at(k, S->size, m, 0) : 0; n += file_lines(sx, f, lo, m > 1 ? lo + len : LLONG_MAX, &line, &cap, fn, user, &stop); }
     fclose(f); free(line); return n;
 }
+/* the candidates that one line of the streamed set gives, at most (without the variants of its functions): the elements of the other pieces, multiplied */
+static long double line_cands(MosaicCtx *sx) {
+    long double k = NSEPS > 1 ? NSEPS : 1; if (NTAILS > 1) k *= NTAILS;
+    for (int t = 0; t < MBK; t++) if (BACKBONE[t] != STREAMSET) k *= NEL[BACKBONE[t]] + !REQUIRED[BACKBONE[t]];
+    for (int j = 0; j < NFLOATING; j++) k *= NEL[FLOATING[j]] + !REQUIRED[FLOATING[j]];
+    return k > 1 ? k : 1;
+}
 typedef struct { MosaicCtx *sx; const StreamSrc *S; ExpCtx *ec; long double tot, tot2; } VarCount;
 static void var_count_fn(void *u, const char *seed) {                                 /* the variants of a seed */
     VarCount *c = (VarCount *)u; if (!seed) return;
@@ -135,7 +142,9 @@ static int src_prepare(MosaicCtx *sx, StreamSrc *S, int quiet) {
     if (S->gen == SRC_COMPOSITE) for (int j = 0; j < NSETS && !S->nonascii; j++) for (int e = 0; SET[j] && e < NEL[j] && !S->nonascii; e++) if (SET[j][e] && !ascii_only(SET[j][e])) S->nonascii = 1;   /* a composite: its components are in memory */
     if (S->gen == SRC_PICKS) S->nonascii = 1;                                                /* picks: the objects are not looked at here (the length window counts the characters) */
     long long target_chunks = 2048;                       /* the number and size of the chunks (the units of work, a resumed run, what several machines share) do NOT depend on the threads: a run resumed with another number of threads would otherwise start from scratch */
-    S->chunk = S->size / target_chunks; if (S->chunk < (S->mem ? 1 : (1 << 20))) S->chunk = S->mem ? 1 : (1 << 20);   /* at least 1 MB per chunk (from memory: at least one element) */
+    /* at least one element; of a file, about the candidates of 1 MB of lines alone (a small file times a big set is shared too), or 1/256 of the file, never more than 1 MB */
+    long long least = 1; if (!S->mem) { least = (long long)((1 << 20) / line_cands(sx)); if (least < S->size / 256) least = S->size / 256; if (least > 1 << 20) least = 1 << 20; if (least < 1) least = 1; }
+    S->chunk = S->size / target_chunks; if (S->chunk < least) S->chunk = least;
     if (S->gen == SRC_PICKS) S->chunk = 1;                                          /* the units of the plans have the right size already */
     S->nch = (long)((S->size + S->chunk - 1) / S->chunk);
     if (S->nch < 1) S->nch = 1;
@@ -219,7 +228,7 @@ void mosaic_stream_run(MosaicStream *st, long u, MosaicPieceFn fn, void *user) {
         return;
     }
     FILE *f = sys_fopen(S->path, "rb"); if (!f) return;
-    setvbuf(f, NULL, _IOFBF, (size_t)8 << 20);            /* a big read buffer, 8 MB per thread: fewer reads from the disk */
+    setvbuf(f, NULL, _IOFBF, S->chunk < 8 << 20 ? (size_t)S->chunk + 4096 : (size_t)8 << 20);     /* a big read buffer (the unit, up to 8 MB per thread): fewer reads from the disk */
     sys_advise_sequential(fileno(f));                      /* the file is read in sequence: aggressive readahead (Linux; no-op elsewhere) */
     StPick c = { st, S, fn, user }; file_lines(sx, f, (long long)lu * S->chunk, ((long long)lu + 1) * S->chunk, &st->line, &st->linecap, st_seed_fn, &c, &st->stop);
     fclose(f);
