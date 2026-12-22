@@ -325,7 +325,17 @@ static long double pe_count_summary(MosaicCtx *sx) {
 #define PE_EST_MIN 0.25
 #define PE_EST_MAX 12.0
 static long double pe_ram_limit(MosaicCtx *sx) { return RAM_BUDGET ? (long double)(RAM_BUDGET > RAM_USED ? RAM_BUDGET - RAM_USED : 0) / 160.0L : 3e7L; }   /* the strings a set of picks may keep in memory (~160 bytes each: two copies during the collection) */
+/* the strings of a plan, at most: its objects in every order, as if no rule cut any */
+static long double pe_most(const PePlan *P) {
+    long double k = P->combos; for (int d = 0; d < P->m; d++) { int left = P->emul || P->ecop > 1 ? P->D->nt : P->D->nt - d; k *= P->nallow[d] < left ? P->nallow[d] : left > 0 ? left : 0; }
+    return k;
+}
 static void pe_count(MosaicCtx *sx) {
+    long double most = 0; for (int p = 0; p < PE_NP; p++) most += pe_most(PE_PLANS[p]);
+    if (PLAN_FORCE != PLAN_LAZY_SET && !PE_STATS && most <= pe_ram_limit(sx)) {      /* they fit in memory whatever the rules cut: collected, and counted then */
+        for (int p = 0; p < PE_NP; p++) { PePlan *P = (PePlan *)PE_PLANS[p]; P->est = pe_most(P); P->est_bad = P->est_kind = 0; P->relerr = 0; }
+        return;
+    }
     long long budget_total = 4000000LL;                                          /* nodes explored for an exact count (about 1-2 s); beyond that, estimate */
     if (sx->pe_budget_opt > 0) budget_total = sx->pe_budget_opt;
     double spent = 0;                                                            /* seconds (of work) spent on the estimates so far */

@@ -15,9 +15,9 @@ BUILD ?= build$(SAN:%=-%)
 # of the composition moved by up to 19% with a change elsewhere, measured)
 W      = -std=gnu11 -Wall -Wextra -falign-functions=64 -I$(D)include
 ifeq ($(SAN),asan)
-OPT    = -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer
+OPT    = -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -DFREE_AT_EXIT
 else ifeq ($(SAN),tsan)
-OPT    = -O1 -g -fsanitize=thread
+OPT    = -O1 -g -fsanitize=thread -DFREE_AT_EXIT
 endif
 D     := $(dir $(lastword $(MAKEFILE_LIST)))
 # on Windows the tool has the 8 MB of stack of Linux (2 MB by default: the reading of a file recurses, one level per set of a chain of copies)

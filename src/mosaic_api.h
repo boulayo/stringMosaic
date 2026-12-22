@@ -22,10 +22,7 @@ static int build_all(MosaicCtx *sx) {
 
 /* the text of a candidate as every program should print it (stringmosaic --list and --dump print it so): u8_line, so a candidate stays on one line. len < 0: up to the NUL */
 void mosaic_print_text(FILE *f, const char *s, int len) {
-    size_t n = len < 0 ? strlen(s) : (size_t)len, i = 0; char b[1024], *t;
-    while (i < n && (unsigned char)s[i] >= 32 && (unsigned char)s[i] < 127 && s[i] != '\\') i++;
-    if (i == n) { fwrite(s, 1, n, f); return; }                            /* (the usual case: nothing to write as an escape) */
-    t = 4 * n <= sizeof b ? b : (char *)xmalloc(4 * n);
+    size_t n = len < 0 ? strlen(s) : (size_t)len; char b[1024], *t = 4 * n <= sizeof b ? b : (char *)xmalloc(4 * n);
     fwrite(t, 1, u8_line(t, s, n), f);
     if (t != b) free(t);
 }

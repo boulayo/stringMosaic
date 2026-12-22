@@ -16,6 +16,8 @@
 #include "stringmosaic_testing.h"
 #ifdef _WIN32
 #include <windows.h>
+#define flockfile _lock_file
+#define funlockfile _unlock_file
 typedef HANDLE Thread;
 typedef struct { void *(*fn)(void *); void *arg; } ThreadStart;
 static DWORD WINAPI thread_tramp(LPVOID p) { ThreadStart *s = (ThreadStart *)p; s->fn(s->arg); free(s); return 0; }
@@ -93,8 +95,8 @@ static void on_candidate(void *user, const char *s, int len) {
     if (++L->done >= L->limit) mosaic_composer_stop(L->k);       /* enough: the walk stops */
 }
 static void on_skip(void *user, uint64_t n) { (void)user; (void)n; }
-typedef struct { MosaicComposer *k; } ListJob;
-static void *list_thread(void *v) { mosaic_compose_all(((ListJob *)v)->k); return NULL; }
+typedef struct { MosaicComposer *k; FILE *out; } ListJob;
+static void *list_thread(void *v) { ListJob *j = (ListJob *)v; flockfile(j->out); mosaic_compose_all(j->k); funlockfile(j->out); return NULL; }     /* (the lock once, not at every write) */
 
 /* ---- one complete run on a context: options -> mosaic_new -> mosaic_build -> what was asked -> mosaic_free ---- */
 static int run(const Args *a, FILE *out, FILE *err) {
@@ -143,13 +145,15 @@ static int run(const Args *a, FILE *out, FILE *err) {
             } else {
                 ListState L = { out, 0, a->limit, NULL };
                 MosaicComposer *k = mosaic_composer_new(m, on_candidate, on_skip, &L, 0); L.k = k;
-                ListJob job = { k }; Thread th;                                      /* the walk is recursive (one level per piece): a thread with the stack it needs */
-                if (thread_start(&th, list_thread, &job, mosaic_compose_stack_bytes(m))) mosaic_compose_all(k); else thread_join(th);
+                ListJob job = { k, out }; Thread th;                                      /* the walk is recursive (one level per piece): a thread with the stack it needs */
+                if (thread_start(&th, list_thread, &job, mosaic_compose_stack_bytes(m))) list_thread(&job); else thread_join(th);
                 mosaic_composer_free(k);
             }
         }
     }
-    mosaic_free(m);
+#ifdef FREE_AT_EXIT
+    mosaic_free(m);                                     /* (the build with the sanitizers: they look at it) */
+#endif                                                  /* the process ends here: freeing millions of strings one by one took a fifth of the time of a big pick */
     return rc;
 }
 
