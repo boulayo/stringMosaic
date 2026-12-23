@@ -72,7 +72,7 @@ for case in range(150):
 check('150 random crosses with conditions: a file gives the candidates of the same lines in memory', not wrong, (len(wrong), wrong[:1]))
 # the estimate of --count sees what a condition leaves out before the lines are walked: one pair of nine passes
 w('many.txt', ''.join('w%d\n' % i for i in range(20000)))
-r = subprocess.run([TOOL, '--count', '--quiet', '--count-limit', '1', '--count-sample', '50000', w('s.txt', '[a] range(1, 4)\n[b] range(1, 9)\n[f] file("many.txt")\n[c] cross(a, b, f)\n  where a = b\n')], capture_output=True, text=True, cwd=WORK)
-est = r.stdout.split('about ')[-1].split()[0] if 'about' in r.stdout else '0'
+r = subprocess.run([TOOL, '--count', '--quiet', '--count-limit', '1', '--count-sample', '50000', '--sets', w('s.txt', '[a] range(1, 4)\n[b] range(1, 9)\n[f] file("many.txt")\n[c] cross(a, b, f)\n  where a = b\n')], capture_output=True, text=True, cwd=WORK)
+est = r.stdout.split('candidates: about ')[1].split()[0] if 'candidates: about ' in r.stdout else '0'
 check('--count on a sample: a ninth of 720000 candidates', 72000 < float(est) < 88000, r.stdout + r.stderr)
 print('\n=== %d OK, %d FAIL ===' % (ok, bad)); shutil.rmtree(WORK, ignore_errors=True); sys.exit(1 if bad else 0)

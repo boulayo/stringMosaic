@@ -4,7 +4,7 @@
 # program (signal, stack smashing, sanitizer) nor print a summary truncated in the middle of a character. A case found this way: the sets summary wrote the lists of
 # change/replace into a 600-byte buffer and the program died with a long list. Each case runs with the summary (without --quiet) and with --list: the program may exit with a clear
 # error (code 1/2) but never with a signal (code < 0) nor with a sanitizer message. Better if run with an ASan/UBSan build.
-import os, sys, subprocess, tempfile
+import os, re, sys, subprocess, tempfile
 TOOL = os.path.abspath(sys.argv[1]); WORK = tempfile.mkdtemp(prefix='robust_')
 ok = bad = 0
 def check(name, cond, note=''):
@@ -104,7 +104,7 @@ for name, text, want in (
         ('BG10b: the candidate written as a cross, named in its lines (before: unknown name)', '[a] {x}\n[b] {y}\n[c] cross(a, b)\n  where in c\n', "'c' contains itself")):
     r = run(['--sets', w('s.txt', text)]); check(name + ': ' + want, r.returncode == 2 and want in r.stderr and sane(r), r.stderr[-200:])
 r = run(['--sets', w('s.txt', '[a] {x}\n[b] {y} where in a\n[k] text(%s, max = 2)\n[c] cross(b, k)\n' % w('t.txt', 'abc\n')), '--count', '--quiet'])
-check('BG10e: --count --quiet writes only the result (and the warnings)', r.returncode == 0 and r.stdout == 'candidates: 0\n' and 'candidate' not in r.stderr.replace('no candidate to try', '') and 'note:' not in r.stderr and "text 'k'" not in r.stderr, repr((r.stdout, r.stderr[-300:])))
+check('BG10e: --count --quiet writes only the result (and the warnings; a host program may add results of its own, a word and its number)', r.returncode == 0 and r.stdout.startswith('candidates: 0\n') and all(re.fullmatch(r'\w+: \d+', l) for l in r.stdout.split('\n')[:-1]) and 'candidate' not in r.stderr.replace('no candidate to try', '') and 'note:' not in r.stderr and "text 'k'" not in r.stderr, repr((r.stdout, r.stderr[-300:])))
 
 # ---- CD1 (2026-12-21): a cross used by another set is composed as the candidate is; the same strings both ways (SL2), in memory and on the fly
 for name, cross, sets in (
