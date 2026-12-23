@@ -15,34 +15,15 @@ const MosaicView *mosaic_view(const MosaicCtx *sx) { return &sx->view; }
 #define SG(x) do { h ^= (uint64_t)(x); h *= 1099511628211ULL; } while (0)
 #define SGS(p0) do { const char *p_ = (p0); if (p_) h = sg_hash(h, p_, strlen(p_)); } while (0)
 
-/* THE CANONICAL FORM OF THE FILE: what the parser read, as ast_print_node writes it (without the spaces, the comments and the parentheses that change nothing, the words of the language in
- * lower case), where the candidates do not depend on how the file is arranged: the declarations in their order (the name of the candidate is not in it; where steps one after the other in
- * alphabetical order: all of them must hold), then [@renders] wherever it is written and the renders of the host. The elements are not in it (mosaic_content_signature) */
-static void sg_steps(Sb *o, const AstNode *x) {
-    while (x) {
-        char **v = NULL; int n = 0, w;
-        do { Sb c = { NULL, 0, 0 }; ast_print_node(&c, x, 1); v = (char **)xrealloc(v, sizeof *v * (size_t)(n + 1)); v[n++] = c.s; w = x->kind == AK_WHERE; x = x->next; } while (w && x && x->kind == AK_WHERE);
-        if (n > 1) qsort(v, (size_t)n, sizeof *v, pe_strcmp_q);
-        for (int k = 0; k < n; k++) sb_add(o, " %s", v[k]);
-        hc_items_free(v, n);
-    }
-}
-static void sg_canon(MosaicCtx *sx, Sb *o) {
-    const AstTree *h = sx->trees->root->kind == AK_RENDERS ? sx->trees : NULL, *f = h ? h->next : sx->trees;        /* the renders of the host, the file (rn_setup) */
-    for (const AstNode *d = f->root->kid; d; d = d->next) if (d->kind == AK_DECL) {
-        const char *w; int n = ast_qtrim(d, &w); sb_add(o, "["); if (d->bv == sx->lw_set) sb_add(o, "<candidate>"); else ast_fold(o, w, n);
-        sb_add(o, "]%s", USER_OFF[d->bv] == 1 && d->bv != sx->lw_set ? "!" : ""); sg_steps(o, d->kid->kid); sb_add(o, "\n");
-    }
-    for (const AstNode *d = f->root->kid; d; d = d->next) if (d->kind == AK_RENDERS) { ast_print_node(o, d, 1); sb_add(o, "\n"); }
-    if (h) { ast_print_node(o, h->root, 1); sb_add(o, "\n"); }
-}
-/* THE SIGNATURE OF THE CONFIGURATION: the canonical form of the file and the version of what a file means; and what the file does not write but decides which candidates
+/* THE SIGNATURE OF THE CONFIGURATION: the text of the file, without its comments, its empty lines and the spaces at the ends of the lines (a search saved with other words
+ * starts again), and the version of what a file means; the renders; and what the file does not write but decides which candidates
  * exist and how the work is cut: the elements each set has and the roles the checks gave it, the streamed sources (a resume is tied to the file and to its cut), the
  * separators and the tails. Not the elements themselves (see mosaic_content_signature) */
-#define SG_MODEL "stringmosaic 11"          /* the meaning of a written file: the number grows when the same file gives other candidates, or the same in other units */
+#define SG_MODEL "stringmosaic 12"          /* the meaning of a written file: the number grows when the same file gives other candidates, or the same in other units */
 uint64_t mosaic_signature(MosaicCtx *sx) { MOSAIC_CUR(sx);
-    uint64_t h = 1469598103934665603ULL; Sb c = { NULL, 0, 0 }; sg_canon(sx, &c);
-    SGS(SG_MODEL); SGS(c.s); free(c.s);
+    uint64_t h = 1469598103934665603ULL;
+    SGS(SG_MODEL); for (const AstTree *t = sx->trees; t; t = t->next) SGS(t->src);
+    for (int r = 0; r < sx->nrnd; r++) { SGS(sx->rnd[r].name); SG(0x102u); }           /* (in [@renders] a line break separates two chains, and it is a space in the text) */
     SG(NSETS); SG(NSEPS); SG(NTAILS); SG(NFLOATING); SG(MBK); SG(LMIN); SG(LMAX); SG(STREAMSET); SG(STREAM_OPT);
     for (int q = 0; q < NSRC; q++) {                      /* every source: what it is, how big it is and how it is cut */
         const StreamSrc *S = &SRC[q];
@@ -54,7 +35,7 @@ uint64_t mosaic_signature(MosaicCtx *sx) { MOSAIC_CUR(sx);
     for (int i = 0; i < NSETS; i++) { SG(NEL[i]); SG(REQUIRED[i]); SG(OFF[i]); SG(UNION_GROUP[i]); SG(MERGED_INTO[i]); }
     for (int s = 0; s < NSEPS; s++) { SGS(SEPS[s]); SG(0x100u); }
     for (int c = 0; c < NTAILS; c++) { SGS(TAILS[c]); SG(0x101u); }
-    SG(PE_BRIDGED);                                       /* sets produced by a pick (its pools and its rules are in the canonical form, their objects in the content) */
+    SG(PE_BRIDGED);                                       /* sets produced by a pick (its pools and its rules are in the text, their objects in the content) */
     return sg_end(h);
 }
 #undef SGS

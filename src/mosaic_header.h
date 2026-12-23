@@ -128,7 +128,7 @@ static AstUnit hc_unit(const HB *H, const HcArgs *g, int i) {
 typedef struct { long v; AstUnit x; } HcInt;                       /* x.n: the expression; otherwise the number v */
 static HcInt hc_int(const HB *H, const HcArgs *g, int i) {
     long long v; HcInt r; memset(&r, 0, sizeof r);
-    if (ast_const(g->nd[i], &v)) { r.v = v > INT_MAX ? INT_MAX : v < -INT_MAX ? -INT_MAX : (long)v; g->nd[i]->fl |= AF_VALUE; } else r.x = hc_unit(H, g, i);
+    if (ast_const(g->nd[i], &v)) { r.v = v > INT_MAX ? INT_MAX : v < -INT_MAX ? -INT_MAX : (long)v; } else r.x = hc_unit(H, g, i);
     return r;
 }
 /* the text of a calculation without its spaces (outside quotes): the same calculation written with other spaces is the same configuration (its fingerprint); a copy, to free */
@@ -140,7 +140,7 @@ static char *hc_nospace(const char *s) {
 static void hc_xset(StepFns *x, int slot, const HcInt *r) { if (r->x.n) { x->lx[slot] = r->x; x->hasx = 1; } }       /* the number of the function in slot is a calculation on the element */
 static void hc_one(StepFns *x, int op, const HcInt *r, char *text) { x->one.op = op; x->one.a = (int)r->v; x->one.text = text; hc_xset(x, LX_ONE, r); fx_natural(x); }   /* pad, interleave */
 static int hc_num(MosaicCtx *sx, const HcArgs *g, int i, long *v, int lineno, const char *fname) {          /* the argument i of g: an integer >= 0 that is not about an element (range, text, ...) */
-    long long x; int ok = ast_const(g->nd[i], &x) && x >= 0 && x <= 0x7FFFFFFFL; *v = (long)x; g->nd[i]->fl |= AF_VALUE;
+    long long x; int ok = ast_const(g->nd[i], &x) && x >= 0 && x <= 0x7FFFFFFFL; *v = (long)x;
     return ok ? 0 : hc_err(sx, lineno, "'%s': expected an integer >= 0 (found \"%s\")", fname, g->a[i]);
 }
 /* THE INTERVAL of the function x: K (exactly K) or min, max, the first n arguments of g. 0 or -2 */
@@ -311,7 +311,6 @@ static char *hc_path(MosaicCtx *sx, const char *raw, int lineno, const char *fna
     } else r = hc_dup(raw, n);
     if (!*r) { free(r); hc_err(sx, lineno, "'%s': the path is empty", fname); return NULL; }
     int absolute = r[0] == '/' || r[0] == '\\' || (isalpha((unsigned char)r[0]) && r[1] == ':');      /* /x, \\server\x, C:\x, C:x */
-    if (!absolute) pd_corpus_data(sx, r);                                                              /* MosaicTestOptions.dump_corpus: the file goes with the copy of the sets (mosaic_pdump.h) */
     if (BASE_DIR && !absolute) {                                                                       /* MosaicOptions.base_dir: the relative paths start there */
         size_t nb = strlen(BASE_DIR), nr = strlen(r); int slash = nb && (BASE_DIR[nb - 1] == '/' || BASE_DIR[nb - 1] == '\\');
         char *j = (char *)xmalloc(nb + 1 + nr + 1); memcpy(j, BASE_DIR, nb); if (!slash) j[nb++] = '/'; memcpy(j + nb, r, nr + 1);
@@ -327,12 +326,11 @@ static int hc_citem_same(const CItem *a, const CItem *b) {
     if (a->inl && b->inl && a->ninl == b->ninl) { for (int i = 0; i < a->ninl; i++) if (strcmp(a->inl[i], b->inl[i])) return 0; return 1; }
     return 0;
 }
-/* A PART of the union of o (created here: a copy is a union of one): a list in braces as it is (one element is a fixed text), any other set by its name (hc_setname). 0 or -2 */
+/* A PART of the union of o (created here: a copy is a union of one): a set by its name (hc_setname: a list in braces is a set of its own). 0 or -2 */
 static char *hc_setname(HB *H, AstNode *a);
 static int hc_part(HB *H, HdrCanon *o, AstNode *x) {
     CItem it; memset(&it, 0, sizeof it); it.set = -1; it.lo = it.hi = 1;
-    if (x->kind == AK_LIST) { if (ls_items(H->sx, H->t, x, "the list of the elements", &it.inl, &it.ninl, &H->epos)) return -2; if (it.ninl == 1) { it.lit = it.inl[0]; free(it.inl); it.inl = NULL; it.ninl = 0; } }
-    else if (!(it.tok = hc_setname(H, x))) return -2;
+    if (!(it.tok = hc_setname(H, x))) return -2;
     if (!o->cmb) { o->cmb = (CombSpec *)xcalloc(1, sizeof(CombSpec)); o->cmb->uni = 1; }
     CombSpec *cs = o->cmb; cs->it = (CItem *)xrealloc(cs->it, sizeof(CItem) * (size_t)(cs->nit + 1)); cs->it[cs->nit++] = it; return 0;
 }
@@ -341,7 +339,7 @@ static int bh_set(HB *H, AstNode *n);
  * the file; any other set (a list, a call, a pick, a set in parentheses or written without them) is a set of its own <N>. Its name, a copy; NULL after the error */
 static char *hc_setname(HB *H, AstNode *a) {
     if (a->kind != AK_NAME && a->kind != AK_QNAME) { int k = bh_set(H, a); return k < 0 ? NULL : xstrdup(H->hid[k].name); }
-    const char *x = a->s; int k = a->kind == AK_QNAME ? ast_qtrim(a, &x) : a->n; a->fl |= AF_FOLD; return hc_dup(x, (size_t)k);
+    const char *x = a->s; int k = a->kind == AK_QNAME ? ast_qtrim(a, &x) : a->n; return hc_dup(x, (size_t)k);
 }
 /* a component of cross(...) / permute(...) (a: its node) is added to cs; two equal ones in a row are one repeated. 0 or -2 */
 static int hc_component(HB *H, CombSpec *cs, AstNode *a, const char *w) {

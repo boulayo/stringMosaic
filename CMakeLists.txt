@@ -20,10 +20,9 @@ target_compile_options(stringmosaic PRIVATE -Wall -Wextra -falign-functions=64) 
 target_link_libraries(stringmosaic PUBLIC Threads::Threads m)
 
 if(STRINGMOSAIC_TOOL)
-  add_executable(stringmosaic_tool src/stringmosaic_cli.c src/stringmosaic.c)   # its own copy of the module, with the tools of the tests (--parse-dump, --parse-ast)
+  add_executable(stringmosaic_tool src/stringmosaic_cli.c src/stringmosaic.c)   # its own copy of the module
   set_target_properties(stringmosaic_tool PROPERTIES OUTPUT_NAME stringmosaic C_STANDARD 11 C_EXTENSIONS ON)
   target_include_directories(stringmosaic_tool PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-  target_compile_definitions(stringmosaic_tool PRIVATE MOSAIC_TESTING)
   target_compile_options(stringmosaic_tool PRIVATE -Wall -Wextra -falign-functions=64)
   target_link_libraries(stringmosaic_tool PRIVATE Threads::Threads m)
   if(WIN32)

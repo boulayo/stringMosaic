@@ -82,7 +82,6 @@ MUT = [
  ('substring_not_in_the_steps', C, "for (Step *st = STEPS[cur]; st; st = (Step *)st->next) if (st->fns) ((StepFns *)st->fns)->part_def = d;", ""),
  ('separator_not_read', C, "free(d->sep); d->sep = sep; d->seplen = (int)strlen(sep);", "free(sep);"),
  ('operation_stage_lost', C, "for (int q = 0; q < b->stage; q++) s = (Step *)s->next;", "for (int q = 0; q < 0; q++) s = (Step *)s->next;"),
- ('class_signature_ignored', 'mosaic_ast.h', 'ast_print_node(o, g->kind == AK_GROUP ? g->kid : g, 1); if (g != a)', 'if (g != a)', ['t_canon']),
 ]
 import mutlib
 mutlib.run([(n, f, o, nw, ['t_classes', 't_partitions'] + (more[0] if more else []), {'PART_TIMEOUT': '30'}) for (n, f, o, nw, *more) in MUT], {'t_partitions': ['3', NC, 'quick'], 't_classes': ['3', NC]}, sys.argv[2:])

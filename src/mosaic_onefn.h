@@ -14,7 +14,7 @@ static const FnWord FN_WORDS[] = {
     { LXK_MD5, MOSAIC_RS_HASH, MOSAIC_HASH_MD5 }, { LXK_SHA1, MOSAIC_RS_HASH, MOSAIC_HASH_SHA1 }, { LXK_SHA256, MOSAIC_RS_HASH, MOSAIC_HASH_SHA256 },
     { LXK_SHA512, MOSAIC_RS_HASH, MOSAIC_HASH_SHA512 }, { 0, 0, 0 } };
 static const FnWord *fn_word(int kw) { for (int i = 0; FN_WORDS[i].kw; i++) if (FN_WORDS[i].kw == kw) return &FN_WORDS[i]; return NULL; }
-/* THE WORD OF A STEP (op, a): its row above, or the word of a function with a number (a row of the header, HC_FNS); the renders and --parse-dump name the steps with it */
+/* THE WORD OF A STEP (op, a): its row above, or the word of a function with a number (a row of the header, HC_FNS); the renders name the steps with it */
 static const char *fn_op_word(int op, int a) {
     static const int NUMW[][2] = { { MOSAIC_RS_ROTATE, LXK_ROTATE }, { MOSAIC_RS_PAD, LXK_PAD }, { MOSAIC_RS_INTERLEAVE, LXK_INTERLEAVE }, { MOSAIC_RS_LEFT, LXK_LEFT }, { MOSAIC_RS_RIGHT, LXK_RIGHT }, { MOSAIC_RS_REPEAT, LXK_REPEAT }, { MOSAIC_RS_REPLACE, LXK_REPLACE } };
     for (int i = 0; FN_WORDS[i].kw; i++) if (FN_WORDS[i].op == op && FN_WORDS[i].a == a) return LX_WORDTAB[FN_WORDS[i].kw].w;

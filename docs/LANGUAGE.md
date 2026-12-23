@@ -2880,7 +2880,7 @@ pad(count(in v) + 4, 0)
 * **`--count`** prints the summary (on stderr) and, on the standard output, `candidates: N` (`candidates: about N` when N is an estimate, `candidates: fewer than N` when it
   is an upper bound; beyond 2^64 N is written as `1.2e25`, because its other digits would not be true). The summary
   lists every set that the candidates use with its number of elements and its role (`optional`, `floating`, `ingredient of X`). `--explain` adds the memory plan (and, for a set with functions, the
-  number of variants after the functions). N is the number of candidates that come out of the length window and the conditions of the candidate, the ones that a program will really try; the note
+  number of variants after the functions), the assembly and the two signatures of the file. N is the number of candidates that come out of the length window and the conditions of the candidate, the ones that a program will really try; the note
   under the first line gives the number before them (`after the conditions; 12 before`; with functions of the candidate `after the functions and the conditions; 2 before`:
   the number of its concatenations, before the variants). When that number is at most `--count-limit` (default 1e8) the candidates are composed, in parallel, and counted: N is
   **exact**, and it takes a few seconds at most. Beyond it N is an **estimate** from a sample of the candidates (a fixed seed: the same file gives the same number), printed as

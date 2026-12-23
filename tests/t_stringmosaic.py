@@ -106,7 +106,7 @@ r = tool('[w] {"a\\tb\\u0001c", "A♥"}\n', '--dump'); check('D3: --dump prints 
 r = subprocess.run([CLI, '--help'], capture_output=True, text=True); names = main_names = set(re.findall(r'(?<![\w-])--[a-z][\w-]*', r.stdout))
 rt = subprocess.run([CLI, '--help-tests'], capture_output=True, text=True); test_names = set(re.findall(r'(?<![\w-])--[a-z][\w-]*', rt.stdout))
 check('SM-i: --help names --help-tests and no option of the tests; --help-tests lists them', r.returncode == rt.returncode == 0 and '--help-tests' in names and not (test_names & names - {'--list', '--count', '--dump'})
-      and {'--text-mode', '--pick-budget', '--twice', '--contexts', '--parse-dump', '--parse-ast'} <= test_names, (sorted(names), sorted(test_names)))
+      and {'--text-mode', '--pick-budget', '--twice', '--contexts'} <= test_names, (sorted(names), sorted(test_names)))
 for doc in ('README.md', 'README.it.md'):
     got = set(re.findall(r'(?<![\w-])--[a-z][\w-]*', open(os.path.join(MOD, doc), encoding='utf-8').read()))
     check('Y15: %s names every option of --help that is not for the tests, and only options of --help' % doc, r.returncode == 0 and len(main_names) > 12 and main_names <= got <= names,
@@ -132,11 +132,6 @@ r = subprocess.run([CLI, '--contexts', '2', hello], capture_output=True, text=Tr
 if os.path.exists('/dev/full'):
     with open('/dev/full', 'wb') as full: r = subprocess.run([CLI, hello], stdout=full, stderr=subprocess.PIPE, text=True)
     check('SM-i: every candidate on a full standard output: exit code 2, "cannot write the standard output"', r.returncode == 2 and 'cannot write the standard output' in r.stderr, (r.returncode, r.stderr[-200:]))
-# Y13: the tool gives the variable MOSAIC_DUMP_CORPUS to the module (MosaicTestOptions.dump_corpus), which copies there the sets text it reads (tests/collect_corpus.py)
-cd = os.path.join(W, 'corpus'); p = os.path.join(W, 'c.txt'); open(p, 'w').write('[a] {x}\n')
-r = subprocess.run([CLI, '--list', '1', p], capture_output=True, text=True, env=dict(os.environ, MOSAIC_DUMP_CORPUS=cd))
-if sys.platform != 'win32':                                       # (on Windows the module writes no corpus: mosaic_pdump.h)
-    check('Y13: MOSAIC_DUMP_CORPUS: the sets text copied into the folder', r.returncode == 0 and os.path.isdir(cd) and [open(os.path.join(cd, f)).read() for f in os.listdir(cd)] == ['[a] {x}\n'], (r.returncode, r.stderr[-200:]))
 md = open(os.path.join(MOD, 'docs', 'LANGUAGE.md'), encoding='utf-8').read()
 for k, m in enumerate(re.finditer(r'```sets\n(.*?)```', md, flags=re.S)):
     if '#>' in m.group(1): run('LANGUAGE.md block %d' % k, m.group(1), MOD)

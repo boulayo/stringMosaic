@@ -5,7 +5,6 @@
  * 0 = ok; different from 0 = error already printed (the suggested exit code is 2). */
 static int build_all(MosaicCtx *sx) {
     int r = load_sets_default(sx);
-    if (r == 0 && sx->pd_out) pd_stage(sx, sx->pd_out, "read");   /* mosaic_parse_dump: what the readers built, before anything else changes it */
     if (r == 0) r = check_sets(sx);
     if (r == 0) r = pe_fill_sets(sx);            /* the sets with 'pick N from POOL' take their elements from the pick */
     if (r == 0) r = comb_prepare(sx);                 /* the composite sets ('cross', 'permute') are born from the concatenations of the components */
@@ -89,7 +88,6 @@ void mosaic_set_test_options(MosaicCtx *sx, const MosaicTestOptions *t) {
     if (!sx || !t) return;
     MOSAIC_CUR(sx); sx->tx_force = t->text_index_mode;
     sx->pe_budget_opt = t->pick_budget; sx->pe_unitsize_opt = (long double)t->pick_unit_size; sx->pe_seed_opt = t->pick_seed; PE_STATS = t->pick_stats; PE_STRICT = t->pick_strict; PE_NOPRUNE = t->pick_no_prune; PE_NOABSORB = t->pick_no_absorb;
-    free(sx->pd_dir); sx->pd_dir = opt_dup(t->dump_corpus);
 }
 void mosaic_free(MosaicCtx *sx) { if (!sx) return; mem_free_all(&sx->mem); sys_mutex_destroy(&sx->msg_lock); mem_unhost(sx); }
 /* build_all, then the separators and the tails (also after a failed build, so that a host that goes on with explicit candidates finds the defaults). */

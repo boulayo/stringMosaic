@@ -186,7 +186,6 @@ static int load_sets(MosaicCtx *sx, const char *path) {
     if (nul) { mosaic_msg(sx, "sets: line %d: the line has a NUL byte\n", nul); return -2; }
     snprintf(USED_SETS_FILE, sizeof USED_SETS_FILE, "%s", path);
     plan_init(sx);                                                                     /* the memory cap (and the plan of a saved state): the sets built while the file is read keep to it */
-    pd_corpus_save(sx, path);                                                          /* MosaicTestOptions.dump_corpus: a copy of the text for the tests of the readers (mosaic_pdump.h) */
     AstTree *t = tree_read(sx, AST_FILE, f); free(own);
     if (t->nerr) return ast_msg(sx, "sets: ", t, t->epos, LX_SYNTAX);
     for (AstNode *d = t->root->kid; d; d = d->next) if (d->kind == AK_DECL) {

@@ -11,7 +11,7 @@ text: `ref_text.py`), or with Python's `re`, `hashlib` and `unicodedata`.
 **The language suites** (kind `lang`) take as their first argument a program that reads a sets file with the options of the tool they use (`--sets`, `--list N`,
 `--count`, `--count-exact`, `--count-limit`, `--count-sample`, `--quiet`, `--explain`, `--ram-budget`, `--threads`, the knobs of the picks `--pick-*`). A program
 that uses the module can run them on itself through a small script that translates the options it reads differently. The tests of kind `tool` need the tool itself
-(`--dump`, `--set`, `--out`, `--contexts`, `--text-mode`, `--parse-dump`, `--parse-ast`, `--help`); those of kind `none` read the sources and build the module, its
+(`--dump`, `--set`, `--out`, `--contexts`, `--text-mode`, `--help`); those of kind `none` read the sources and build the module, its
 examples or `api_check.c` with the compiler (`$CC`, or `cc`).
 
 ## quick
@@ -39,12 +39,12 @@ examples or `api_check.c` with the compiler (`$CC`, or `cc`).
 | `t_pickset` | the picks (`pick N from POOL`, copies, `with replacement`, `where`, `sep`, `sep … at`, `ascending`, `cross` pools, `per`) against a Python model |
 | `t_pushdown` | a `where` right after `substring(…)` or a `cross` used during the generation |
 | `fuzz_picks` | random pick files that must work or give a clean error |
-| `t_stringmosaic` | the tool: the examples of the guide with `--dump` and in 4 contexts at once (`--contexts`: with the tool built `tsan`, no race; built `asan`, the memory of the module), `--set`, `--dump`, `--help`, the folder of the corpus; `--out` (with `--threads 1` the lines of `--list` in their order, with more threads the same lines, on every block of the guide, a streamed set, a full disk) |
+| `t_stringmosaic` | the tool: the examples of the guide with `--dump` and in 4 contexts at once (`--contexts`: with the tool built `tsan`, no race; built `asan`, the memory of the module), `--set`, `--dump`, `--help`; `--out` (with `--threads 1` the lines of `--list` in their order, with more threads the same lines, on every block of the guide, a streamed set, a full disk) |
 | `fuzz_text` | `text(…)` on random texts against `ref_text.py`, in its three modes (`--text-mode`) |
 | `t_readers` | the readers of the sets file as a table form × place: how a thing is written (a list with `range`, a set in parentheses, a quoted name…) and where (`in`, `sep`, `change`, an argument…); it also checks that the word table of the lexicon (`mosaic_lex.h`) is in alphabetical order |
-| `t_ast` | the syntax tree (`mosaic_ast.h`, the grammar of `docs/LANGUAGE.md` § A) through `stringmosaic --parse-ast FILE`: every form of the grammar written by hand with its tree and its canonical text, random trees written with random spaces, capitals, quotes and parentheses that must be read back exactly, the canonical text of every accepted text read again as the same tree, the syntax errors with their line, column and `^` |
-| `t_bind` | the binder of the conditions (`mosaic_bind.h`) and the builder of the sources (`mosaic_header.h`): hand-written sets files with every function of the table of the conditions, every level and every kind of text; every row of the table of the words of a header, the sets of their own and the checks of a header. A case accepted must give the structures recorded in `t_bind.golden`; a case refused must give its message at its line, with the `^` under the place |
-| `t_canon` | the signatures of the configuration (`mosaic_sig.h`, what a host keeps to resume a walk) are computed on the canonical form of the file: what changes only the form (spaces, case of the words, comments, useless parentheses, the order of the where lines of a block) gives the same signatures, what changes the candidates or their order another one |
+| `t_expr` | the grammar of `docs/LANGUAGE.md` § A by its results: random conditions on the text of an element, written with random spaces, capitals and parentheses, must keep the words that a Python model of the same expression keeps (the precedence of the operators, the signs, the arithmetic, `case`, `in`, `like`, `count`); the syntax errors with their line, their column and the `^` |
+| `t_bind` | the binder of the conditions (`mosaic_bind.h`) and the builder of the sources (`mosaic_header.h`): hand-written sets files with every function of the table of the conditions, every level and every kind of text; every row of the table of the words of a header, the sets of their own and the checks of a header. A case accepted must give the candidates and the summary of its sets recorded in `t_bind.golden`; a case refused must give its message at its line, with the `^` under the place |
+| `t_canon` | the two signatures of a file (`mosaic_sig.h`, what a host keeps to resume a walk), as `--explain` prints them: the comments, the empty lines, the places where the lines are broken and the folder of the file do not change them; what changes the candidates, their order or the units does |
 | `t_nostate` | no writable data (one per-thread pointer allowed by name), no variable of the environment, only `mosaic_` symbols exported, `stringmosaic_hash.h` compiles alone; the module builds alone with its `Makefile` from a copy of its folder under another name (`StringMosaic-main`), with a relative `BUILD` where `make` runs; `examples/minimal.c` links with the library alone; the tool and `api_check.c` call every function of the public headers, the hash library included; the generated files are up to date |
 | `t_api` | `api_check.c`, the public interface from a program: the messages, the saved plan, the memory that runs out, and every function of the public headers that the tool does not call, with what the header and `docs/INTEGRATION.md` say it gives (the units, `mosaic_explain`, the renders, `mosaic_compose_parallel`, the signatures, the stream, the device, the hash library) |
 | `t_integration` | how a program uses the module: every example of `examples/` builds the shortest way with `-Wall -Wextra` and no warning and gives the candidates of the tool (in a file with all the cores, counted, by units as two machines would); every block of C code of the README files and of `docs/INTEGRATION.md` is a piece of an example; with `cmake`, the module, the examples with `add_subdirectory` and a program with `FetchContent` |
@@ -63,11 +63,11 @@ examples or `api_check.c` with the compiler (`$CC`, or `cc`).
 
 ## The tools for who changes the language
 
-The language must not change by accident: a sets file must give the same candidates, the same counts, the same messages and the same signatures as before, except
-where a change says otherwise. Three tools check it; none of them is run by `make test`.
+The language must not change by accident: a sets file must give the same candidates, the same counts and the same messages, except
+where a change says otherwise. The suites check it, and these tools check the suites, the estimates and the speed; `make test` runs none of them.
 
-**The mutations** (the tests of the tests). `mut_sets.py` (122 mutations: the functions of the sets, the composites, the candidate, the readers, `--list`),
-`mut_pickset.py` (49: the picks as written, the error of their estimate), `mut_picks.py` (41: the bounds of the engine of the picks) and `mut_partitions.py` (62: the classes and the partitions)
+**The mutations** (the tests of the tests). `mut_sets.py` (the functions of the sets, the composites, the candidate, the readers, `--list`),
+`mut_pickset.py` (the picks as written, the error of their estimate), `mut_picks.py` (the bounds of the engine of the picks) and `mut_partitions.py` (the classes and the partitions)
 each break one line of the sources at a time, in a copy of the module, rebuild the tool and run the suites that must notice it: every mutation must be found by at
 least one failing suite. `mutlib.py` is their machinery: it first runs the suites on the unchanged module (they must pass), then the mutants side by side, one
 every two cores. `python3 tests/run_tests.py mut` runs the four (about an hour), `python3 tests/mut_sets.py NAME` one mutation. A mutation that survives is a hole
@@ -78,17 +78,6 @@ script must be updated with the code.
 guide, rules that cut only at the end, two picks collected in memory) with SEEDS seeds each (`--pick-seed`, default 50) and counts how often the estimate is farther from
 the exact count than 1, 2 and 3 times the error it declares: for an honest error about 32 %, 5 % and less than 1 %. `python3 tests/run_tests.py slow` runs it (about 20
 minutes).
-
-**The corpus.** `collect_corpus.py OUT` collects every sets text that the module reads while its guide, its examples and its tests run, one file per text
-(`OUT/HASH.sets`, with the data files it reads in `OUT/HASH.d/`): the tool copies there what it reads when the variable `MOSAIC_DUMP_CORPUS` names a folder
-(`MosaicTestOptions.dump_corpus`). `--add PATH` adds the sets files of a folder, or a corpus made by a program that passes the same variable to the module;
-`--seeds 2,3` runs the random tests again with other seeds. The files that take too long go to `OUT/slow/`, those that test what another one tests to `OUT/dup/`.
-
-**The comparison of two versions.** `parse_diff.py OLD NEW CORPUS --candidates 300` runs two builds of the tool on every file of a corpus, in parallel, and
-prints the files whose output or exit code differ: `--parse-dump` (everything the readers built from the file: every set, the steps of the functions, the compiled
-conditions, the composites, the pools and the picks, the conditions of the candidate, the plan of the assembly, the signatures, the messages; the code is
-`src/mosaic_pdump.h`), and with `--candidates N` the first N candidates in their order and `--count` with its messages. `--ignore-error-messages` and
-`--ignore-messages` are for a change that rewrites the messages on purpose.
 
 **The measures.** `bench.py STRINGMOSAIC` times the tool on fixed inputs (generated once, with a fixed seed): reading and expanding big sets, chains of functions,
 composites in memory, streamed files, texts, picks, conditions, and every candidate written into a file with `--out` with one thread and with all of them. It keeps

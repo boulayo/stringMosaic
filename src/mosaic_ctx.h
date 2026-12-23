@@ -110,9 +110,6 @@ typedef struct MosaicCtx {
     int stream_nonascii;                                     /* the streamed file has bytes >= 0x80 (the host needs it for the length window in characters) */
     /* ---- the composition (mosaic_compose.h) ---- */
     MosaicCompPlan cplan;                                    /* the assembly of the candidates (cm_prepare) */
-    /* ---- the tests of the readers (mosaic_pdump.h) ---- */
-    FILE *pd_out;                                            /* mosaic_parse_dump: where build_all prints the stage 'read' (NULL: no dump) */
-    char *pd_dir, *pd_entry;                                 /* MosaicTestOptions.dump_corpus (FOLDER); FOLDER/HASH of the copy of the sets text being read (its data files go to FOLDER/HASH.d) */
     char *hc_cap;                                            /* while a header is built: the first message of its builder goes here (hc_err), the reader of the header writes it with the place */
 } MosaicCtx;
 
