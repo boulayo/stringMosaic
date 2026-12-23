@@ -1,8 +1,8 @@
 # Da fare su StringMosaic
 
-Aggiornato al 2026-12-22 · versione 0.18.0 · ramo `language-review` (questo file esiste solo qui).
+Aggiornato al 2026-12-23 · versione 0.18.0 · ramo `language-review` (questo file esiste solo qui).
 
-- § 1: la nuova revisione, che cosa devi decidere tu.
+- § 1: che cosa devi decidere tu.
 - § 2: il lavoro già deciso che resta da fare.
 - § 3: che cosa è stato fatto.
 - § 4: che cosa abbiamo deciso di non fare, e perché.
@@ -14,196 +14,125 @@ Per decidere basta rispondere con i codici.
 
 ## 1. Da decidere
 
-Ogni voce l'ho provata davvero, in una copia a parte: i risparmi sono contati sul codice modificato, non stimati. Nel ramo non c'è ancora niente di tutto questo.
-Si parte da **13 055 istruzioni e 11 964 righe**.
-
 | voce | in breve | istruzioni | raccomando |
 |---|---|---|---|
-| **TG1** | via `sep … at` dai `cross` e dai `permute` | −122 | sì |
-| **TG2** | via `sep … at` anche dai pick, con i «segmenti» | altre −113 | no |
-| **TG3** | via le etichette di `case` (`then rosso`) | −55 | sì |
-| **TG4** | via la stampa interna usata solo dalle prove | −845 | sì |
-| **RG1** | una parola del linguaggio è sempre quella parola | −18 | sì |
-| **RG2** | in un pick, `in {…}` accetta anche elementi che il pool non ha | +2 (con VL3) | sì |
-| **RG3** | `interleave`, `pad` e `units` prendono un insieme, come `insert` | non misurate | sì |
-| **DF1** | un'unione con un file rifiuta un insieme usato anche altrove | +2 | sì |
-| **DF2** | due avvisi sbagliati | poche (stima) | sì |
-| **CO1** | gli elementi degli insiemi in blocchi grandi | −82 | sì |
-| **CO2** | tutta la memoria in una lista sola | altre −228 | sì |
-| **VL1** | condizioni controllate presto anche quando ci sono funzioni | 0 | sì |
-| **VL2** | `matches` con una tabella già pronta | +37 | sì |
-| **VL3** | un indice per gli oggetti del pool | con RG2 | sì |
-| **VL4** | la scheda grafica scorre da sola l'insieme più grande | +33 | sì, con il programma |
+| **RG1** | una parola del linguaggio è sempre quella parola; il tuo insieme si scrive `[n]` | −18 | sì |
+| **RG3** | `interleave` e `pad` prendono un insieme, come `insert` | +20 | sì |
+| **RG4** | una condizione vale 1 o 0 anche dentro un `case` | −2 | sì |
+| **VL4** | la scheda grafica scorre da sola l'insieme più grande | +40 | decidi dopo la tua misura |
+| **VL5** | un lancio porta alla scheda più unità di lavoro | 0 (circa 20 righe nel programma) | decidi dopo la tua misura |
 
-**In tutto** le voci raccomandate portano il codice a circa **11 830 istruzioni, il 9% in meno**. Ho unito in una copia sola TG1–TG4, RG1, RG2, CO1, CO2 e VL1–VL3:
-11 667 istruzioni e 10 952 righe. Le 11 830 si ottengono rimettendo TG2 e aggiungendo DF1, VL4 e la firma che ignora gli spazi (somma, non una misura). In quella copia falliscono solo le
-prove di ciò che è stato tolto o cambiato apposta; su 1000 file di insiemi casuali dà le stesse candidate di oggi, tranne 11 che oggi sono errori (RG2). La ricerca non rallenta.
+### RG1 · Un insieme che si chiama come una parola del linguaggio
 
-### Che cosa eliminerei del tutto
+Alcune parole hanno un significato nelle condizioni: `n` (quanti pezzi), `pos` (il posto), `len` (la lunghezza), e poi `idx`, `bytes`, `seg`, `spos`, `sn`, `nseg`.
+Niente vieta di chiamare così un insieme. Allora, in una condizione, `n` è il tuo insieme o il numero dei pezzi? Oggi dipende da dove lo scrivi.
 
-**TG1, TG3 e TG4.** Le altre cose che si potrebbero togliere costano poco o servono:
+**In un `cross` vince il tuo insieme:**
 
-- **Le funzioni piccole** (`trim`, `pad`, `double`, `mirror`, `interleave`…) costano circa 10 istruzioni l'una: toglierle non semplifica niente.
-- **`classes(…)`** vale 53 istruzioni e **`units("-")`** 61. Avevi deciso di tenerle (SL17), e la misura non dà un motivo per cambiare idea.
+    [n] {1, 2}
+    [a] {x, y}
+    [k] cross(n, a) where n = 2
 
-Nei tuoi file di insiemi che posso vedere (`config_sets.txt` e le sue versioni) ci sono solo liste, `cross`, `?`, `floating`, `sep` e `[@renders]`: nessuna di queste voci li tocca.
-I file che hai solo sul tuo computer non li vedo.
+dà `2x 2y`: tiene le righe in cui il pezzo `n` è 2.
 
-### Togliere
+**In un `pick` vince la parola,** e il pool perde tutte le sue colonne, anche quelle con un nome normale:
 
-**TG1 · `sep … at` nei `cross` e nei `permute`**
-- **Che cos'è:** un separatore diverso in un punto preciso. `cross(a, b, c) sep {-} sep {/} at pos = 1` dà `x/y-z`.
-- **Come si scrive senza:** un `cross` dentro l'altro, `cross(a, {/}, cross(b, c) sep {-})`, che dà lo stesso `x/y-z`.
-- **Che cosa si guadagna:** 122 istruzioni; spariscono i «punti di unione», le righe `sep` alternative e la loro interazione con le condizioni. In più la scritta con i due
-  `cross` può andare sulla scheda grafica, che oggi rifiuta `sep … at`.
-- **Che cosa si perde:** con `permute` e `floating` il pezzo in quel posto cambia, quindi serve un'unione di più `cross`, uno per ogni pezzo che può stare lì.
-- **Raccomando: sì.**
+    [pos] {1, 2}
+    [seme] {c, q}
+    [k] pick 2 from cross(pos, seme) where count(seme = "c") = 2
 
-**TG2 · `sep … at` e i segmenti nei pick**
-- **Che cos'è:** `pick 10 from carte sep {" / "} at pos in {3, 7}` divide dieci carte in gruppi da 3, 4 e 3. Le condizioni possono poi guardare un gruppo alla volta
-  (`seg`, `spos`, `ascending(idx, segment)`).
-- **Che cosa si perde:** qui un altro modo di scriverlo **non c'è**, perché le carte non si devono ripetere fra un gruppo e l'altro.
-- **Raccomando: no.** È l'unica voce che toglie una possibilità vera. Se però non cerchi mai pezzi divisi in gruppi, sono 113 istruzioni in meno e un capitolo di guida più corto.
+dà «'seme' is not a value (the pool has no columns: a component of the cross has the name of a position)». Con `[num]` al posto di `[pos]` funziona: `1c2c 2c1c`.
 
-**TG3 · Le etichette di `case`**
-- **Che cos'è:** in un `case` si può dare un nome inventato al risultato: `count(case seme when {c, q} then rosso else nero end = rosso) = 1`.
-- **Il problema:** è l'unico posto in cui una parola senza virgolette non è il nome di qualcosa. Se sbagli a scrivere una colonna, diventa un'etichetta nuova e l'errore, se
-  arriva, parla d'altro.
-- **Come si scrive senza:** `count(seme in {c, q}) = 1`, più corto. Se i casi sono tanti, con i numeri: `then 1 else 2 end = 1`. Le tre scritture danno le stesse candidate.
-- **Raccomando: sì.** 55 istruzioni in meno, e un nome sbagliato è un errore chiaro.
+**La regola proposta:** una parola scritta da sola è sempre quella del linguaggio; il tuo insieme si scrive tra parentesi quadre, `[n] = 2`. Vale ovunque.
+- Il secondo esempio funziona senza toccarlo.
+- Il primo cambia risultato: `n = 2` vuol dire «due pezzi», che è sempre vero, quindi dà anche `1x 1y`. Per avere `2x 2y` si scrive `[n] = 2`. Aggiungerei un avviso
+  quando un componente ha uno di quei nomi.
 
-**TG4 · La stampa interna per le prove**
-- **Che cos'è:** codice che stampa la struttura interna di un file letto (`--parse-dump`, `--parse-ast`, il corpus). Serve solo alle prove del modulo: non è nella libreria che usa il programma.
-- **Due parti:** la stampa da sola vale 670 istruzioni. Altre 175 si tolgono calcolando la **firma** delle ricerche salvate dalle parole del file, invece che da una sua
-  ristampa ordinata.
-- **Che cosa si perde:**
-  - le prove che guardano la struttura interna (`t_ast`, `t_bind` e quelle legate). Restano tutte quelle che guardano le candidate, i conteggi e gli errori. **Non ho ancora
-    verificato** se queste bastano a scoprire gli stessi errori: lo controllerei prima, con le mutazioni di `tests/mut_*.py`, e se ne sfugge qualcuno aggiungerei una prova;
-  - una ricerca salvata riparte da capo anche se cambi solo delle parentesi superflue o `A` in `a` in un nome. Spazi, a capo e commenti si possono ignorare con 10–20 istruzioni (stima):
-    nella mia copia non c'è ancora.
-- **Raccomando: sì,** dopo il controllo con le mutazioni. È di gran lunga la voce che semplifica di più.
+**Raccomando: sì.** Una regola sola invece di due. Le 18 istruzioni in meno le ho misurate su una copia, prima delle ultime modifiche e senza l'avviso.
 
-### Regole più semplici e più generali
+### RG3 · `interleave` e `pad` con un insieme
 
-**RG1 · Un insieme che si chiama come una parola del linguaggio**
-- **Il problema:** con `[n] {1, 2}`, nella condizione `where n = 2` la `n` è il tuo insieme o il numero dei pezzi? Oggi dipende:
-  - in un `cross` vince il tuo insieme (la guida lo dice);
-  - in un `pick` vince la parola, e il pool perde **tutte** le colonne: `count([pos] = 1)` dà «'pos' is not a value».
-- **La regola proposta:** una parola scritta da sola è sempre quella del linguaggio; il tuo insieme si scrive tra quadre, `[n] = 2`. Vale ovunque, anche nei pick.
-- **Attenzione:** `cross(n, a) where n = 2`, con un insieme `n`, cambia risultato: oggi tiene `2x`, dopo darebbe `1x` e `2x`, perché i pezzi sono due. Aggiungerei un avviso quando
-  un componente si chiama così. Le parole interessate sono `n`, `pos`, `idx`, `len`, `bytes`, `seg`, `spos`, `sn`, `nseg`.
-- **Raccomando: sì.** 18 istruzioni in meno, avviso escluso.
+`insert` prova tutti i segni di un insieme: `insert(1, {-, +})` prova sia `-` sia `+`. `interleave` e `pad` prendono invece solo un testo, e quello che scrivi lo usano alla
+lettera. Con la parola `casa`:
 
-**RG2 · `in {…}` in un pick**
-- **Il problema:** con `[p] {a, b, c}`, `pick 2 from p where count(in {a, e, i, o, u}) = 1` è un errore: «"e" is not an item of pool». In un `cross` la stessa domanda si può fare.
-- **La proposta:** un elemento che il pool non ha semplicemente non c'è mai. L'esempio dà `ab ac ba ca`.
-- **Che cosa si perde:** un errore di battitura in quella lista non è più segnalato.
-- **Raccomando: sì.** È la regola degli altri posti.
-
-**RG3 · `interleave`, `pad` e `units` con un insieme**
-- **Il problema:** `insert(1, {-, +})` prova tutti e due i segni. `interleave(1, {-, +})` invece mette in mezzo il testo `{-, +}`: da `casa` esce `c{-, +}a{-, +}s{-, +}a`.
-  E `interleave(1, len)` infila la parola «len».
-- **La proposta:** le tre funzioni prendono un testo, una lista o un insieme, e danno un risultato per ogni elemento: `c-a-s-a` e `c+a+s+a`.
-- **Raccomando: sì.** Una regola sola per tutte le funzioni. Non l'ho ancora provata: il costo è da misurare.
-
-### Difetti trovati
-
-Ho confrontato su circa 1250 file casuali lo stesso insieme scritto in modi diversi (con un nome, dentro `distinct`, dentro un `cross`, letto da un file, con più thread), e ho rovinato apposta
-16 600 volte gli esempi delle guide cercando blocchi ed errori di memoria: nessuno. È uscito questo.
-
-**DF1 · Un'unione con un file rifiuta un insieme usato anche altrove**
-
-    [f] file(parole.txt)
-    [g] {q}
-    [u] f union g
-    [c] cross(u, g)
-
-dà «'g' is read part after part: '(g)' cannot use it». Se `f` è una lista tra graffe funziona. La correzione: in quel caso l'unione si legge in memoria. **Raccomando: sì.**
-
-**DF2 · Due avvisi sbagliati**
-- `sep {} at pos = 1` avvisa «nothing of two pieces or more is tried», ma le candidate ci sono, e sono giuste.
-- `cross({x}, {}?)` avvisa che è vuoto l'insieme `c`, mentre è vuoto il pezzo `{}`.
-
-**Raccomando: sì.**
-
-### Il codice
-
-**CO1 · Gli elementi in blocchi grandi**
-- Oggi ogni parola di un insieme ha la sua piccola richiesta di memoria. La proposta è metterle una dietro l'altra in blocchi grandi, con una sola tabella dei doppioni.
-- 82 istruzioni in meno, e insiemi grandi più veloci da costruire: tabella sotto. **Raccomando: sì.**
-
-**CO2 · Una lista sola per la memoria**
-- Oggi, alla fine, 270 istruzioni liberano a mano ogni struttura, e chi aggiunge un campo deve ricordarsi di aggiornarle. La proposta: ogni blocco entra in una lista, e alla fine si
-  libera la lista, con una riga.
-- Va fatta insieme a CO1: da sola rallentava gli insiemi grandi. **Raccomando: sì.**
-
-### La velocità
-
-Secondi oggi → con la modifica.
-
-| caso | oggi → dopo | voce |
+| scritto | oggi | con la proposta |
 |---|---|---|
-| `cross(a, b, d) where a = 1000 uppercase only`, 3 milioni, 1 thread | 0,354 → **0,003 s** | VL1 |
-| `matches "…"` su 3 milioni di candidate, 1 thread | 0,534 → **0,070 s** | VL2 |
-| un pick da 20 000 parole con `count(in b) = 1` | 0,771 → **0,014 s** | VL3 |
-| `range` con 3 milioni di numeri | 0,81 → 0,38 s | CO1 |
-| `distinct(cross(…))`, 2 milioni | 0,70–0,82 → 0,54–0,60 s | CO1 |
-| un pick di 1,1 milioni di stringhe | 0,59 → 0,42–0,51 s | CO1 |
-| una lista di 1 milione di parole | 0,083 → 0,097 s | CO1: un po' più lenta |
+| `interleave(1, {-, +}) only` | `c{-, +}a{-, +}s{-, +}a` | `c-a-s-a` e `c+a+s+a` |
+| `interleave(1, s) only`, con `[s] {-, +}` | `csasssa` (infila la lettera s) | `c-a-s-a` e `c+a+s+a` |
+| `pad(6, {-, +}) only` | un errore: vuole un carattere solo | `casa--` e `casa++` |
+| `interleave(1, "-") only` | `c-a-s-a` | `c-a-s-a` |
 
-**VL1 · Le condizioni presto anche con le funzioni.** `where a = 1000` guarda solo il pezzo `a`: senza funzioni il programma scarta subito ogni altro `a`, con una funzione qualsiasi compone tutto e
-scarta alla fine. Basta togliere un controllo, perché le condizioni sui pezzi non dipendono dalle funzioni. Il guadagno dipende da quanto scarta la condizione. **Raccomando: sì, per prima.**
+**Che cosa si perde:** quello che non è tra virgolette sarebbe un insieme, quindi `pad(6, 0)` diventa un errore e si scrive `pad(6, "0")`. `convert_sets.py` aggiungerebbe le virgolette da solo.
 
-**VL2 · `matches` con una tabella.** Il modello (`"^[a-z]+"`) diventa una tabella pronta, e ogni carattere è una sola lettura. Con caratteri accentati o modelli enormi resta il metodo di oggi.
-Verificato su 750 modelli casuali contro quelli di Python. **Raccomando: sì.**
+**Raccomando: sì.** Una regola sola per le funzioni che aggiungono caratteri. L'ho provata in una copia, anche con un file: 20 istruzioni in più, e gli esempi qui sopra vengono così. `units("-")`
+resta com'è: lì il testo è un separatore, non qualcosa da provare in più modi.
 
-**VL3 · Un indice per il pool.** Oggi un elemento si cerca scorrendo tutto il pool; con l'indice si trova subito. È la stessa modifica di RG2. **Raccomando: sì.**
+### RG4 · Una condizione dentro un `case`
 
-**VL4 · La scheda grafica.** È il collo di bottiglia più grande che ho trovato.
-- **Oggi,** se non ci sono pezzi `floating`, la CPU prepara un ordine di 80 byte **per ogni candidata**. Un thread ne prepara circa 75 milioni al secondo, e a 80 byte l'uno un
-  collegamento da 32 GB al secondo ne porta al più 400 milioni (calcolo). Una scheda veloce può restare in attesa.
-- **La proposta:** un ordine dice «questi pezzi fissi, e scorri da sola le parole dalla 1 alla 300 di quell'insieme». Con 3 milioni di candidate gli ordini scendono da 3 milioni a 10 mila,
-  e la loro preparazione da 0,040 a 0,0004 s. Le candidate sono le stesse, controllate eseguendo sulla CPU il codice della scheda.
-- **Quanto si guadagna davvero** qui non lo posso misurare: non c'è una GPU. Dipende dalla scheda e dall'hash.
-- Serve una piccola modifica anche nel programma, che prepara gli ordini: ogni ordine ha due numeri in più. **Raccomando: sì, quando si lavora sul programma.**
+Quasi ovunque una condizione vale 1 se è vera e 0 se è falsa, e ci si può contare: `(len > 2) + (like "a%") = 1` vuol dire «una sola delle due». Dentro un `case` no:
 
-**Provate e scartate:**
-- le funzioni con un solo risultato scritte direttamente nella candidata: da 0,23 a 0,19 s su 3 milioni, per 13 istruzioni. Poco;
-- più thread per costruire gli insiemi: la costruzione dura meno di 2 secondi, contro ricerche di ore;
-- l'enumerazione normale costa già circa 13 ns per candidata su un thread, contro circa 150 ns di un sha256: lì non c'è più niente da togliere che si veda.
+    [w] {a, bcd, ab}
+    [k] w where case when len > 1 then like "a%" else 1 end = 1
 
-**In che ordine le farei:** prima VL1, DF1 e DF2; poi il linguaggio (TG1, TG3, RG1–RG3 con VL3), VL2, CO1 e CO2; per ultima TG4.
+è un errore, «the result after 'then' / 'else' is a number or a text in quotes». Si aggira scrivendo `(like "a%") + 0`.
+
+**La proposta:** vale 1 o 0 anche lì. L'esempio dà `a ab`. **Raccomando: sì.** L'ho provata in una copia: basta togliere tre controlli, 2 istruzioni in meno, e le prove passano.
+
+### VL4 e VL5 · La scheda grafica aspetta la CPU
+
+**Come funziona oggi.** Il modulo taglia la ricerca in **unità di lavoro**. La CPU scrive degli **ordini** per la scheda («prova questi pezzi»), e il programma glieli manda a gruppi: ogni invio è
+un **lancio**. Ogni lancio ha un costo fisso, quindi la scheda lavora bene quando un lancio contiene milioni di candidate. Due cose lo impediscono:
+
+1. **un ordine vale una candidata sola,** se non ci sono pezzi `floating`, e in un lancio ce ne stanno 8192;
+2. **alla fine di ogni unità il lancio parte comunque,** anche se è quasi vuoto. Le unità sono piccole in casi normali: con `cross(a, b, c)` da 70, 70 e 100 elementi sono 4900 unità da 100 candidate.
+
+**VL4** toglie il primo freno: un ordine dice «questi pezzi fissi, e scorri da sola le parole dalla 1 alla 300 di quell'insieme».
+**VL5** toglie il secondo: se un'unità è piccola, il programma ne mette altre nello stesso lancio. L'ho trovato preparando la misura di VL4.
+
+I lanci che servono, contati qui:
+
+| ricerca | oggi | con VL4 | con VL4 e VL5 |
+|---|---|---|---|
+| 70 × 10 000 elementi | 140 | 70 | 16 |
+| 4 × 30 000 elementi, con due separatori | 120 | 120 | 6 |
+| 70 × 70 × 100 elementi | 4900 | 4900 | 13 |
+
+Le candidate sono le stesse in tutte le versioni: 8 forme di insiemi confrontate con la CPU.
+
+**Quanto si guadagna davvero** lo dice solo una scheda vera, e qui non c'è: è la prova 2 del § 2, con quattro programmi che cambiano solo per questo. Un indizio c'è già: nell'ultima riga, con la CPU che
+fa la parte della scheda, VL5 scende da 11,1 a 6,1 s.
+
+**Decidi dopo la misura:** VL4 se la colonna `vl4` è nettamente più veloce di `dopo`, VL5 se `vl5` è nettamente più veloce di `vl4`. Non sono nel ramo: le modifiche sono nel pacchetto delle prove, come
+patch. VL4 tocca il modulo e il programma, VL5 solo il programma.
 
 ---
 
 ## 2. Da fare
 
-1. **Le prove sul tuo computer,** in PowerShell. I file (due coppie di programmi già compilati e tre script) te li ho mandati a parte: vanno tutti in una
-   cartella nuova.
-   - `python prova_cpu.py`: la velocità sulla CPU, 9 casi, 0.17.1 contro 0.18.0;
-   - `python prova_cpu.py FILE.txt …`: i tuoi file di insiemi danno le stesse candidate?
-   - `python prova_gpu.py giusto`: la scheda prova le stesse candidate della CPU? (8 forme di insiemi);
-   - `python prova_gpu.py veloce`: quanto ci mette la scheda, prima e dopo (3 ricerche);
-   - `python tests\run_tests.py --tool …\sm_dopo.exe`, dal ramo clonato: le prove del modulo sul tuo processore.
+1. **Le prove sul tuo computer,** in PowerShell. Il pacchetto `prove_pc.zip` te l'ho mandato a parte: si apre in una cartella nuova, e dentro c'è `LEGGIMI.txt`.
 
-   `sm_dopo.exe` è di prima di EF8: per i file come ultimo pezzo il guadagno non si vede ancora.
+   | comando | risponde a | durata |
+   |---|---|---|
+   | `python prova_gpu.py giusto` | la scheda prova le stesse candidate della CPU? | alcuni minuti (stima) |
+   | `python prova_gpu.py veloce` | quanto ci mette la scheda: prima, dopo, vl4, vl5 | al più un quarto d'ora circa: si tara da sola |
+   | `python prova_cpu.py` | quanto ci mette la CPU: prima e dopo | un minuto o due |
+   | `python prova_cpu.py FILE.txt …` | i tuoi file di insiemi danno le stesse candidate? | dipende dai file |
+   | `python stringMosaic\tests\run_tests.py --tool sm_dopo.exe` | le prove del modulo passano sul tuo processore? | alcuni minuti |
 
-   La scheda si può provare già adesso: il programma 9.5.1 compila con la 0.18.0 senza modifiche. Qui una GPU non c'è, e i programmi per Windows qui si
-   possono solo compilare; il modulo da solo lo prova la CI anche su Windows.
+   «Prima» è il modulo 0.17.1, «dopo» la 0.18.0, «vl4» la 0.18.0 con in più VL4, «vl5» con VL4 e VL5. Il programma è lo stesso, la 9.5.1.
 2. **Unire il ramo** e mettere il tag `v0.18.0`. I tag li crei tu: da qui il push dei tag è rifiutato.
 3. **Il programma che usa il modulo,** quando prenderà la 0.18.0:
    - **i file degli insiemi** si riscrivono con `python3 tools/convert_sets.py --in-place FILE` (l'originale resta in `FILE.old`); quello che non sa
      riscrivere, o che conviene guardare, lo dice;
-   - **le ricerche salvate** ripartono da capo: la firma è cambiata (`SG_MODEL` 11);
+   - **le ricerche salvate** ripartono da capo: la firma è cambiata (`SG_MODEL` 12);
    - **le prove da aggiornare** sono quelle che aspettano `boundaries = …` (SL29), «text file not found» (BG10c), «min > max» per i numeri calcolati (SL5),
      un insieme spento con un pick (BG5), `about N` e `fewer than N` nel conteggio (BG6), `--count --quiet` (BG10e), e ogni file scritto nella lingua
      vecchia;
-   - **chi calcola da sé i passi di `[@renders]`** (per esempio sulla GPU) deve accettare 0 e numeri negativi in `ROTATE`, `LEFT` e `RIGHT`, 0 in `PAD`,
+   - **chi calcola da sé i passi di `[@renders]`** (per esempio sulla scheda) deve accettare 0 e numeri negativi in `ROTATE`, `LEFT` e `RIGHT`, 0 in `PAD`,
      `REPEAT` e `INTERLEAVE`, e togliere anche le tabulazioni in `TRIM`;
    - **`only_set`** mostra un insieme come se fosse l'ultimo del file;
-   - **per i file** conviene chiamare `mosaic_compose_unit` per ogni unità: `mosaic_compose_piece` funziona ancora, ma va una riga alla volta e non prende il
-     guadagno di EF8;
-   - se le prove del programma usano `--parse-dump`, `--parse-ast` o il corpus, la compilazione per le prove vuole `-DMOSAIC_TESTING` (CD2).
+   - **per i file** conviene chiamare `mosaic_compose_unit` per ogni unità: `mosaic_compose_piece` funziona ancora, ma va una riga alla volta;
+   - **`--parse-dump`, `--parse-ast` e il corpus** non esistono più (TG4): vanno tolte le prove che li usano, e `-DMOSAIC_TESTING` dalla compilazione.
 4. **EF6 · Le candidate a blocchi per il programma.** Oggi il programma riceve una chiamata per candidata (8 ns) o righe di testo da rileggere (23 ns).
    Un blocco binario con le lunghezze accanto gli eviterebbe la copia e permetterebbe di calcolare gli hash a gruppi. Dal 30 al 35% in meno dal lato del
    programma (stima). Si fa quando si lavora sul programma: senza, non si può misurare.
@@ -229,6 +158,8 @@ La regola è una: **`[nome] SORGENTE passo passo …`**, su quante righe si vuol
 | SL15, SL29 | via `mod`, `power`, `sign`, `greatest`, `least` e `boundaries` |
 | SL18 | in un pick, una condizione sui pezzi pescati e una sulla stringa si uniscono anche con `or` (dopo una funzione solo con `and`: § 4) |
 | SL2, G2 | un `cross` si comporta allo stesso modo ovunque, e tiene le sue colonne anche come pool di un pick |
+| TG3 | il risultato di un `case` è un numero o un testo **tra virgolette** (sotto) |
+| RG2 | in un pick, `in {…}` accetta anche elementi che il pool non ha: semplicemente non ci sono mai |
 
 `extract` e `drop`, con le parole `cane` e `aiuola`:
 
@@ -240,82 +171,110 @@ La regola è una: **`[nome] SORGENTE passo passo …`**, su quante righe si vuol
 | `extract(count(in vowels) = 2) only` | `ae`; `ai`, `au`, `ao`, `aa`, `iu`… | due vocali, in tutti i modi |
 | `extract(count(in vowels) = len / 2) only` | `ae`; `aiu`, `aio`, `aia`, `auo`… | tante vocali quanta è metà della parola |
 
-**Le guide** descrivono solo il linguaggio e il programma come sono, con esempi: niente versioni, niente «prima era così». Il capitolo con le differenze è
-tolto, e una prova nuova (`t_module_docs`) fallisce se in un documento ne torna traccia. Per riscrivere un file vecchio c'è `tools/convert_sets.py`.
+**TG3, i testi di un `case`.** Il testo si scrive tra virgolette, anche nel confronto:
+
+    [seme] {c, q, p, f}
+    [num] {1, 2}
+    [k] pick 2 from cross(seme, num)
+      where count(case seme when {c, q} then "rosso" else "nero" end = "rosso") = 1
+
+Una parola senza virgolette è sempre il nome di qualcosa, quindi `then rosso` è un errore chiaro: «'rosso' is not a column, a set or an object of the pool».
+
+**RG2, l'esempio.** Con `[p] {a, b, c}`, `pick 2 from p where count(in {a, e, i, o, u}) = 1` dà `ab ac ba ca`; prima era un errore, perché `e` non è nel pool. In cambio, un errore di battitura in
+quella lista non è più segnalato.
+
+**Le guide** descrivono solo il linguaggio e il programma come sono, con esempi: niente versioni, niente «prima era così». Una prova (`t_module_docs`) fallisce se in un documento ne torna
+traccia. Per riscrivere un file vecchio c'è `tools/convert_sets.py`.
 
 Il **posto nella lista** conta ancora dove l'ordine è la domanda: `ascending`, `descending`, `run`, `groups` e `idx`.
 
 ### La velocità
 
-Secondi con la 0.17.1 (**prima**) e con la 0.18.0 (**dopo**), stessi insiemi e stesse candidate: il numero più piccolo è il migliore. «4,5 volte» vuol dire
-che la nuova ci mette 4,5 volte **meno**. Sono i 9 casi di `prova_cpu.py`, il migliore di 9 giri; fra una misura e l'altra i rapporti si spostano anche del 20%.
+Secondi con la 0.17.1 (**prima**) e con la 0.18.0 (**dopo**), stessi insiemi e stesse candidate: il numero più piccolo è il migliore. «4 volte» vuol dire
+che la nuova ci mette 4 volte **meno**. Sono i 9 casi di `prova_cpu.py`; fra una misura e l'altra i rapporti si spostano anche del 20%.
 
 | caso | candidate | 1 thread: prima → dopo | più veloce | 4 thread: prima → dopo | più veloce |
 |---|---|---|---|---|---|
-| un file di 3000 parole, poi un numero (EF1, EF3, EF4) | 12 milioni | 0,186 → 0,174 s | 1,1 volte | 0,187 → 0,042 s | **4,5 volte** |
-| un file di 200 000 parole, poi un numero | 12 milioni | 0,222 → 0,209 s | 1,1 | 0,162 → 0,065 s | **2,5** |
-| un numero, poi un file | 12 milioni | 0,319 → 0,302 s | 1,1 | 0,318 → 0,088 s | **3,6** |
-| candidate di 50 caratteri (EF3) | 12 milioni | 0,466 → 0,194 s | **2,4** | 0,121 → 0,051 s | **2,4** |
-| tre insiemi con separatori e code | 43 milioni | 0,801 → 0,513 s | 1,6 | 0,232 → 0,140 s | 1,7 |
-| tre insiemi con condizioni | 1,8 milioni | 0,161 → 0,147 s | 1,1 | 0,049 → 0,044 s | 1,1 |
-| un pick con una somma (EF5, EF7) | 226 mila | 0,191 → 0,110 s | 1,7 | 0,184 → 0,099 s | 1,9 |
-| un `permute` di 10 pezzi (EF11) | 3,6 milioni | 0,157 → 0,095 s | 1,7 | 0,155 → 0,031 s | **5,1** |
-| parole con due vocali tolte (`drop`) | 224 mila | 0,086 → 0,082 s | 1,1 | 0,070 → 0,065 s | 1,1 |
+| un file di 3000 parole, poi un numero | 12 milioni | 0,276 → 0,221 s | 1,3 volte | 0,262 → 0,067 s | **3,9 volte** |
+| un file di 200 000 parole, poi un numero | 12 milioni | 0,305 → 0,255 s | 1,2 volte | 0,211 → 0,085 s | **2,5 volte** |
+| un numero, poi un file | 12 milioni | 0,399 → 0,219 s | 1,8 volte | 0,388 → 0,064 s | **6,0 volte** |
+| candidate di 50 caratteri | 12 milioni | 0,473 → 0,267 s | 1,8 volte | 0,129 → 0,074 s | 1,8 volte |
+| tre insiemi con separatori e code | 43 milioni | 1,117 → 0,717 s | 1,6 volte | 0,277 → 0,177 s | 1,6 volte |
+| tre insiemi con condizioni | 1,8 milioni | 0,204 → 0,183 s | 1,1 volte | 0,058 → 0,051 s | 1,1 volte |
+| un pick con una somma | 226 mila | 0,273 → 0,158 s | 1,7 volte | 0,230 → 0,099 s | **2,3 volte** |
+| un `permute` di 10 pezzi | 3,6 milioni | 0,174 → 0,143 s | 1,2 volte | 0,167 → 0,045 s | **3,7 volte** |
+| parole con due vocali tolte (`drop`) | 224 mila | 0,126 → 0,093 s | 1,4 volte | 0,095 → 0,070 s | 1,4 volte |
 
-**Perché con 4 thread il guadagno a volte è così grande.** Nelle righe 1, 3 e 8 il «prima» è uguale con 1 e con 4 thread: il lavoro era **un'unità sola**, quindi
-un thread lavorava e gli altri aspettavano. Ora si divide fra tutti. Con un file di milioni di righe era già diviso, e il guadagno è piccolo (da 0,077 a 0,070 s).
-Misurati a parte, contro la versione prima delle modifiche di velocità: la lettura di 180 000 parole con quattro funzioni scende da 0,345 a 0,203 s, un file dietro un
-insieme opzionale con 4 thread da 0,426 a 0,188 s. Nessun caso misurato è più lento oltre l'errore di misura.
+**Perché con 4 thread il guadagno a volte è così grande.** Nelle righe 1, 3 e 8 il «prima» è quasi uguale con 1 e con 4 thread: il lavoro era **un'unità sola**, quindi
+un thread lavorava e gli altri aspettavano. Ora si divide fra tutti.
+
+**Le voci di questa revisione,** ognuna con il caso che la mostra meglio:
+
+| caso | prima → dopo | voce |
+|---|---|---|
+| `cross(a, b, d) where a = 1000 uppercase only`, 3 milioni, 1 thread | 0,354 → **0,003 s** | VL1 |
+| `matches "…"` su 3 milioni di candidate, 1 thread | 0,534 → **0,070 s** | VL2 |
+| un pick da 20 000 parole con `count(in b) = 1` | 0,771 → **0,014 s** | VL3 |
+| `range` con 3 milioni di numeri | 0,81 → 0,38 s | CO1 |
+| `distinct(cross(…))`, 2 milioni | 0,627 → 0,515 s | CO1 |
+| un pick di 1,1 milioni di stringhe | 0,59 → 0,42–0,51 s | CO1 |
+| una lista di 1 milione di parole | 0,080 → 0,095 s | CO1: un po' più lenta |
+
+- **VL1:** `where a = 1000` guarda solo il pezzo `a`. Ora gli altri `a` si scartano subito anche quando dopo c'è una funzione. Quanto si guadagna dipende da quanto scarta la condizione.
+- **VL2:** il modello di `matches` diventa una tabella pronta, e ogni carattere è una sola lettura. Con caratteri accentati o modelli enormi resta il metodo di prima.
+- **VL3:** un elemento del pool si trova con un indice, invece di scorrerlo tutto.
+- **La memoria di CO1:** una lista di 1 milione di parole occupa 74 MB invece di 56; il `distinct` qui sopra 167 invece di 191.
 
 **EF8:** un file come ultimo pezzo di un `cross` costava il doppio per candidata, perché si leggeva una riga alla volta e la stringa si riscriveva da capo. Ora se ne tengono 64 alla
-volta. Secondi per 27 milioni di candidate, il migliore di 9 giri:
-
-| scritto | 1 thread: prima → dopo | 4 thread: prima → dopo | le stesse parole in memoria (1 e 4 thread) |
-|---|---|---|---|
-| `cross(a, file)` | 0,691 → **0,397 s** | 0,223 → **0,112 s** | 0,380 e 0,108 s |
-| `cross(a, b, file)` | 0,756 → **0,407 s** | 0,214 → **0,116 s** | |
-| `cross(file, a)` | 0,369 → 0,375 s | 0,095 → 0,096 s | |
-
-Effetti collaterali: cambia l'**ordine** di `--list` quando c'è un file (le candidate, le unità e i conteggi sono gli stessi), e ogni thread usa circa 4 KB in più. Il codice ha 2 istruzioni in più e 4
-righe in meno. Il taglio in unità non cambia, quindi una ricerca riprende dalle unità finite come prima.
+volta: `cross(a, file)` con 27 milioni di candidate scende da 0,691 a 0,397 s con un thread, e da 0,223 a 0,112 s con quattro; le stesse parole in memoria ci mettono 0,380 e 0,108 s.
 
 **EF11:** in un `permute` tutti i pezzi si spostano, e il lavoro era un'unità sola: un thread, e una ricerca interrotta ripartiva da capo. Ora le unità si
-tagliano anche sui pezzi mobili, quindi valgono i thread, la ripresa e più macchine. L'ordine di `--list` è lo stesso, tranne che con più separatori:
-si alternano a ogni gruppo di candidate, come già in un `cross`.
+tagliano anche sui pezzi mobili, quindi valgono i thread, la ripresa e più macchine.
 
 ### Il codice
 
-- Da 13 642 a 13 055 istruzioni, da 12 446 a 11 964 righe.
-- **CD1:** un `cross` in memoria lo compone lo stesso codice delle candidate. **CD2:** gli strumenti delle prove sono fuori dalla libreria. **CD7:** tolti i
-  resti mai usati.
-- **CD8:** ogni funzione del modulo è eseguita da almeno una prova. Scrivendo queste prove è uscito un difetto vecchio, corretto (sotto).
+Dall'inizio delle due revisioni: **da 13 642 a 11 866 istruzioni (−13%), da 12 446 a 11 079 righe.** Questa seconda parte:
+
+| voce | che cosa | istruzioni |
+|---|---|---|
+| **CO1, CO2** | gli elementi degli insiemi stanno in blocchi grandi; tutta la memoria è in una lista sola, che alla fine si libera con una riga | −336 |
+| **TG4** | via la stampa interna usata solo dalle prove | −852 |
+| **VL1, VL2, VL3, RG2, TG3, DF1, DF2** | insieme | +18 |
+| la correzione di CO2 (sotto) | | −19 |
+
+**TG4, che cosa ha cambiato.**
+- Le prove guardano quello che il modulo dà (candidate, conteggi, errori), non la sua struttura interna. Che bastino l'ho controllato con le mutazioni: si guasta apposta una riga del
+  modulo e si guarda se una prova se ne accorge. Sono 289 guasti: al primo giro
+  ne sfuggivano 7. Cinque mostravano prove mancanti, che ho aggiunto; due cadevano su controlli superflui, che ho tolto. Ora li trovano tutti e 289.
+- La **firma** di una ricerca salvata si calcola dal testo del file. Non contano i commenti, le righe vuote, gli a capo e gli spazi in fondo alle righe. Contano invece gli spazi in più **dentro** una
+  riga, le parentesi superflue e le maiuscole: se li cambi, la ricerca riparte da capo. Gli spazi interni contano perché a volte cambiano il significato: `in {a-b}` è un elemento, `in {a - b}` un
+  altro.
+
+**La correzione di CO2.** Con la memoria in una lista sola, due thread che chiedono memoria insieme si aspettano a vicenda. Preparando le prove per il tuo computer ho visto che
+`drop(count(in vowels) = 2)`, che la chiedeva sette volte per parola, con 4 thread era passato da 0,060 a 0,265 s. Ora le funzioni che girano su ogni parola non ne chiedono più, e nella stessa misura il
+tempo è 0,048 s. Una prova nuova (`tests/alloc_check.c`) conta le richieste con 1000 e con 4000 parole, e fallisce se crescono con le parole.
+
+**Nella prima parte:** un `cross` in memoria lo compone lo stesso codice delle candidate (CD1), tolti i resti mai usati (CD7), ogni funzione del modulo è eseguita da almeno una prova (CD8).
 
 ### I difetti corretti
 
+- **DF1:** un'unione con un file rifiutava un insieme usato anche altrove («'g' is read part after part»). Ora l'unione si legge in memoria. Con `[f] file(parole.txt)`, `[g] {q}`, `[u] f union g`,
+  `[c] cross(u, g)` funziona come quando `f` è una lista.
+- **DF2:** due avvisi sbagliati: `sep {} at pos = 1` diceva che non si provava niente, ma le candidate c'erano; `cross({x}, {}?)` diceva vuoto l'insieme `c` e non il pezzo `{}`.
 - **Un secondo argomento in `extract`, `drop` e `units`** (`units("-", "x")`) era ignorato in silenzio; ora è un errore.
-- **La stima di `--count` su un `permute` grande** non finiva: 38 secondi con 12 pezzi, senza fine con 15. Il percorso dei pezzi mobili non guardava il segnale
-  di stop. Ora 0,07 secondi, con l'errore dichiarato.
+- **La stima di `--count` su un `permute` grande** non finiva: 38 secondi con 12 pezzi, senza fine con 15. Ora 0,07 secondi, con l'errore dichiarato.
 - **BG1–BG8, BG9b, BG10a–BG10e:** ognuno ha la sua prova in `tests/`.
 - **`sep … at` oltre il 63° punto di unione:** nel `cross` della candidata il separatore spariva in silenzio; ora è l'errore che c'era già negli altri `cross`.
 - **Un pool vuoto** ha un messaggio solo, «'…' has no elements», invece di quattro.
-- **Un `cross` che non può essere generato al volo** perché un suo `where`, scritto dopo una funzione, nomina i componenti: l'errore ora dice questo, e non
-  «it is off or it is a pick».
-- **`tests/bench.py`:** con `--data` relativo falliva in silenzio, e misurava anche la lettura in Python.
+- **Un `cross` che non può essere generato al volo** perché un suo `where`, scritto dopo una funzione, nomina i componenti: l'errore ora dice questo.
 
 ---
 
 ## 4. Deciso di no, o lasciato com'è
 
-CD1 ed EF10 sono conclusioni mie, dalle misure che avevi chiesto: se non ti convincono si riaprono.
-
-- **CD1, il `cross` generato al volo dentro il compositore: no, per ora.** Avevi chiesto «perché no, se toglie 50 righe senza effetti collaterali?».
-  Oggi gli effetti ci sono:
-  - toglie circa 75 righe e ne aggiunge circa 40 (stima);
-  - il compositore va solo in ordine, mentre il `cross` al volo sa dare l'elemento numero *k*. Senza, le stime di `--count` guarderebbero solo l'inizio
-    di ogni unità, e sarebbero sbagliate in silenzio;
-  - il guadagno di velocità sarebbe al più 1,3 volte (stima dalle istruzioni contate): il 60% del lavoro è fuori da quel pezzo.
-
-  Con EF11 è caduto un quarto motivo: un `permute` nel compositore ora userebbe tutti i thread. Resta decisivo il secondo.
+- **TG1, TG2 · `sep … at` resta ovunque,** nei `cross`, nei `permute` e nei pick, con i segmenti (`seg`, `spos`, `ascending(idx, segment)`).
+- **CD1, il `cross` generato al volo dentro il compositore: no, per ora.** Il compositore va solo in ordine, mentre il `cross` al volo sa dare l'elemento numero *k*. Senza, le stime di `--count`
+  guarderebbero solo l'inizio di ogni unità, e sarebbero sbagliate in silenzio. Toglierebbe circa 75 righe e ne aggiungerebbe circa 40 (stima). È una conclusione mia: se non ti convince si riapre.
 - **EF11, la parte lasciata fuori:** un `cross` con pochissimi elementi fissi e il resto `floating`, come `cross({x}, floating(w))`, resta un'unità sola. Quelle
   candidate le può comporre la scheda grafica, che riceve i pezzi fissi e fa da sé i mobili: tagliarli darebbe unità diverse fra CPU e GPU. Con un solo
   pezzo fisso c'è il rimedio: `permute({x}, w)` dà le stesse candidate con tutti i thread.
@@ -325,8 +284,7 @@ CD1 ed EF10 sono conclusioni mie, dalle misure che avevi chiesto: se non ti conv
     comincia per `d`).
   - Dopo una **funzione** la stringa è un'altra: con `reverse only`, `dab` diventa `bad`. Da lì in poi il programma ha in mano il testo `bad`, e non sa più che
     veniva da `d` e `ab`.
-  - Con **`and`** non è un problema: la domanda sui pezzi si fa mentre si pesca, quella sul testo dopo la funzione. Ognuna da sola può scartare.
-    `reverse only` e poi `where count(in {c}) = 1 and like "d%"` dà `dc`.
+  - Con **`and`** non è un problema: ognuna delle due domande può scartare da sola, nel momento in cui si può fare.
   - Con **`or`** nessuna delle due può scartare da sola: un pick senza `c` si potrebbe salvare grazie al testo finale. Bisognerebbe portarsi dietro i pezzi di ogni
     stringa fino alla fine, per tutti i pick.
   - **Come si scrive lo stesso:** due pick e la loro unione:
@@ -341,13 +299,13 @@ CD1 ed EF10 sono conclusioni mie, dalle misure che avevi chiesto: se non ti conv
         [h] h1 union h2
 
     dà `cd dc cba bac dba`: manca solo `bad`, che non ha `c` e non comincia per `d`. Se la funzione non cambia ciò che la condizione guarda, basta scrivere il `where` prima della funzione.
-- **SL19, i doppioni di `text(…)`:** restano come sono, come quelli dei `cross` (SL1).
-- **EF9, le funzioni su un file:** il costo è distribuito, e nessun pezzo supera il 10%. Anche togliendo tutta la tabella dei doppioni si guadagna il 3%.
-  Un percorso a parte dà 1,4 volte, ma sarebbe una seconda copia delle funzioni.
-- **EF10, la compilazione guidata dai dati (PGO):** da 0 a 18%, di solito dal 5 al 10%, misurata sugli stessi file dell'allenamento, cioè nel caso migliore. Vuole
-  due compilazioni e un allenamento: non vale la pena. `-O3` e `-march=native` non danno niente di misurabile.
+- **SL1, SL19, i doppioni** dei `cross` e di `text(…)` restano: toglierli sempre rallenta la ricerca. Chi li vuole togliere scrive `distinct(…)`.
+- **EF9, le funzioni su un file:** il costo è distribuito, e nessun pezzo supera il 10%. Un percorso a parte dà 1,4 volte, ma sarebbe una seconda copia delle funzioni.
+- **EF10, la compilazione guidata dai dati (PGO):** di solito dal 5 al 10%, misurata nel caso migliore. Vuole due compilazioni e un allenamento: non vale la pena. `-O3` e `-march=native` non
+  danno niente di misurabile.
+- **Le funzioni con un solo risultato scritte direttamente nella candidata:** da 0,23 a 0,19 s su 3 milioni di candidate, per 13 istruzioni in più. Poco.
+- **Più thread per costruire gli insiemi:** la costruzione dura meno di 2 secondi, contro ricerche di ore.
 - **EF2, EF5 (il blocco unico), G1, G3, CD3, CD4, CD5, CD6:** poco guadagno per il lavoro o per il rischio.
-- **SL1:** i doppioni restano come sono: toglierli sempre rallenta la ricerca.
-- **Restano nel linguaggio:** SL8 (nomi senza distinzione fra maiuscole e minuscole), SL13 `tail`, SL14 `directions both`, SL17 le partizioni, SL18 le
-  funzioni dei pick, SL20 la union letta a parti, SL21 `matches`, SL22 i numeri calcolati, SL23 la stima dei pick, SL24 `!`, SL25 `[@renders]`, SL26
-  `pattern`, SL27 `idx`, SL28 gli insiemi `…Ext`.
+- **Restano nel linguaggio:** le funzioni piccole (`trim`, `pad`, `double`, `mirror`: circa 10 istruzioni l'una), SL8 (nomi senza distinzione fra maiuscole e minuscole), SL13 `tail`, SL14
+  `directions both`, SL17 le partizioni (`classes` 53 istruzioni, `units` 61), SL18 le funzioni dei pick, SL20 la union letta a parti, SL21 `matches`, SL22 i numeri calcolati, SL23 la stima dei pick,
+  SL24 `!`, SL25 `[@renders]`, SL26 `pattern`, SL27 `idx`, SL28 gli insiemi `…Ext`.
