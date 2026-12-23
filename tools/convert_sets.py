@@ -12,6 +12,7 @@ What it changes:
   * one number is exact: remove(2) is remove(0, 2), leet is leet(0, 1000); 'all' is a big number, and extract(count(in V) = all) is extract(in V);
   * a '"' attached to a letter is written \\";
   * the labels of case are texts in quotes: then red ... end = red is then "red" ... end = "red";
+  * the number of pieces, n, is pieces: pos = n becomes pos = pieces; a component called pieces is written [pieces] in a condition;
   * in a pick a column compared by its place in the list (value >= 10) becomes value in {...}, sum(value) the sum of the places.
 What it cannot rewrite is reported on the standard error."""
 import re, sys
@@ -26,7 +27,7 @@ EDITS = {'remove': 1, 'swap': 1, 'change': 2, 'insert': 2, 'leet': 1, 'swapcase'
 NUMBERS = set('left right substring rotate pad interleave repeat remove swap change insert replace leet swapcase'.split())
 COMPUTED = re.compile(r'(?i)(?<![\w"])(len|bytes|count|case)\b')
 MANY = '1000'
-NOLABEL = {'true', 'false', 'pos', 'n', 'idx', 'len', 'bytes', 'seg', 'spos', 'sn', 'nseg'}      # after then and else: a number, not a label
+NOLABEL = {'true', 'false', 'pos', 'n', 'pieces', 'idx', 'len', 'bytes', 'seg', 'spos', 'sn', 'nseg'}      # after then and else: a number, not a label
 EVERY = re.compile(r'(?i)count\s*\(\s*(in\s+(?:\[[^\]\n]*\]|[\w\u0080-\U0010ffff#]+))\s*\)\s*=\s*all(?![\w#])')      # in extract and drop: every piece of a class
 TEXTUAL = re.compile(r'(?i)\bwhere\b.*\bcount\s*\(', re.S)      # after a pick in its header: a count of the pieces of the text, not of the objects
 
@@ -60,7 +61,7 @@ class Reader:
 
     def __init__(self, conv, t):
         self.c, self.t, self.p, self.cols = conv, t, 0, None
-        self.labels = 0
+        self.labels = 0; self.comps = set()                            # the components of the crosses read (a component called n is that component, in the conditions of its cross)
 
     def ws(self):
         m = TRIVIA.match(self.t, self.p); self.p = m.end(); return m[0]
@@ -166,6 +167,11 @@ class Reader:
         self.cols = keep
         return o
 
+    def name(self, w):
+        """the word w of a condition"""
+        o = self.take(len(w))
+        return 'pieces' if w == 'n' and (self.cols is not None or w not in self.comps) else '[%s]' % o if w == 'pieces' else o
+
     def step(self, w):
         if w == 'where':
             return self.take(5) + self.ws() + self.expr()
@@ -179,7 +185,8 @@ class Reader:
         return '(' + s + ')' if more else s
 
     def call(self, w):
-        o = self.take(len(w)) + self.ws() + self.need('('); a, seps, cols = [], [], {}
+        o = self.take(len(w)) + self.ws() + self.need('('); a, seps, cols, keep = [], [], {}, self.comps
+        if w in ('extract', 'drop', 'classes'): self.comps = set()
         while True:
             seps.append(self.ws())
             if self.at(')') and not a: break
@@ -187,7 +194,7 @@ class Reader:
             t = self.ws()
             if self.at(')'): seps.append(t); break
             a[-1] += t + self.need(',')
-        self.take(1)
+        self.take(1); self.comps = keep
         if w == 'rotate' and [x.strip().lower() for x in a] == ['all']: a = ['0, ' + MANY]
         if w not in ('extract', 'drop', 'classes'): a = [re.sub(r'(?i)^all(?=\s*,?$)', MANY, x) for x in a]
         if w in NUMBERS and any(COMPUTED.search(x) for x in (a[:-1] if w in ('change', 'insert', 'replace') else a)):
@@ -206,7 +213,7 @@ class Reader:
             if self.word() == 'floating' and self.after(8) == '(': o = self.call('floating')
             else:
                 o = self.set()[0]; s = self.src
-                if s and s[0] == 'name': cols[s[1]] = expand(self.c.lists[s[1]]) if s[1] in self.c.lists else None
+                if s and s[0] == 'name': self.comps.add(s[1]); cols[s[1]] = expand(self.c.lists[s[1]]) if s[1] in self.c.lists else None
             q = self.p; g = self.ws()
             if self.at('?'): return o + g + self.take(1)
             self.p = q; return o
@@ -281,9 +288,10 @@ class Reader:
             mine = self.labels; self.labels += labels
             return ['x', o + self.take(3), ('labels', None) if mine else None]
         if self.after(len(w)) != '(' or w.isdigit():
-            return ['x', self.take(len(w)), ('number' if w.isdigit() else 'name', w)]
+            o = self.name(w); return ['x', o, ('number' if w.isdigit() else 'name', o.lower().strip('[]'))]
         if w == 'range': return ['x', self.call(w), None]
-        o = self.take(len(w)) + self.ws() + self.take(1) + self.ws(); a = self.p
+        o = self.name(w) + self.ws() + self.take(1) + self.ws(); a, keep = self.p, self.comps
+        if w == 'count' and not (self.word() == 'n' and self.after(1) == ','): self.comps = set()
         while not self.at(')'):
             if w == 'count' and self.at('*'): o += self.take(1) + self.ws(); continue
             if self.word() in ('distinct', 'where') and self.after(len(self.word())) not in ('=', ')', ','): o += self.take(len(self.word())) + self.ws()
@@ -293,7 +301,7 @@ class Reader:
                 if self.at(','): o += self.take(1) + self.ws()
             elif self.at(','): o += self.take(1) + self.ws()
             elif not self.at(')'): raise Cannot(self.t[self.p:self.p + 30])
-        x = self.t[a:self.p].split(',')[0].strip().strip('[]').strip().lower(); one = ',' not in self.t[a:self.p]; self.take(1)
+        x = self.t[a:self.p].split(',')[0].strip().strip('[]').strip().lower(); one = ',' not in self.t[a:self.p]; self.take(1); self.comps = keep
         if self.cols and x in self.cols and w in ('sum', 'max', 'min'):
             l = self.cols[x]; n = [plain(r) for r in l or []]
             if l is None or w != 'sum' or not one: self.c.warn('%s(%s): it was the place in the list, now it is the number' % (w, x))
@@ -423,7 +431,7 @@ class Converter:
             if c:
                 if s is src and r.p < len(h): note = c[0]
                 elif s is not src and r.p < len(h): steps[-1:] = [steps[-1] + '  ' + c[0] + '\n '] if steps else []
-        self.elements = items if src is not None and not steps else None
+        self.elements = items if src is not None and not steps else None; self.comps = r.comps
         return lead, src, note, steps, cols, kind, first, o
 
     def one(self, b):
@@ -437,6 +445,7 @@ class Converter:
         for w, gap, t in clauses:
             r = Reader(self, t); r.cols = cols; o = r.take(len(w)) + r.ws()
             if w == 'where':
+                r.comps = self.comps
                 o += r.expr(); q = r.p; g = r.ws()
                 if r.word() == 'per':
                     o += g + r.take(3) + r.ws(); m = SETNAME.match(t, r.p); o += r.take(len(m[0])) if m and '-' not in m[0] else '[%s]' % r.take(len(m[0])) if m else r.raw(' \n')

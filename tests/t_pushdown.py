@@ -64,7 +64,7 @@ for i in range(N):
                     k = rnd.random()
                     if k < 0.4: v = rnd.randint(1, 3); ats.append(('pos = %d' % v, lambda q, n, v=v: q == v))
                     elif k < 0.7: ats.append(('pos in {1, 3}', lambda q, n: q in (1, 3)))
-                    else: ats.append(('pos = n - 1', lambda q, n: q == n - 1))
+                    else: ats.append(('pos = pieces - 1', lambda q, n: q == n - 1))
                     lines.append('  sep {%s} at %s' % (', '.join('"%s"' % a for a in atseps), ats[-1][0]))
             rnd.shuffle(lines); lines.sort(key=lambda l: l.startswith('  where'))          # the parts of the cross, in any order, then its where lines
             text = '[x] {%s}\n[y] {%s}\n[s] cross(%s)\n%s' % (', '.join(x), ', '.join(y), ', '.join(comps), '\n'.join(lines))

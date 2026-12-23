@@ -48,8 +48,8 @@ enum {
 #define BF_CASETEXT 1u    /* a text after then / else, or a case that gives texts */
 #define BF_NEG 2u         /* != and not in: the result is negated */
 #define BF_IDX 4u         /* idx is inside */
-#define BF_CTX 8u         /* a position is inside (pos, n, ..., idx) */
-#define BF_POS 16u        /* a position other than idx and n is inside */
+#define BF_CTX 8u         /* a position is inside (pos, pieces, ..., idx) */
+#define BF_POS 16u        /* a position other than idx and pieces is inside */
 #define BF_N 32u          /* n is inside */
 #define BF_GAP 64u        /* a position at the joint of 'sep ... at' */
 #define BF_INFLAGS (BF_CTX | BF_POS | BF_N | BF_IDX)    /* what a node gets from its children */
@@ -103,7 +103,7 @@ static const BFn BD_FNS[] = {
 };
 #define BD_NFNS ((int)(sizeof BD_FNS / sizeof BD_FNS[0]))
 /* the constructs that hold for a single object, and what they say where they cannot be: [construct][level] (NULL: allowed; %s: the text, or the function) */
-#define BD_GAPOPS "'sep ... at' allows only pos, n, numbers and operators"
+#define BD_GAPOPS "'sep ... at' allows only pos, pieces, numbers and operators"
 #define BD_PIECEFN "%s() is not allowed in a condition on a piece of a text"
 #define BD_WHOLE "%s() works on the whole pick: it cannot be used here"
 static const char *const BD_LVMSG[LC_N][5] = {
@@ -115,7 +115,7 @@ static const char *const BD_LVMSG[LC_N][5] = {
 };
 /* what a name can be, in the order it is looked for (bd_lookup), and what it says where it cannot be: [symbol][level] (%s: the name; NULL: allowed) */
 enum { SY_NONE, SY_PV, SY_COLUMN, SY_CTX, SY_ATTR, SY_SPROP, SY_ITEM, SY_SET, SY_N };
-#define BD_GAPNAME "'sep ... at' allows only pos and n: \"%s\" is not allowed"
+#define BD_GAPNAME "'sep ... at' allows only pos and pieces: \"%s\" is not allowed"
 #define BD_UNKNOWN "unknown name \"%s\""
 #define BD_INPAIR "inside a pair '%s' needs the item it is about"
 #define BD_PIECENAME "'%s' is not allowed in a condition on a piece of a text"
@@ -130,7 +130,7 @@ static const char *const BD_SYMMSG[SY_N][5] = {
     [SY_ITEM]   = { "'%s' refers to a single item",            NULL, NULL,                                                             BD_GAPNAME, BD_PIECENAME },
     [SY_SET]    = { BD_UNKNOWN,                                NULL, NULL,                                                             BD_GAPNAME, NULL },
 };
-/* the positions a level allows (a bit per CV_*): the whole pick and a pair only n and nseg (the others need an object), the joint and a piece only pos and n */
+/* the positions a level allows (a bit per CV_*): the whole pick and a pair only pieces and nseg (the others need an object), the joint and a piece only pos and pieces */
 static const unsigned BD_CTXOK[5] = { (1u << CV_N) | (1u << CV_NSEG), ~0u, (1u << CV_N) | (1u << CV_NSEG), (1u << CV_POS) | (1u << CV_N), (1u << CV_POS) | (1u << CV_N) };
 
 /* the functions of one kind of node: never inlined in the recursion, so that a long chain (a and b and c ... 4000 times) costs a small frame per level */
@@ -172,7 +172,7 @@ static int bd_username(const BindCx *B, const char *w) {
 static int bd_kw(const BindCx *B, const char *w) {
     int k = lx_kw(w, strlen(w)); if (!k) return 0;
     int up = 0; for (const char *c = w; *c; c++) if (*c >= 'A' && *c <= 'Z') up = 1;
-    if (!up) return k;
+    if (!up || (LX_WORDTAB[k].flags & LW_RES)) return k;
     return (LX_WORDTAB[k].flags & LW_COND) && !bd_username(B, w) ? k : 0;
 }
 static int bd_ctxvar(int kw) { for (int i = 0; kw && i < (int)(sizeof PE_CTXKW / sizeof PE_CTXKW[0]); i++) if (PE_CTXKW[i] == kw) return i; return -1; }
@@ -218,7 +218,7 @@ static int bd_cite(BindCx *B, int pos, const char *w, int j) {
  * the words sep and tail are its separator and its tail */
 static int bd_column(const BindCx *B, const char *w, int kw, int *nk) {
     const CombSpec *cs = B->colcs; int k0 = -1; *nk = 0;
-    if (!cs || !B->D || !B->D->strmode || B->lvl == LVL_PIECE) return -1;
+    if (!cs || !B->D || !B->D->strmode || B->lvl == LVL_PIECE || kw == LXK_PIECES) return -1;
     if (cs->colsep && (kw == LXK_SEP || kw == LXK_TAIL)) { *nk = 1; return cs->colsep - 1 + (kw == LXK_TAIL); }
     for (int k = 0; k < cs->nit; k++) if (cs->it[k].tok && name_eq(cs->it[k].tok, w)) { if (k0 < 0) k0 = k; (*nk)++; }
     return k0;
@@ -659,7 +659,7 @@ static int bd_clash(BindCx *B, const char *w, char *what, size_t cap) {
 /* a sort key: idx, a column or a text property */
 static int bd_key(BindCx *B, AstNode *k, const char *who, int nk) {
     if (nk >= 3) return bd_fail(B, k->pos, "%s: at most 3 keys", who);
-    const char *w = bd_text(B, k); int kw = k->kind == AK_QNAME ? 0 : bd_kw(B, w), at = pe_find_attr(B->D, w), sp = bd_sprop(kw);
+    const char *w = bd_text(B, k); int kw = k->kind == AK_QNAME ? 0 : bd_kw(B, w), at = bd_ctxvar(kw) >= 0 ? -1 : pe_find_attr(B->D, w), sp = bd_sprop(kw);
     if (bd_ctxvar(kw) == CV_IDX) { k->bk = BK_CTX; k->bt = T_N; k->bv = CV_IDX; }
     else if (at >= 0) { k->bk = BK_TEXT; k->bt = T_S; k->bv = at + 1; }
     else if (sp >= 0) { k->bk = BK_SPROP; k->bt = T_N; k->bv = sp; }
@@ -1040,7 +1040,7 @@ static int bd_words(const AstNode *n, int deep, BdWordFn fn, void *u) {
     default: return bd_words_kids(n->kid, d, fn, u);
     }
 }
-static int bd_w_pick(const char *s, int n, int kw, int call, int deep, void *u) { (void)s; (void)n; (void)deep; (void)u; return kw == LXK_N || kw == LXK_NSEG || (call && (LX_WORDTAB[kw].flags & LW_AGG)); }
+static int bd_w_pick(const char *s, int n, int kw, int call, int deep, void *u) { (void)s; (void)n; (void)deep; (void)u; return kw == LXK_PIECES || kw == LXK_NSEG || (call && (LX_WORDTAB[kw].flags & LW_AGG)); }
 typedef struct { const PePool *D; const char *found; } BdColW;
 static int bd_w_column(const char *s, int n, int kw, int call, int deep, void *u) {      /* a column of the pick outside the brackets */
     BdColW *c = (BdColW *)u; (void)kw; (void)call; if (deep) return 0;
@@ -1106,10 +1106,10 @@ static int bd_pick_where(MosaicCtx *sx, int set, PePick *E, const AstUnit *u, St
     }
     return rc == -1 ? bd_report(sx, &B, NULL, NULL) : rc;
 }
-/* THE CONDITION OF 'sep ... at' (text: after 'at'): pos (the pieces before the joint) and n. Of the pick E, or (E NULL) of a cross. NULL after the error */
+/* THE CONDITION OF 'sep ... at' (text: after 'at'): pos (the pieces before the joint) and pieces. Of the pick E, or (E NULL) of a cross. NULL after the error */
 static XN *bd_cut(BindCx *B, AstNode *root, int cross) {
     if (bd_expr(B, root)) return NULL;
-    if (root->bt != T_B) { bd_fail(B, root->pos, cross ? "a condition on pos (pieces before the joint) and n (all the pieces) is expected" : "'sep ... at' expects a condition on pos / n"); return NULL; }
+    if (root->bt != T_B) { bd_fail(B, root->pos, cross ? "a condition on pos (pieces before the joint) and pieces (all of them) is expected" : "'sep ... at' expects a condition on pos / pieces"); return NULL; }
     return bd_lower(B, root);
 }
 static XN *bd_cut_line(MosaicCtx *sx, const PePick *E, const AstUnit *u) {

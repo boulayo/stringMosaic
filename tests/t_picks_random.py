@@ -284,12 +284,12 @@ def evd(n, D, st):
     raise Exception('node draw ' + k)
 
 # ---------------------------------------------------------------------------------------------------------------------------- writing (the language of today)
-CTXN = {'pos': 'pos', 'cat': 'seg', 'cpos': 'spos', 'cn': 'sn', 'n': 'n', 'ncat': 'nseg', 'idx': 'idx'}
+CTXN = {'pos': 'pos', 'cat': 'seg', 'cpos': 'spos', 'cn': 'sn', 'n': 'pieces', 'ncat': 'nseg', 'idx': 'idx'}
 def nq(v): return v if re.fullmatch(r'[A-Za-z0-9_]+', v) else '"%s"' % v          # an element of a list
 def as_number(v): return v.isdigit() and int(v) % 2 == 1                       # a number is written both ways: the odd ones as a number, the even ones as a text
 def tq(v): return v if as_number(v) else '"%s"' % v                             # a value after a comparison or 'when'
 def wctx(v, of, cut=False):                                         # of(word): the word, or of an object of a pair, word(a) (L9)
-    if v == 'rpos': return '(%s - %s)' % (of('n'), of('pos')) if cut else '(%s - %s + 1)' % (of('n'), of('pos'))
+    if v == 'rpos': return '(%s - %s)' % (of('pieces'), of('pos')) if cut else '(%s - %s + 1)' % (of('pieces'), of('pos'))
     if v == 'crpos': return '(%s - %s + 1)' % (of('sn'), of('spos'))
     return of(CTXN[v])
 def rewho(n, w):
@@ -343,7 +343,7 @@ def wd(D, n):
     opt = lambda P: '' if P is None else ', ' + C(P)
     if k == 'mac': return R(n[2])
     if k == 'num': return str(n[1])
-    if k == 'n': return 'n'
+    if k == 'n': return 'pieces'
     if k == 'ncat': return 'nseg'
     if k in ('add', 'sub', 'mul', 'div', 'mod'): return '(%s %s %s)' % (R(n[1]), {'add': '+', 'sub': '-', 'mul': '*', 'div': '/', 'mod': '%'}[k], R(n[2]))
     if k in ('abs', 'sqrt'): return '%s(%s)' % (k, R(n[1]))
@@ -387,9 +387,9 @@ def wpos(items):
     c = []
     for it in items:
         if it[0] == 'p': c.append('pos = %d' % it[1])
-        elif it[0] == 'r': c.append('pos = n + 1 - %d' % it[1])
+        elif it[0] == 'r': c.append('pos = pieces + 1 - %d' % it[1])
         elif it[0] == 'range': c.append('(pos >= %d and pos <= %d)' % (it[1], it[2]))
-        elif it[0] == 'rrange': c.append('(pos >= n + 1 - %d and pos <= n + 1 - %d)' % (it[2], it[1]))
+        elif it[0] == 'rrange': c.append('(pos >= pieces + 1 - %d and pos <= pieces + 1 - %d)' % (it[2], it[1]))
         else:
             K, J = it[1], it[2]; parts = []
             if K != '*': parts.append('seg = %d' % K if K > 0 else 'seg = nseg + 1 - %d' % -K)

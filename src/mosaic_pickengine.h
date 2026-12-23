@@ -3,7 +3,7 @@
  * mosaic_pickset.h builds the POOLS and the PICKS of the sets file with the functions of § "pools and picks" below: a POOL is a list of objects (with the columns of a
  * cross, when it is one), a PICK takes n objects of a pool (arrangements, with or without replacement), glues them with the separators (sep, sep ... at: the segments)
  * and hands every string to a sink. The conditions are written in one expression language:
- *   - object level (inside the functions): columns, objects and declared sets, case, the position (pos, n, seg, spos, sn, idx), the text (len, like, matches...);
+ *   - object level (inside the functions): columns, objects and declared sets, case, the position (pos, pieces, seg, spos, sn, idx), the text (len, like, matches...);
  *   - pick level (the where lines): count, sum, max/min, groups/values, run, disjoint, first/last, adjacent, ascending/descending, pattern, count(a, b, C) of the pairs, with
  *     arithmetic, comparisons, and / or / not, if..then..else, case.
  * Enumeration: depth-first, object by object. After each object the expressions are evaluated on INTERVALS (every value lies between the minimum and the maximum over ALL

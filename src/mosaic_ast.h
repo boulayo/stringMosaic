@@ -333,6 +333,7 @@ static AstNode *ap_primary(AstP *P) {
     switch (t.kw) {                                                                          /* the words that have a place in the grammar */
     case LXK_TRUE: case LXK_FALSE: { ap_next(P); AstNode *n = ap_tok(P, AK_BOOL, &t); if (t.kw == LXK_TRUE) n->fl |= AF_TRUE; return n; }
     case LXK_CASE: return ap_case(P);
+    case LXK_PIECES: break;                                                                  /* a number */
     default:                                                                                 /* a reserved word is never a value ([like] is the name); the others (count, pos...) are names where a value goes, a call when '(' follows */
         if (LX_WORDTAB[t.kw].flags & LW_RES) return ap_fail(P, t.s);
     }

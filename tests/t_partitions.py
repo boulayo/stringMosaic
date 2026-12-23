@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Usage: python3 tests/t_partitions.py <stringmosaic> [SEED] [N] [quick]      ('quick' skips the size tests: it serves the tests of the tests, tests/mut_partitions.py)
 # CLASSES OF PIECES. A set can divide the pieces of each element (characters, known strings, pieces separated by a text) into CLASSES, by what they are (range(a, d), {♠}, {ab}) or by
-# the position they occupy (pos >= 1 and pos <= 5, pos >= n - 2, pos % 2 == 0), and then work by class:
+# the position they occupy (pos >= 1 and pos <= 5, pos >= pieces - 2, pos % 2 == 0), and then work by class:
 #     classes(M = in range(a, d), F = in range(e, i) and not in M)    defines the classes (or / and / not; here each class excludes the previous ones, and 'other = not (in M or in F)' is the rest)
 #     units("-")                                             the pieces are those separated by '-' (otherwise: the characters, or the strings of more than one character named in the classes)
 #     substring(1, all) where(count(in M) == 7 and count(in F) == 20)   the contiguous substrings with EXACTLY 7 'M' and 20 'F'
@@ -125,7 +125,7 @@ def atom_txt(a):
     if a[0] == 'range': return 'in range(%s, %s)' % (q(chr(a[1])), q(chr(a[2])))
     if a[0] == 'even': return 'pos % 2 = 0'
     if a[0] == 'odd': return 'pos % 2 = 1'
-    def bound(v, op): return 'pos %s %d' % (op, v) if v > 0 else ('pos %s n' % op if v == -1 else 'pos %s n - %d' % (op, -v - 1))
+    def bound(v, op): return 'pos %s %d' % (op, v) if v > 0 else ('pos %s pieces' % op if v == -1 else 'pos %s pieces - %d' % (op, -v - 1))
     lo, hi = a[1], a[2]
     if hi == lo: return bound(lo, '=')
     return bound(lo, '>=') if hi is None else '(%s and %s)' % (bound(lo, '>='), bound(hi, '<='))
@@ -191,7 +191,7 @@ hand('suits: extract one red and one black', '[s] {♠♣♥♦} classes(reds = 
 hand('suits: drop all the red ones', '[s] {♠♥♣♦♠} classes(reds = in {♥, ♦}) drop(in reds) only', {'♠♣♠'})
 hand('suits: substrings with one red and two black', '[s] {♠♣♥♦♠} classes(reds = in range(♥, ♦), blacks = in {♠, ♣} and not in reds) substring(1, 1000) where(count(in reds) = 1 and count(in blacks) = 2)', {'♠♣♥'})
 hand('suits: position and character together (and)', '[s] {♠♠♣♠} classes(first = pos = 1, black = (in {♠} and pos % 2 = 0) and not in first) extract(count(in black) = 1 and count(in first) = 1) only', {'♠♠'})
-hand('positions: the first two and the last two', '[s] {abcdef} classes(front = pos >= 1 and pos <= 2, back = (pos >= n - 1 and pos <= n) and not in front) extract(in front or in back) only', {'abef'})
+hand('positions: the first two and the last two', '[s] {abcdef} classes(front = pos >= 1 and pos <= 2, back = (pos >= pieces - 1 and pos <= pieces) and not in front) extract(in front or in back) only', {'abef'})
 hand('positions: odd ones dropped', '[s] {abcdef} classes(d = pos % 2 = 1) drop(in d) only', {'bdf'})
 hand('positions: open to the right @3..', '[s] {abcde} classes(r = pos >= 3) extract(count(in r) = 2) only', {'cd', 'ce', 'de'})
 hand('strings as pieces: ab and 10 are whole pieces (the longest wins)', '[s] {ab10a} classes(x = in {ab}, y = in {10} and not in x, z = in {a} and not (in x or in y)) extract(count(in x) = 1 and count(in y) = 1) only', {'ab10'})
@@ -232,9 +232,9 @@ hand('a set from a file (streaming)', '[s] file(%s) classes(x = in {a}) extract(
 hand('a # preceded by a space INSIDE the braces of classes is not a comment (the replace after it holds)', '[s] {ab#} classes(x = in {a, "#"}) extract(count(in x) = 1) only replace({b => c})', {'a', '#'})
 hand('the word file INSIDE the braces of classes is not the keyword (the replace after it holds)', '[s] {"file,b,a,c"} classes(doc = in {a, file, c}) units(",") extract(count(in doc) = 1) only replace({b => z})', {'file', 'a', 'c'})
 hand('a # comment after the braces does no harm', '[s] {ab} classes(x = in {a}) extract(count(in x) = 1) only # extract {x=2}', {'a'})
-# n is the number of pieces of the text: count(n >= 3) counts all the pieces of a text that has at least three, none of a shorter one
-hand('count(n >= 3): n is the number of pieces of the text, not of the piece alone', '[s] {abc, ab} where(count(n >= 3) = 3)', {'abc'})
-hand('count(n >= 3) in the other direction', '[s] {abc, ab} where(count(n >= 3) = 0)', {'ab'})
+# pieces is the number of pieces of the text: count(pieces >= 3) counts all the pieces of a text that has at least three, none of a shorter one
+hand('count(pieces >= 3): the number of pieces of the text, not of the piece alone', '[s] {abc, ab} where(count(pieces >= 3) = 3)', {'abc'})
+hand('count(pieces >= 3) in the other direction', '[s] {abc, ab} where(count(pieces >= 3) = 0)', {'ab'})
 # the search prunes: impossible choices are not explored, and a run of EQUAL pieces does not multiply the choices (among equal adjacent pieces it does not matter which ones are kept)
 r = run_sets('[s] {%s} classes(x = in {a}) extract(count(in x) = 29) only' % ('ab' * 30), timeout=20)
 check('pruning: 29 a of 30 alternating with b (without pruning it would be 2^30 paths)', sane(r) and got(r) == ['a' * 29], (r.returncode, got(r)[:2], r.stderr[-200:]))
