@@ -7,62 +7,26 @@ Aggiornato al 2026-12-23 · versione 0.18.0 · ramo `language-review` (questo fi
 - § 3: che cosa è stato fatto.
 - § 4: che cosa abbiamo deciso di non fare, e perché.
 
-I numeri sono misurati su questa macchina (4 core) o contati sul codice con `tools/count_statements.py`. Dove un numero è una stima, c'è scritto.
-Per decidere basta rispondere con i codici.
+I numeri sono misurati sulla macchina dove lavoro io (4 core) o contati sul codice con `tools/count_statements.py`. Dove vengono dal tuo computer, o sono una stima, c'è scritto.
 
 ---
 
 ## 1. Da decidere
 
-| voce | in breve | istruzioni | raccomando |
-|---|---|---|---|
-| **VL4** | la scheda grafica scorre da sola l'insieme più grande | +40 | decidi dopo la tua misura |
-| **VL5** | un lancio porta alla scheda più unità di lavoro | 0 (circa 20 righe nel programma) | decidi dopo la tua misura |
-
-### VL4 e VL5 · La scheda grafica aspetta la CPU
-
-**Come funziona oggi.** Il modulo taglia la ricerca in **unità di lavoro**. La CPU scrive degli **ordini** per la scheda («prova questi pezzi»), e il programma glieli manda a gruppi: ogni invio è
-un **lancio**. Ogni lancio ha un costo fisso, quindi la scheda lavora bene quando un lancio contiene milioni di candidate. Due cose lo impediscono:
-
-1. **un ordine vale una candidata sola,** se non ci sono pezzi `floating`, e in un lancio ce ne stanno 8192;
-2. **alla fine di ogni unità il lancio parte comunque,** anche se è quasi vuoto. Le unità sono piccole in casi normali: con `cross(a, b, c)` da 70, 70 e 100 elementi sono 4900 unità da 100 candidate.
-
-**VL4** toglie il primo freno: un ordine dice «questi pezzi fissi, e scorri da sola le parole dalla 1 alla 300 di quell'insieme».
-**VL5** toglie il secondo: se un'unità è piccola, il programma ne mette altre nello stesso lancio. L'ho trovato preparando la misura di VL4.
-
-I lanci che servono, contati qui:
-
-| ricerca | oggi | con VL4 | con VL4 e VL5 |
-|---|---|---|---|
-| 70 × 10 000 elementi | 140 | 70 | 16 |
-| 4 × 30 000 elementi, con due separatori | 120 | 120 | 6 |
-| 70 × 70 × 100 elementi | 4900 | 4900 | 13 |
-
-Le candidate sono le stesse in tutte le versioni: 8 forme di insiemi confrontate con la CPU.
-
-**Quanto si guadagna davvero** lo dice solo una scheda vera, e qui non c'è: è la prova 2 del § 2, con quattro programmi che cambiano solo per questo. Un indizio c'è già: nell'ultima riga, con la CPU che
-fa la parte della scheda, VL5 scende da 11,1 a 6,1 s.
-
-**Decidi dopo la misura:** VL4 se la colonna `vl4` è nettamente più veloce di `dopo`, VL5 se `vl5` è nettamente più veloce di `vl4`. Non sono nel ramo: le modifiche sono nel pacchetto delle prove, come
-patch. VL4 tocca il modulo e il programma, VL5 solo il programma.
+Niente: tutte le voci sono decise. Le ultime due, VL4 e VL5, le hai decise con le misure sulla tua scheda (§ 3, «La scheda grafica»).
 
 ---
 
 ## 2. Da fare
 
-1. **Le prove sul tuo computer,** in PowerShell. Il pacchetto `prove_pc.zip` te l'ho mandato a parte: si apre in una cartella nuova, e dentro c'è `LEGGIMI.txt`.
-
-   | comando | risponde a | durata |
-   |---|---|---|
-   | `python prova_gpu.py giusto` | la scheda prova le stesse candidate della CPU? | alcuni minuti (stima) |
-   | `python prova_gpu.py veloce` | quanto ci mette la scheda: prima, dopo, vl4, vl5 | al più un quarto d'ora circa: si tara da sola |
-   | `python prova_cpu.py` | quanto ci mette la CPU: prima e dopo | un minuto o due |
-   | `python prova_cpu.py FILE.txt …` | i tuoi file di insiemi danno le stesse candidate? | dipende dai file |
-   | `python stringMosaic\tests\run_tests.py --tool sm_dopo.exe` | le prove del modulo passano sul tuo processore? | alcuni minuti |
-
-   «Prima» è il modulo 0.17.1, «dopo» la 0.18.0, «vl4» la 0.18.0 con in più VL4, «vl5» con VL4 e VL5. Il programma è lo stesso, la 9.5.1.
-2. **Unire il ramo** e mettere il tag `v0.18.0`. I tag li crei tu: da qui il push dei tag è rifiutato.
-3. **Il programma che usa il modulo,** quando prenderà la 0.18.0:
+1. **Unire il ramo** e mettere il tag `v0.18.0`. I tag li crei tu: da qui il push dei tag è rifiutato.
+   Prima, se vuoi, restano due prove facoltative con il pacchetto `prove_pc.zip`:
+   - `python prova_cpu.py FILE.txt …`: i **tuoi** file di insiemi danno le stesse candidate con la versione vecchia e con la nuova?
+   - `python stringMosaic\tests\run_tests.py --tool sm_dopo.exe`: le prove del modulo passano anche sul tuo processore? Alcuni minuti.
+2. **Il programma che usa il modulo,** quando prenderà la 0.18.0:
+   - **VL4 e VL5, la parte del programma** (decise): sono le due modifiche `vl4_programma.patch` e `vl5_programma.patch` dentro `prove_pc.zip`. **Tieni quel file:** le modifiche sono solo lì.
+     Toccano solo la parte del programma che parla con la scheda. Senza la prima il programma non si compila con questo modulo, perché un ordine per la scheda ora è di 22 numeri invece di 20 e
+     `mosaic_device_task` ha due argomenti in più. Va rigenerato anche il kernel CUDA già compilato (`tools/gen_ptx.py --nvrtc`);
    - **i file degli insiemi** si riscrivono con `python3 tools/convert_sets.py --in-place FILE` (l'originale resta in `FILE.old`); quello che non sa
      riscrivere, o che conviene guardare, lo dice;
    - **le ricerche salvate** ripartono da capo: la firma è cambiata (`SG_MODEL` 12);
@@ -76,7 +40,7 @@ patch. VL4 tocca il modulo e il programma, VL5 solo il programma.
    - **`only_set`** mostra un insieme come se fosse l'ultimo del file;
    - **per i file** conviene chiamare `mosaic_compose_unit` per ogni unità: `mosaic_compose_piece` funziona ancora, ma va una riga alla volta;
    - **`--parse-dump`, `--parse-ast` e il corpus** non esistono più (TG4): vanno tolte le prove che li usano, e `-DMOSAIC_TESTING` dalla compilazione.
-4. **EF6 · Le candidate a blocchi per il programma.** Oggi il programma riceve una chiamata per candidata (8 ns) o righe di testo da rileggere (23 ns).
+3. **EF6 · Le candidate a blocchi per il programma.** Oggi il programma riceve una chiamata per candidata (8 ns) o righe di testo da rileggere (23 ns).
    Un blocco binario con le lunghezze accanto gli eviterebbe la copia e permetterebbe di calcolare gli hash a gruppi. Dal 30 al 35% in meno dal lato del
    programma (stima). Si fa quando si lavora sul programma: senza, non si può misurare.
 
@@ -184,22 +148,22 @@ Il **posto nella lista** conta ancora dove l'ordine è la domanda: `ascending`, 
 
 ### La velocità
 
-Secondi con la 0.17.1 (**prima**) e con la 0.18.0 (**dopo**), stessi insiemi e stesse candidate: il numero più piccolo è il migliore. «4 volte» vuol dire
-che la nuova ci mette 4 volte **meno**. Sono i 9 casi di `prova_cpu.py`; fra una misura e l'altra i rapporti si spostano anche del 20%.
+Secondi **sul tuo computer** con la 0.17.1 (**prima**) e con la 0.18.0 (**dopo**), stessi insiemi e stesse candidate: il numero più piccolo è il migliore. «4 volte» vuol dire
+che la nuova ci mette 4 volte **meno**. Sono i 9 casi di `prova_cpu.py`.
 
-| caso | candidate | 1 thread: prima → dopo | più veloce | 4 thread: prima → dopo | più veloce |
+| caso | candidate | 1 thread: prima → dopo | più veloce | 16 thread: prima → dopo | più veloce |
 |---|---|---|---|---|---|
-| un file di 3000 parole, poi un numero | 12 milioni | 0,276 → 0,221 s | 1,3 volte | 0,262 → 0,067 s | **3,9 volte** |
-| un file di 200 000 parole, poi un numero | 12 milioni | 0,305 → 0,255 s | 1,2 volte | 0,211 → 0,085 s | **2,5 volte** |
-| un numero, poi un file | 12 milioni | 0,399 → 0,219 s | 1,8 volte | 0,388 → 0,064 s | **6,0 volte** |
-| candidate di 50 caratteri | 12 milioni | 0,473 → 0,267 s | 1,8 volte | 0,129 → 0,074 s | 1,8 volte |
-| tre insiemi con separatori e code | 43 milioni | 1,117 → 0,717 s | 1,6 volte | 0,277 → 0,177 s | 1,6 volte |
-| tre insiemi con condizioni | 1,8 milioni | 0,204 → 0,183 s | 1,1 volte | 0,058 → 0,051 s | 1,1 volte |
-| un pick con una somma | 226 mila | 0,273 → 0,158 s | 1,7 volte | 0,230 → 0,099 s | **2,3 volte** |
-| un `permute` di 10 pezzi | 3,6 milioni | 0,174 → 0,143 s | 1,2 volte | 0,167 → 0,045 s | **3,7 volte** |
-| parole con due vocali tolte (`drop`) | 224 mila | 0,126 → 0,093 s | 1,4 volte | 0,095 → 0,070 s | 1,4 volte |
+| un file di 3000 parole, poi un numero | 12 milioni | 0,168 → 0,155 s | 1,1 volte | 0,172 → 0,029 s | **5,9 volte** |
+| un file di 200 000 parole, poi un numero | 12 milioni | 0,319 → 0,231 s | 1,4 volte | 0,249 → 0,052 s | **4,8 volte** |
+| un numero, poi un file | 12 milioni | 0,325 → 0,167 s | 1,9 volte | 0,330 → 0,031 s | **11 volte** |
+| candidate di 50 caratteri | 12 milioni | 0,415 → 0,193 s | 2,2 volte | 0,070 → 0,043 s | 1,6 volte |
+| tre insiemi con separatori e code | 43 milioni | 0,700 → 0,547 s | 1,3 volte | 0,119 → 0,100 s | 1,2 volte |
+| tre insiemi con condizioni | 1,8 milioni | 0,146 → 0,138 s | 1,1 volte | 0,031 → 0,032 s | uguale |
+| un pick con una somma | 226 mila | 0,235 → 0,126 s | 1,9 volte | 0,187 → 0,083 s | **2,3 volte** |
+| un `permute` di 10 pezzi | 3,6 milioni | 0,121 → 0,105 s | 1,2 volte | 0,127 → 0,022 s | **5,8 volte** |
+| parole con due vocali tolte (`drop`) | 224 mila | 0,244 → 0,102 s | **2,4 volte** | 0,179 → 0,089 s | 2,0 volte |
 
-**Perché con 4 thread il guadagno a volte è così grande.** Nelle righe 1, 3 e 8 il «prima» è quasi uguale con 1 e con 4 thread: il lavoro era **un'unità sola**, quindi
+**Perché con 16 thread il guadagno a volte è così grande.** Nelle righe 1, 3 e 8 il «prima» è quasi uguale con 1 e con 16 thread: il lavoro era **un'unità sola**, quindi
 un thread lavorava e gli altri aspettavano. Ora si divide fra tutti.
 
 **Le voci di questa revisione,** ognuna con il caso che la mostra meglio:
@@ -226,9 +190,43 @@ volta: `cross(a, file)` con 27 milioni di candidate scende da 0,691 a 0,397 s co
 **EF11:** in un `permute` tutti i pezzi si spostano, e il lavoro era un'unità sola: un thread, e una ricerca interrotta ripartiva da capo. Ora le unità si
 tagliano anche sui pezzi mobili, quindi valgono i thread, la ripresa e più macchine.
 
+### La scheda grafica (VL4, VL5)
+
+**Il problema.** La CPU scrive degli **ordini** per la scheda («prova questi pezzi»), e il programma glieli manda a gruppi: ogni invio è un **lancio**, e ogni lancio ha un costo fisso. La scheda
+rende quando un lancio contiene milioni di candidate. Due cose lo impedivano:
+
+1. **un ordine valeva una candidata sola,** se non c'erano pezzi `floating`, e in un lancio ce ne stanno 8192;
+2. **alla fine di ogni unità di lavoro il lancio partiva comunque,** anche se era quasi vuoto, e le unità sono spesso piccole.
+
+**VL4** toglie il primo freno. Con `cross(a, b)`, 3 elementi in `a` e 100 000 in `b`, prima servivano 300 000 ordini; ora ne bastano 147, ognuno di circa 2000 candidate: «questo elemento di `a`, e
+scorri da sola questi 2000 di `b`». Un'unità di lavoro fissa già i primi pezzi; fra gli insiemi che restano liberi, la scheda scorre il più grande.
+
+**VL5** toglie il secondo: se un'unità è piccola, il programma ne mette altre nello stesso lancio.
+
+Secondi sulla **tua** macchina, solo schede, il migliore di due giri (fra un giro e l'altro cambiano di circa il 6%):
+
+| ricerca | candidate | senza | con VL4 | con VL4 e VL5 | lanci della NVIDIA: senza, VL4, VL4 e VL5 |
+|---|---|---|---|---|---|
+| tre insiemi | 320 milioni | 20,9 s | 14,1 s | **12,3 s** | 26 475, 1124, 68 |
+| due insiemi, uno grande | 225 milioni | 16,9 s | 11,4 s | **10,1 s** | 17 820, 176, 46 |
+| quattro insiemi | 262 milioni | 17,1 s | 12,2 s | **11,1 s** | 21 288, 5626, 250 |
+| un file, poi un numero | 200 milioni | 15,5 s | 8,9 s | 9,4 s | 15 866, 182, 183 |
+| tre insiemi, unità piccole | 10 milioni | 2,2 s | 2,0 s | **1,1 s** | 6365, 6755, 12 |
+| un insieme e pezzi mobili | 40 milioni | 3,4 s | 3,4 s | 3,4 s | 724, 720, 18 |
+
+- Con un **file** VL5 non fa niente: la differenza fra 8,9 e 9,4 è il rumore della misura. Quello stesso caso con la 0.17.1 ci metteva 45,4 s.
+- Con i **pezzi mobili** non cambia niente: un ordine valeva già molte candidate.
+- La scheda prova le **stesse candidate** della CPU: 8 forme di insiemi su 8, da te e qui.
+
+**Che cosa c'è già.** La parte di VL4 che sta nel modulo è nel ramo. Per avere i tempi della tabella serve anche la parte del programma (§ 2, punto 2).
+
+Una prova nuova in `tests/api_check.c` esegue sulla CPU lo stesso codice che gira sulla scheda, e confronta le candidate con quelle del modulo: così un errore in questa parte si vede anche senza una
+scheda. L'unica cosa strana che ho visto è di qui: pocl, la libreria che su questa macchina fa finta di essere una scheda, ogni tanto si ferma da sola quando i lanci sono grandi (circa 1 volta su
+4). Succede in un suo thread interno, e i controlli della memoria non trovano errori nel programma; sulla tua scheda pocl non c'è.
+
 ### Il codice
 
-Dall'inizio delle due revisioni: **da 13 642 a 11 854 istruzioni (−13%), da 12 446 a 11 084 righe.** Questa seconda parte:
+Dall'inizio delle due revisioni: **da 13 642 a 11 891 istruzioni (−13%), da 12 446 a 11 104 righe.** Questa seconda parte:
 
 | voce | che cosa | istruzioni |
 |---|---|---|
@@ -240,11 +238,12 @@ Dall'inizio delle due revisioni: **da 13 642 a 11 854 istruzioni (−13%), da 12
 | **RG3, RG4** | insieme: una funzione sola per i segni di `change`, `insert`, `pad` e `interleave`, e tre controlli in meno nei `case` | −4 |
 | le liste scritte subito nella tabella (CO1) | | −9 |
 | **RG5** | `matches` legge le sequenze con la funzione degli altri testi | +4 |
+| **VL4** | gli ordini per la scheda con un insieme intero (la parte del modulo) | +37 |
 
 **TG4, che cosa ha cambiato.**
 - Le prove guardano quello che il modulo dà (candidate, conteggi, errori), non la sua struttura interna. Che bastino l'ho controllato con le mutazioni: si guasta apposta una riga del
   modulo e si guarda se una prova se ne accorge. Al primo giro ne
-  sfuggivano 7. Cinque mostravano prove mancanti, che ho aggiunto; due cadevano su controlli superflui, che ho tolto. Ora i guasti sono 298, e le prove li trovano tutti.
+  sfuggivano 7. Cinque mostravano prove mancanti, che ho aggiunto; due cadevano su controlli superflui, che ho tolto. Ora i guasti sono 302, e le prove li trovano tutti.
 - La **firma** di una ricerca salvata si calcola dal testo del file. Non contano i commenti, le righe vuote, gli a capo e gli spazi in fondo alle righe. Contano invece gli spazi in più **dentro** una
   riga, le parentesi superflue e le maiuscole: se li cambi, la ricerca riparte da capo. Gli spazi interni contano perché a volte cambiano il significato: `in {a-b}` è un elemento, `in {a - b}` un
   altro.
