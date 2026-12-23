@@ -31,7 +31,7 @@ A set is written `[name] SOURCE step step …`, on one line or on many: the **so
 | **the source** | gives the elements | `{a, b, c}` · `NAME` (a copy) · `a union b` · `(…)` · `distinct(…)` · `range(…)` `dates(…)` · `file(PATH)` · `text(PATH, …)` | § 2 |
 | … a **composite** | the concatenations of its components, with the separators, the tail and the directions written right after it | `cross(a, b?, {-}, floating(c))` · `permute(…)` · `sep`, `sep … at`, `tail`, `directions both` | § 5 |
 | … a **pick** | objects picked from a pool, joined by the separators written right after it | `pick N from POOL` · `with replacement`, `sep`, `sep … at` | § 6 |
-| **a function** | adds its results to the strings (with `only` they take their place) | `uppercase` `lowercase` `capitalize` `swapcase` `deaccent` `trim` `reverse` `rotate` `leet` `md5` `sha1` `sha256` `sha512` `interleave` `pad` `remove` `swap` `change` `insert` `replace` `repeat` `mirror` `double` `substring` `left` `right`, their numbers also calculations (`pad(len + 2, 0)`) · the partitions `classes(…)` `units(…)` `extract(…)` `drop(…)` | § 3 |
+| **a function** | adds its results to the strings (with `only` they take their place) | `uppercase` `lowercase` `capitalize` `swapcase` `deaccent` `trim` `reverse` `rotate` `leet` `md5` `sha1` `sha256` `sha512` `interleave` `pad` `remove` `swap` `change` `insert` `replace` `repeat` `mirror` `double` `substring` `left` `right`, their numbers also calculations (`pad(len + 2, "0")`) · the partitions `classes(…)` `units(…)` `extract(…)` `drop(…)` | § 3 |
 | **`where`** | keeps the strings that satisfy it; after a composite it also sees its components, after a pick the objects picked | `where COND`: `len` · `count(in vowels)` · `like "x%"` · `matches "…"` · `in {a, b}` · `=` `<` … · `and` `or` `not` · `case … end` · `sum(…)`, `groups(…)`… | § 3.5, § 4, § 6 |
 | **the candidates** | the elements of the last set | `[candidate] cross(name, year?, floating(symbol))` | § 7 |
 | **the renders** | every candidate is tried in each form | `[@renders]` and a chain of functions per line: `raw`, `sha256 uppercase`… | § 8 |
@@ -108,10 +108,10 @@ A component written with **`?`** can be **missing**, so `diana`, `paul`, `1990` 
 last set is free: `candidate` is only a habit. The strings that a set gives, after its steps, are its **variants**: two equal variants count once, and the empty text is a
 variant like the others (§ 1.3).
 
-**Ingredients.** A set that another set **names** (as a copy, a part of a union, a component of `cross`, `permute` or `floating(…)`, the pool of a pick, in its conditions,
-in `change` or `insert`, after `sep` or `tail`) is an **ingredient** of it: its steps are applied first, to its elements. A set that the candidates do not use, neither directly nor through
-another set, changes nothing, and a note says so (`not used by the candidates: …`). The order of the sets in the file does not matter, except for the last one; a set that
-contains itself, through other sets or through a condition of one of them (`[a] {x, y} where in b` with `[b] cross(a)`), is an error.
+**Ingredients.** A set that another set **names**, wherever it names it (as a component, in a condition, as its separators…), is an **ingredient** of it: its steps are
+applied first, to its elements. A set that the candidates do not use, neither directly nor through another set, changes nothing, and a note says so
+(`not used by the candidates: …`). The order of the sets in the file does not matter, except for the last one. A set that contains itself, through other sets or through a
+condition of one of them (`[a] {x, y} where in b` with `[b] cross(a)`), is an error.
 
 **`!`** right after the name (`[extra]! …`) switches a set off: it stays in the file but is not used, handy to try the file without its last set. What it says must still
 follow the grammar, but the sets it names are not its ingredients, its pick is not made and its file is not opened. Another set cannot use it, and a file whose sets are all
@@ -136,7 +136,7 @@ switched off is an error, as a file without sets.
 | `{a, b, c}` | the elements (§ 1.3) |
 | `NAME`, `a union b`, `(…)`, `distinct(…)` | a copy of another set, the union of two sets, a set written in parentheses, a set without its copies (§ 2.1) |
 | `range(…)`, `dates(…)` | generated numbers, letters or dates (§ 2.3) |
-| `file(PATH)`, `text(PATH, …)` | the lines of a file (read as a stream, or into memory), the substrings of a text, read as a stream (§ 2.4, § 2.5) |
+| `file(PATH)`, `text(PATH, …)` | the lines of a file, the substrings of a text (§ 2.4, § 2.5) |
 | `cross(…)`, `permute(…)` | a **composite**: the concatenations of other sets; right after it, in any order, its `sep`, `tail` and `directions both` (§ 5) |
 | `pick N from POOL` | the picks of N objects from the set POOL; right after it, in any order, `with replacement` and its `sep` (§ 6) |
 | a **function** | a step (§ 3, § 3.7) |
@@ -165,18 +165,18 @@ switched off is an error, as a file without sets.
 
 ### 1.3 The elements
 
-* **The elements are written in braces**, separated by commas: `[vowels] {a, e, i, o, u}`, read as every list (§ 1.4): each element is a text in quotes or the text up to
-  the comma, without the spaces and tabs at its ends (to keep them write the element in quotes, `{"a ", " "}`, or escape the space, `a\ `); an element with a comma, a
-  bracket or a `"` is written in quotes (`{"a,b", "f(x)"}`) or with a backslash before the character (`5\"`). An apostrophe is a character like any other (`'tis`, `rock'n'roll`).
-  A long list goes on as many lines as you like, with a comment after an element where it helps.
-* The **escapes** are those of every text (§ 1.4); `\` followed by a letter or a digit that is not an escape (`\s`, `\q`, `\1`) is an **error**, and
-  so is a `\` at the end of an element (write `\\` for a backslash). The lines of a `file(…)` and the texts of `text(…)` are **data**: there `#` is never a comment and `\`
-  never an escape.
+* **The elements are written in braces**, separated by commas: `[vowels] {a, e, i, o, u}`. Each element is a text in quotes or the text up to the comma, without the
+  spaces and tabs at its ends. An element that must keep them, or that has a comma, a brace or a `"`, is written in quotes (`{"a ", "a,b"}`) or with a backslash before
+  the character (`a\ `, `5\"`). A long list goes on as many lines as you like, with a comment after an element where it helps. The complete rule of a list, with its
+  escapes, is in § 1.4.
+* The lines of a `file(…)` and the texts of `text(…)` (§ 2.4, § 2.5) are **data**, not a list: there `#` is never a comment and `\` never an escape.
 * An element written **twice** is one element, but the set remembers it: for a pool it is two copies of the same object (§ 6.3).
 * **The empty text** is an element like the others, written in a set (`""` in a list, `{"", x}`) or given by a function (`remove(1)` of `a`, `left(len - 2)` of `ab`,
   `replace({a => ""})` of `a`: `[a] {a} remove(1)` is `a | ""`). It is a piece of the string, so the separator goes next to it; what can
   be missing is a component with `?`, and next to a missing piece no separator goes. A candidate that is the empty text is a candidate like the others: tried and counted,
   written `""` in the lists of this guide.
+
+The empty text is a piece, with its separator, whether it is written in the list or given by a function (`remove(1)` of `x`):
 
 ```sets
 [a] {"", x}
@@ -200,6 +200,8 @@ switched off is an error, as a file without sets.
 #> elements: x-aa | -aa
 ```
 
+A list on several lines, with a comment; then a set with its steps on lines of their own:
+
 ```sets
 [v] {
   a, e,      # the first two
@@ -217,6 +219,8 @@ switched off is an error, as a file without sets.
 
 #> elements: abc | abcd | ABC | ABCD
 ```
+
+A `#` and a bracket written with a backslash; a `#` starts a comment only at the start of a line or after a space (§ 1.4):
 
 ```sets
 [a] {\#y, \[x}
@@ -244,27 +248,22 @@ switched off is an error, as a file without sets.
   (four hex digits: `\u2660` is `♠`), `\u{1F600}` (up to six), and `\` followed by a punctuation mark = that mark (`\#`, `\[`, `\,`, `\!`). Any other `\` followed by a
   letter or a digit is an **error**. The escapes work with or without quotes (`\r\n` and `"\r\n"` are the same text), in the lists too; only the **paths** (`file(…)`,
   `text(…)`), the lines of a data file (§ 2.4) and the pattern of `matches` (§ 4.3) are taken **as written**.
-* **A list in braces** `{a, b, c d}` is data, read in the same way everywhere (a source, a condition, a `sep`, the size of a pick):
-  each element is a text in quotes, or the text up to the comma
-  without the spaces at its ends (`{dark blue, green, 2024}` has three elements). Quote an element (or put a backslash before the character) if it contains `,` `"` `{` `}`,
-  has a `#` after a space or must keep spaces at its ends: `{" ", "a,b", don't, a#b}`. The empty text is `""`: `{}` is the empty set, `{""}` has
-  one element, the empty text, and `{a, }` is a syntax error. A list keeps what is written: `{a, b, a}` has `a` twice (a copy, § 6.3). An element
-  `range(A, B)` (also with a step, `range(A, B, N)`) stands for the numbers or the characters from A to B (§ 2.3), with one rule in every list: `cross({range(01, 31)},
-  {-}, {range(a, z)})`, `sep {range(1, 5, 2)}`, `len in {range(2, 8, 2)}`. The bounds are two integers, also negative (`range(-1, 1)` is `-1`, `0`, `1`), or two characters, whose codes give
-  the characters between them, also from a digit to a letter (`range(0, a)`); anything else is an error. In quotes,
-  `"range(1, 3)"` is just that text.
+* **A list in braces** `{a, b, c d}` is data, read in the same way everywhere (a source, a condition, a `sep`, the size of a pick): each element is a text in quotes, or
+  the text up to the comma without the spaces at its ends (`{dark blue, green, 2024}` has three elements). Quote an element (or put a backslash before the character) if
+  it contains `,` `"` `{` `}`, has a `#` after a space, must keep spaces at its ends, or begins with a word right before a `(` (`"f(x)"`, `f\(x)`: bare, it would be a call):
+  `{" ", "a,b", don't, a#b}`. The empty text is `""`: `{}` is the empty set, `{""}` has one element, the empty text, and `{a, }` is a syntax error. A list keeps what is
+  written: `{a, b, a}` has `a` twice (a copy, § 6.3). An element `range(…)` or `dates(…)` stands for the elements it generates (§ 2.3), in every list:
+  `cross({range(01, 31)}, {-}, {range(a, z)})`, `sep {range(1, 5, 2)}`, `len in {range(2, 8, 2)}`. In quotes, `"range(1, 3)"` is just that text.
 * **Comments.** A `#` at the start of a line, or after a space or a tab, starts a comment that goes to the end of the line: the same rule everywhere, also inside
   parentheses and braces, never inside quotes. A `#` attached to a word is part of it (`reverse#x` is not
   a word of the language), and `\#` is a `#`.
-* **Arguments with a name** are written `name = value` and go after those without a name: only `text(…)` has them (`text(lyrics.txt, max = 8)`, § 2.5;
-  `range` and `dates` take their step and their format in their place, § 2.3), and the arguments of `classes(…)` are all named (§ 3.7). A name a function does not have is a
-  syntax error, at the name (`rotate(step = 2)`). The text of `interleave` and `pad` is in quotes, `interleave(1, "-")`: without them it is a set, whose elements are tried
-  one by one (§ 3.3). A text argument of `range`, `dates` and `units` is read as an element of a list.
-* **Names.** A **bare** name is made of letters of any script (`Città`, `Σ`), digits and `_`, and a `#` attached to them is part of it (`reverse#x`, below). A name with any
+* **Arguments with a name** are written `name = value` and go after those without a name. Two words have them: `text(lyrics.txt, max = 8)` (§ 2.5) and
+  `classes(V = in vowels)` (§ 3.7). A name that a word does not have is a syntax error, at the name (`rotate(step = 2)`).
+* **Names.** A **bare** name is made of letters of any script (`Café`, `Σ`), digits and `_`, and a `#` attached to them is part of it (`reverse#x`, below). A name with any
   other character, a space or a hyphen included, is written in brackets everywhere, where it is declared and where it is cited: `[bad words]`, `in [bad words]`, `pick 2 from [bad-words]`, `[my set] union
   other`. A hyphen without brackets is always the minus, and quotes are always a text: `in "bad words"` is an error. A name in brackets **begins with a letter**;
   spaces around it do not matter (`[ a ]` = `[a]`), while `[1a]`, `[=value]` and `[#h]` are an error (an object such as `2c` is written in a list, `count(in {2c})`).
-* **A name is defined once** and does **not** distinguish upper and lower case, also outside ASCII: `[Città]` is cited as `città` or `CITTÀ`, and `[a]` and `[A]` in one
+* **A name is defined once** and does **not** distinguish upper and lower case, also outside ASCII: `[Café]` is cited as `café` or `CAFÉ`, and `[a]` and `[A]` in one
   file are an error; the messages show a name as its set writes it. The same holds for every name you choose: the sets, the columns of a `cross`, the classes, the two
   items of a pair.
 * **The words of the language** (keywords, functions, properties) do not distinguish case either, also inside the conditions (`LEN > 3 AND LIKE "x%"`). Nineteen of them are
@@ -317,7 +316,7 @@ a copy or a union of other sets, a file, a text, a composite (§ 5), a pick (§ 
 * **An operand** is a name, `[name]`, a list `{…}`, a call that gives a set (`cross(…)`, `permute(…)`, `range(…)`, `dates(…)`, `file(…)`, `text(…)`, `distinct(…)`) or any
   set in parentheses, with its steps: `(a uppercase)`, `(pick 2 from p)`. One operand goes after `in`, `from`, `sep` and `tail`.
 * **A whole set**, sources joined by `union` and then the steps, goes in a declaration, in parentheses, in `distinct(…)`, as a component of `cross` and `permute` and as the set of
-  `change` and `insert`. The steps hold for the whole of it.
+  `change`, `insert`, `interleave` and `pad` (§ 3.3). The steps hold for the whole of it.
 
   | written | read as |
   |---|---|
@@ -328,7 +327,7 @@ a copy or a union of other sets, a file, a text, a composite (§ 5), a pick (§ 
   | `cross(a union b, {-})`, `change(1, a union b)` | the union as a component, the characters of the union |
   | `[w] pick 2 from a union b` | the picks from `a`, and then `b`: for a pool of two sets write `pick 2 from (a union b)` |
   | `where in a and len > 1` | `in a`, and `len > 1` |
-  | `where in (a union b)`, `where in (v uppercase only)` | a set of more words after `in`, in parentheses (without them it is an error) |
+  | `where in (a union b)`, `where in (v uppercase only)` | a set of more words after `in` goes in parentheses: without them `union` is a syntax error, and `uppercase only` is a step after the condition |
 
 ```sets
 [a] {x, ae}
@@ -339,6 +338,8 @@ a copy or a union of other sets, a file, a text, a composite (§ 5), a pick (§ 
 ```
 
 * **`distinct(…)`** is the set without the copies (an element written twice is one element; it matters for the pools): `distinct(urn union urn)`.
+
+Two copies of a set, the second with a step of its own:
 
 ```sets
 [name] {paul} capitalize
@@ -404,9 +405,11 @@ Instead of writing 76 years or 365 dates by hand, a set can generate its element
 | `dates(…, {DDMM, D/M})` | every day in several formats |
 | `dates(2024-02-01, 2024-03-01, DDMM, 7)` | every 7 days: the fourth argument is the step |
 
-In a date format `YYYY` is the four-digit year, `YY` the two-digit one, `MM` and `DD` month and day with a leading zero, `M` and `D` without it, in either case
-(`dd/mm` is `DD/MM`); the rest is text (`/` `.` `-` …), so the letters `d`, `m` and `y` are never text in a format; the format is the third argument and is always written. The bounds are written in order (`range(3, 2)` is an error). A generator with more than 50 million elements is an error
+The bounds of `range` are two integers or two characters, written in order (`range(3, 2)` is an error). A generator with more than 50 million elements is an error
 (for lists that long there is `file`).
+
+The format of `dates` is its third argument and is always written. In it `YYYY` is the four-digit year, `YY` the two-digit one, `MM` and `DD` month and day with a
+leading zero, `M` and `D` without it, in either case (`dd/mm` is `DD/MM`). The rest is text (`/` `.` `-` …): the letters `d`, `m` and `y` are never text in a format.
 
 ```sets
 [date] dates(2024-02-28, 2024-03-01, {"DDMM", "D/M"})
@@ -422,46 +425,25 @@ In a date format `YYYY` is the four-digit year, `YY` the two-digit one, `MM` and
 
 ### 2.4 `file(PATH)`: the lines of a file
 
-The words come from a text file, one per line: **a line of a data file is the element as written** (no escapes and no comments; only the end of the line and the BOM at the
-start of the file are removed, and an empty line is skipped), read as a **stream**: the file does
-not end up in memory, so lists of gigabytes are fine. The files are UTF-8 text, as the sets file: a path that is missing, a folder, a file saved as UTF-16 (PowerShell 5
-with `>`, Notepad "Unicode") or one with a NUL byte (data that is no text) are one error, `text file not found`. An empty file is a set without elements, as `{}`: a warning
-says so. The steps are applied line by line. As a component with `?` there are also the candidates without any line of the file (tried only once).
+The words come from a text file, one per line. **A line of a data file is the element as written**: no escapes and no comments; only the end of the line and the BOM at
+the start of the file are removed, and an empty line is skipped. The file is read as a **stream**: it does not end up in memory, so lists of gigabytes are fine. The steps
+are applied line by line.
 
-A relative path starts from the folder of the sets file, as `#include "x.h"` in C (not from the folder where you run the program; an absolute path is taken as it is), and the
-path is taken **as it is**, with or without quotes: the Windows backslashes, `file(C:\my lists\names.txt)`, are not
-escapes (quotes are needed only if the path contains a comma or a parenthesis).
+The files are UTF-8 text, as the sets file. A path that is missing, a folder, a file saved as UTF-16 (PowerShell 5 with `>`, Notepad "Unicode") or one with a NUL byte
+(data that is no text) are one error, `text file not found`. An empty file is a set without elements, as `{}`: a warning says so.
 
-**Several files.** Only one set is read as a stream: the last set of the file, or, when it is a `cross`, one of its components: the one with a `text` set (§ 2.5), if there is one; otherwise, of the components in their place
-(not `floating(…)`) that read a file (a `file` set, or a union of them, § 2.6), the one with **the most bytes** (the first of them, when two are as big). Every other `file` set is read **into memory**, as a list written in the file: the components that read fewer bytes or are floating, and the `file` sets
-that an ingredient uses, as a component of its `cross` or `permute` (§ 5), the pool of a pick (§ 6.3), the set of
-`sep NAME`, `change(K, NAME)`, `insert(K, NAME)`, `interleave(K, NAME)` or `pad(N, NAME)`, a set named in a condition (§ 3.5). In memory a file is a list: a line written twice is one element (two copies, for a pool), the functions are applied
-to all its lines together (§ 3.1), and its lines count in the memory limit (§ 9.2): a file that does not fit is an error, `sets: 'name': the file names.txt does not fit in the memory
-limit (N MB)`. A `file` set switched off (`!`) is not opened. Here the years (10 bytes) are streamed and the names (8 bytes) are in memory, with their functions:
-
-```sets
-[name] file(examples/word_list.txt) capitalize
-[year] file(examples/years.txt)
-
-[candidate] cross(name, year)
-
-#> elements: one1990 | one2001 | two1990 | two2001 | One1990 | One2001 | Two1990 | Two2001
-```
-
-The same file twice: one of the two is read into memory:
-
-```sets
-[word] file(examples/word_list.txt)
-[pair] cross(word, {-}, word)
-
-#> elements: one-one | one-two | two-one | two-two
-```
+A relative path starts from the folder of the sets file, as `#include "x.h"` in C (not from the folder where you run the program); an absolute path is taken as it is.
+The path is written **as it is**, with or without quotes: the Windows backslashes, `file(C:\my lists\names.txt)`, are not escapes (quotes are needed only if the path
+contains a comma or a parenthesis).
 
 ```sets
 [word] file(examples/word_list.txt) uppercase
 
 #> elements: one | ONE | two | TWO
 ```
+
+(`examples/word_list.txt` contains `one` and `two`.) When the file is a component with `?`, the candidates without any line of it come last, each once: here `""` and
+`1`.
 
 ```sets
 [word] file(examples/word_list.txt) lowercase uppercase
@@ -473,44 +455,46 @@ The same file twice: one of the two is read into memory:
 #> elements: one | one1 | ONE | ONE1 | two | two1 | TWO | TWO1 | "" | 1
 ```
 
-(`examples/word_list.txt` contains `one` and `two`; the last candidate, `1`, is the one without the file.) The other pieces revolve around the current line, as around any
-element. Here a word with `rotate(1)`, from 2 to 3 binary digits (`cross(c, c, c?)`, § 5), a name **or** a nickname (a union: never both), the words of the file in uppercase,
-everything optional, in both directions (§ 7.1):
+**Several files.** Only one set is read as a stream: the last set of the file or, when that is a `cross`, one of its components:
+
+* the one with a `text` set (§ 2.5), if there is one;
+* otherwise, among the components in their place (not `floating(…)`) that read a file (a `file` set, or a union of them, § 2.6), the one that reads **the most bytes**
+  (the first of them, when two are as big).
+
+Every other `file` set is read **into memory**, as a list written in the sets file: the other components, and the `file` sets that another set uses (as a component of
+its `cross` or `permute`, as the pool of a pick, as the set of a `sep`, of `change`, `insert`, `interleave` or `pad`, in a condition). In memory a file is a list like
+the others: a line written twice is one element (two copies, for a pool), the functions are applied to all its lines together (§ 3.1), and its lines count in the memory
+limit (§ 9.2). A file that does not fit is an error, `sets: 'name': the file names.txt does not fit in the memory limit (N MB)`. A `file` set switched off (`!`) is not
+opened.
+
+Here the years (10 bytes) are streamed and the names (8 bytes) are in memory, with their functions:
 
 ```sets
-[word] {hello} rotate(1)
+[name] file(examples/word_list.txt) capitalize
+[year] file(examples/years.txt)
 
-[triple] cross(c, c, c?)
+[candidate] cross(name, year)
 
-[c] {0, 1}
+#> elements: one1990 | one2001 | two1990 | two2001 | One1990 | One2001 | Two1990 | Two2001
+```
 
-[choice] name union nickname
-[name] {diana}
+The same file twice: one of the two is read into memory.
 
-[nickname] {di}
+```sets
+[word] file(examples/word_list.txt)
+[pair] cross(word, {-}, word)
 
-[word2] file(examples/word_list.txt) uppercase
-
-[candidate] cross([word]?, triple?, choice?, word2?)
-  directions both
-
-#> contains: elloh
-#> contains: 00
-#> contains: 111
-#> not contains: 0000
-#> contains: dianahello
-#> contains: dihello
-#> not contains: dianadihello
-#> contains: ONE
-#> contains: hello00ONE
+#> elements: one-one | one-two | two-one | two-two
 ```
 
 ### 2.5 `text(FILE, …, max = N)`: the substrings of a text
 
-The elements are **all the different substrings of a text**, from `min` to `max` characters long: a book, a song or a poem as a source of strings (every piece of
-the lyrics). The set is **always streamed**: it is the last set of the file or a component of it, in its place (not `floating(…)`), and the `file` sets next to it are read into memory
-(§ 2.4; a second `text` set is an error, `only one 'file' or 'text' set is allowed (streamed)`); no other set can use it (a component, a pool, a condition). The substrings, there can be hundreds of
-millions, are produced one at a time, and the functions are applied to each of them.
+The elements are **all the different substrings of a text**, from `min` to `max` characters long: a book, a song or a poem as a source of strings. The substrings, there
+can be hundreds of millions, are produced one at a time, and the functions are applied to each of them.
+
+The set is **always streamed**, so it has one place: the last set of the file, or a component of it in its place (not `floating(…)`). No other set can use it (as a
+component, as a pool, in a condition), a second `text` set is an error (`only one 'file' or 'text' set is allowed (streamed)`), and the `file` sets next to it are read
+into memory (§ 2.4).
 
 | argument | meaning |
 |---|---|
@@ -586,28 +570,35 @@ and digits (`AKQJ…`); `max_words = 3`, because a card is a word; `min = max = 
 #> elements: As Kh Qs | Kh Qs Jh | Qs Jh Ks | Jh Ks Ah | Ks Ah Js | Ah Js Qh
 ```
 
-**Memory.** For the **different** substrings the program sorts the starting positions of the text (about 5 bytes per character of the views): a text of 10 MB with `max = 30`
-becomes 125 million different substrings in about 3 seconds, and `--count` is exact. If the memory budget (§ 9.2) is not enough for that index, the module says so and goes on
-in **text order**, without removing the repeated substrings: `--count` is then a maximum and the same substring can be tried more than once; the mode is part of the memory
-plan, so a resumed run does the same. The order of the substrings is never part of the contract; the units of work, the split over several machines and
-the resume work as for every streamed set.
+**Memory.** To give every substring once, the program keeps an index of the text in memory (about 5 bytes per character of the views), and `--count` is exact. If the
+memory limit (§ 9.2) is not enough for that index, the module says so and goes on in **text order**, without removing the repeated substrings: `--count` is then a maximum
+and the same substring can be tried more than once. The order of the substrings is never part of the contract.
 
 ### 2.6 Files and texts in a union: read part after part
 
-The sets of a union can be `file` or `text` sets, and ordinary sets: the union reads its files one after the other,
-and its bytes are those of all of them (§ 2.4). When it is the streamed set its sets are **read one after the other**, each with its own steps, and then the steps
-of the union on every element (`(a union b) f` is `(a f) union (b f)`); otherwise its `file` sets are read into memory, as those of any other set. A candidate takes its
-piece from one set of the union, so there is nothing to multiply; the same string written by two sets is tried twice. Such a union can contain unions in parentheses and the same
-set more than once; `idx` (which needs the whole union in memory) is not allowed. A union that another set uses, one with a set that is used elsewhere too, or one written in `distinct(…)`, is built in memory: its `file`
-sets are read into memory (a `text` set cannot be). A copy of a `file` set is read the same way: `[y] file(words.txt)` and `[x] y reverse`.
+The parts of a union can be `file` sets, `text` sets and ordinary sets. When the union is the streamed set (§ 2.4: its bytes are those of all its files), its parts are
+**read one after the other**, each with its own steps, and the steps of the union are applied to every element: `(a union b) f` is `(a f) union (b f)`. Below, the
+union is the streamed component of the candidate:
 
 ```sets
-[a] file("first.txt") capitalize
-[b] file("second.txt")
-[c] text("lyrics.txt", min = 4, max = 12, max_words = 1000)
-[d] {special, words}
-[words] a union b union c union d
+[a] file(examples/word_list.txt) capitalize
+[b] file(examples/years.txt)
+[c] {special}
+
+[words] a union b union c
+
+[candidate] cross(words, {end})
+  sep {-}
+
+#> elements: one-end | One-end | two-end | Two-end | 1990-end | 2001-end | special-end
 ```
+
+A candidate takes its piece from one part of the union, and the parts are not compared: a string that two parts give is tried twice. Such a union can contain unions in
+parentheses and the same set more than once; `idx`, which needs the whole union in memory, is not allowed.
+
+A union is instead **built in memory**, as every other set, in three cases: when it is not the streamed set (it is floating, or an ingredient of an ingredient), when
+one of its parts is used elsewhere too, or when it is written in `distinct(…)`. Its `file` sets are then read into memory (a `text` set cannot be). A copy of a `file`
+set is read as the file is: `[y] file(words.txt)` and `[x] y reverse`.
 
 ---
 
@@ -703,9 +694,8 @@ they are, and `(0, 1000)` gives every combination.
 
 ### 3.3 The functions
 
-The functions work on whole **characters**, UTF-8 too (`è`, `♠`); the case functions use the simple case
-mapping of Unicode (one character becomes one character: `ß` stays `ß`, `İ` becomes `i`, `ᾀ` becomes `ᾈ`, `ǅ` becomes `Ǆ` or `ǆ`; the tables are generated from Python's `unicodedata` by
-`tools/gen_unicode.py`, and the Unicode version is written at the top of `src/mosaic_unicode.h`).
+The functions work on whole **characters**, UTF-8 too (`è`, `♠`). The case functions use the simple case mapping of Unicode, where one character becomes one
+character: `ß` stays `ß`, `İ` becomes `i`, `ᾀ` becomes `ᾈ`, `ǅ` becomes `Ǆ` or `ǆ`.
 
 | function | adds |
 |---|---|
@@ -724,8 +714,8 @@ mapping of Unicode (one character becomes one character: `ß` stays `ß`, `İ` b
 | `pad(N, "CHAR")`, `pad(N, SET)` | the element filled with a character (exactly one), or with each of the characters of a set, up to \|N\| characters: on the **right** if N > 0, on the **left** if N < 0; an element that is long enough stays as it is |
 | `remove(K)`, `remove(min, max)` | the strings with K characters (from min to max) **removed**, from any position |
 | `swap(K)`, `swap(min, max)`, `swap(min, max, maxdistance)` | K swaps (from min to max) of two **arbitrary** characters, or of two characters at a distance of at most `maxdistance` (`swap(1, 1, 1)` swaps two **adjacent** ones: the typical typing mistake); the count of a string is the minimum number of swaps that produces it |
-| `change(K, SET)`, `change(min, max, SET)` | K characters (from min to max) replaced with one element of the set |
-| `insert(K, SET)`, `insert(min, max, SET)` | K elements of the set (from min to max) **inserted** in any position, also at the ends and next to each other (`hello` → `hel!lo`); at most 8 |
+| `change(K, SET)`, `change(min, max, SET)` | K characters (from min to max) replaced with a character of the set (each of its elements is one character) |
+| `insert(K, SET)`, `insert(min, max, SET)` | K characters of the set (from min to max) **inserted** in any position, also at the ends and next to each other (`hello` → `hel!lo`); at most 8 |
 | `replace({what => with what, …})` | the string with **all** the occurrences replaced, in a single pass (the result is not replaced again) |
 | `replace(K, {…})`, `replace(min, max, {…})` | K occurrences (from min to max) replaced, whichever they are |
 | `repeat(n)`, `repeat(min, max)` | the word repeated n times (at most 100) |
@@ -734,7 +724,6 @@ mapping of Unicode (one character becomes one character: `ß` stays `ß`, `İ` b
 | `substring(n)`, `substring(min, max)` | the substrings of n (min to max) characters, in every position |
 | `left(n)`, `left(min, max)` | the first n (min to max) characters: the prefixes; `left(-2)` is everything but the last 2 |
 | `right(n)`, `right(min, max)` | the last n (min to max) characters: the suffixes; `right(-2)` is everything but the first 2 |
-| `left(len / 2)`, `right(len - len / 2)` | the first / the second half of the characters (§ 3.4); on an odd number of characters the middle one goes to the second half (`abcde` → `ab`, `cde`) |
 | `where COND` | **keeps** the strings that satisfy the condition (§ 3.5): it adds nothing |
 | `classes(…)`, `units(…)`, `extract(…)`, `drop(…)` | the pieces of a word (§ 3.7, § 3.8, § 3.9) |
 
@@ -814,17 +803,18 @@ With `only` the element is replaced by its digest; with `uppercase` or `reverse`
 #> elements: ab-cd-e
 ```
 
-The set of `interleave` and `pad`, as that of `change` and `insert`, is one operand (§ 2.1): a list, a name, a set in parentheses.
+The text of `interleave` and `pad` is always in quotes. Without quotes their second argument is a set, and each of its elements gives a string. The set is written as
+that of `change` and `insert`: a list, a name, or any set with its unions and its steps (§ 2.1).
 
 ```sets
 [sign] {-, +}
-[a] {casa} interleave(1, sign) only
-#> elements: c-a-s-a | c+a+s+a
+[a] {home} interleave(1, sign) only
+#> elements: h-o-m-e | h+o+m+e
 ```
 
 ```sets
-[a] {casa} pad(6, {0, x}) only
-#> elements: casa00 | casaxx
+[a] {home} pad(6, {0, x}) only
+#> elements: home00 | homexx
 ```
 
 ```sets
@@ -859,7 +849,8 @@ The set of `interleave` and `pad`, as that of `change` and `insert`, is one oper
 #> elements: ab | ab! | ab1 | a!b | a1b | !ab | 1ab
 ```
 
-The set of `change` and `insert` is a list in braces (UTF-8 too), a set of the file (`change(1, symbols)` uses the 32 signs of the predefined set, § 4.3), or any set with its steps. They explode quickly: `change(0, K, …)` gives about C(n, 0..K) · |set|^K variants for each element, `insert` grows like (length)^K.
+The set can be a predefined one (`change(1, symbols)` uses the 32 signs of `symbols`, § 4.3) or a union, as below. `change` and `insert` explode quickly:
+`change(0, K, …)` gives about C(n, 0..K) · |set|^K variants for each element, `insert` grows like (length)^K.
 
 ```sets
 [s] {y}
@@ -924,6 +915,8 @@ Without a count `replace` replaces every occurrence; `replace(1, …)` one occur
 #> elements: a | na | ana
 ```
 
+An element shorter than the number stays whole: `left(2)` of `ab` is `ab` itself.
+
 ```sets
 [a] {diana, ab} left(2) only
 #> elements: ab | di
@@ -933,7 +926,7 @@ Without a count `replace` replaces every occurrence; `replace(1, …)` one occur
 
 Wherever a function takes a whole number you can write a calculation instead: numbers, `len` (the characters of the element at that point of the
 chain, after the steps written before), `bytes`, `count(in vowels)`, `count(in {a, e})`, `count(in digits)`… with `+ - * / %` and brackets: the expressions of the conditions
-(§ 4.2; `/` keeps the integer part). It is made for each element. The same holds wherever a number is written: the size of a pick (`pick 1 + 1 from POOL`), the ends and the
+(§ 4.2; `/` keeps the integer part). It is computed for each element. The same holds wherever a number is written: the size of a pick (`pick 1 + 1 from POOL`), the ends and the
 step of `range` (`range(1, 1 + 2, 1 + 1)`), the counts of `extract` and `drop` (§ 3.8), the numbers of `groups`, `values` and `run`. A calculation that is a condition (`len > 2`) is an error: it must
 be a number.
 
@@ -998,7 +991,7 @@ parentheses, `where(len >= 6)`, are allowed. Several `where` one after the other
 
 **Removing (or keeping) the words of another list** is a `where` with `in`: `where not in tried` removes the variants that are elements of the set `tried`, `where in tried`
 keeps only those. `tried` is any set (its **variants** are compared); a `file(…)` set is in this case read into
-memory. The comparison is exact (case included) and uses a hash table, so a list of millions of lines is fine.
+memory. The comparison is exact (case included) and fast: a list of millions of lines is fine.
 
 ```sets
 [tried] {moon}
@@ -1063,7 +1056,7 @@ ones they are: for example "a string with exactly 7 letters of alphabet A and 20
 | `in vowels`, `in consonants`, `in letters`, `in digits`, `in symbols`, `in spaces`, `in lettersExt`…, `in (letters uppercase only)` | the predefined sets (§ 4.3), also with functions |
 | `in kinds` | a set declared in the file |
 | `pos = 1`, `pos % 2 = 0`, `pos = pieces`, `pos <= 3`, `pos > pieces - 2` | the **position** of the piece, counted **from 1**; `pieces` is the number of pieces of the word, given by the program for every word (so `pos = pieces` is the last piece of any word, `pos = pieces - 1` the last but one) |
-| `len > 3`, `like "a%"`, `matches "^[0-9]+$"` | the text of the piece (with `units`, § 3.9, a piece can be long) |
+| `len > 3`, `bytes > 1`, `like "a%"`, `matches "^[0-9]+$"` | the text of the piece (with `units`, § 3.9, a piece can be long) |
 | `in V` | the pieces of the class `V` |
 | `pos - 1 in B`, `pos + 1 in B` | the piece that comes right **after** (or right **before**) a piece of the class `B` |
 | `in A and in B`, `in A or pos = 1`, `not in A`, `( … )` | the combinations: `not` binds tighter than `and`, and `and` tighter than `or` |
@@ -1276,7 +1269,7 @@ A piece is a text like the others: of the lists below, those with two parts long
 * `extract` and `drop` are **functions like the others**: they are applied in the written order. Positions (`pos = 3`, …) count on the text *as it is at that moment*, so
   `reverse extract(…)` and `extract(…) reverse` are different things.
 * `classes` and `units` are **definitions**: they hold for the whole set wherever you write them among its steps.
-* The pools of the picks (§ 6.3) accept them like the other functions: the pieces after them are the objects.
+* In the pool of a pick (§ 6.3) `extract` and `drop` work like the other functions: the strings they give are objects.
 * The choices can be very many: the program **warns** when the search exceeds about 2·10⁸ steps.
 
 ```sets
@@ -1341,7 +1334,7 @@ The numbers of the functions (§ 3.4) and the counts of `extract` and `drop` (§
 | brackets | `( )` |
 
 **In a comparison** (`=`, `!=`, `<`…) a text is written in quotes, a number as it is, and a bare word is a name: after `cross(first, second)` `first = "moon"` compares the column
-with the text `moon`, `first = second` compares two columns, and `first = moon` is an error, «'moon' is not a value» (the membership in a set `moon` is `first in moon`). What
+with the text `moon`, `first = second` compares two columns, and `first = moon` is an error, `'moon' is not a value` (the membership in a set `moon` is `first in moon`). What
 you write says how the two are compared:
 
 | written | compared |
@@ -1373,8 +1366,8 @@ So `-2 ^ 2` is 4, `2 * 3 ^ 2` is 18 and `2 ^ 3 ^ 2` is 64:
 #> elements: x
 ```
 
-`not` goes before a condition, never after an operator of a higher level (`a = not b` is an error); `&&`, `||` and `!` are not operators, and `!=` is «different from».
-There is no `if … then`: **«if A then B»** is written `not A or B`, true when A is false and, when A is true, worth B; for a number that depends on a condition write
+`not` goes before a condition, never after an operator of a higher level (`a = not b` is an error); `&&`, `||` and `!` are not operators, and `!=` is "different from".
+There is no `if … then`: **"if A then B"** is written `not A or B`, true when A is false and, when A is true, worth B; for a number that depends on a condition write
 `case when`.
 
 ```sets
@@ -1393,14 +1386,13 @@ The numbers are integers, as in SQL: `(len - 4) / 2` is `-1` for a word of one c
 
 * **Numbers of the text**: `len` (characters: Unicode code points, so a multi-byte UTF-8 character counts as one), `bytes`, and `idx` (the place of the element in its list,
   from 1: only in a `where` written before every function), compared with numbers or in calculations (`len * 2 > 5`).
-* **`count(P)`** is the number of **pieces** of the text that satisfy the condition P, a number like `len`: `count(in {a, e, i, o, u}) >= 2`. A piece is the longest
-  element of the sets that matches at that point (an element can have several characters: `count(in {b, be})` on `abe` is 1, the piece is `be`), otherwise one character
-  (with `units`, § 3.9, the part between two separators); a character that is in no set is still a piece, so `count(not in {a, e})` counts all the others. P is a condition
-  like the others (§ 4.2) on **one piece**, as on an object of a pick (§ 6.7): the piece is in a set with `in`, a list (`in {a, e}`, `in range(0, 9)`), a predefined set
-  (below), a **declared set** (`[vowel] {a, e, i, o, u, y}`, then `count(in vowel)`), or any set in parentheses; its text has `len`, `bytes`, `like` and `matches`; `pos` is its place (from 1) and `pieces` the number of pieces; `true`, `case`,
-  `and`, `or`, `not` and the brackets are those of every condition: `count(in {a, e} or in range(0, 9))`, `count(not in vowels)`, `count(in letters) - count(in vowels)`,
-  `count(pos % 2 = 1 and in vowels)`. A piece has no pieces of its own and is not a pick: `count`, `sum` and the other functions of a pick, and `idx`, `seg` and the
-  positions of a pick, are not about a piece. (In a pick `count(P)` counts the **objects**: § 6.7.)
+* **`count(P)`** is the number of **pieces** of the text that satisfy the condition P, a number like `len`: `count(in {a, e, i, o, u}) >= 2`. P is a condition on
+  **one piece**, the same as in `extract` and `drop` (the table of § 3.7), with the `and`, `or`, `not`, `case` and brackets of every condition (§ 4.2):
+  `count(in {a, e} or in range(0, 9))`, `count(not in vowels)`, `count(in letters) - count(in vowels)`, `count(pos % 2 = 1 and in vowels)`. A piece is the longest
+  element of the sets of P that matches at that point (an element can have several characters: `count(in {b, be})` on `abe` is 1, the piece is `be`), otherwise one
+  character (with `units`, § 3.9, the part between two separators). A character that is in no set is still a piece, so `count(not in {a, e})` counts all the others. A
+  piece has no pieces of its own and is not a pick: `count`, `sum` and the other functions of a pick, and `idx`, `seg` and the positions of a pick, are not about a
+  piece. (In a pick `count(P)` counts the **objects**: § 6.7.)
 * **The predefined sets** are sets like the others that the file does not declare: they go wherever a set goes (after `in`, in `cross`, `pick`, `change`, `sep`, a copy).
   The simple ones are ASCII, the extended ones (`…Ext`) take the characters of every script; the letters are **not capitals** (in lower case, and in `lettersExt` also
   those of the scripts without case: `日本`, the Arabic and the Hebrew letters), the capitals come with the function: `(letters uppercase)` is the 52 letters, `(letters
@@ -1415,10 +1407,10 @@ The numbers are integers, as in SQL: `(len - 4) / 2` is `-1` for a word of one c
   | `symbols` | the 32 signs of ASCII, `!` … `~` without letters and digits | | `symbolsExt` | punctuation and symbols (`€`, `♠`, `«`) and the control characters (8850) |
   | `spaces` | the space and the tab | | `spacesExt` | also the other space characters, as the no-break space (20) |
 
-  A predefined set is made only when a name cites it (`count(in vowels)`; `cross(digits, digits)`
-  is the hundred numbers from `00` to `99`, `pick 2 from vowels`, `change(1, symbols)`). A set of the file with the same name replaces it, wherever it is declared
-  (`[vowels] {a, e, i, o, u, y}`); the names do not distinguish case, as every name (`VOWELS`). `uppercase` and `lowercase` are only functions, never sets. A combining accent (a decomposed `é` is `e` followed by U+0301) counts for `len` and is in no set. A byte that is not valid UTF-8
-  counts as one character (for `len`, `like`, `matches` and the functions) and is in no set.
+  A predefined set is used by its name: `count(in vowels)`, `pick 2 from vowels`, `change(1, symbols)`; `cross(digits, digits)` is the hundred numbers from `00` to
+  `99`. A set of the file with the same name replaces it, wherever it is declared (`[vowels] {a, e, i, o, u, y}`); the names do not distinguish case, as every name
+  (`VOWELS`). `uppercase` and `lowercase` are only functions, never sets. A combining accent (a decomposed `é` is `e` followed by U+0301) counts for `len` and is in no
+  set. A byte that is not valid UTF-8 counts as one character (for `len`, `like`, `matches` and the functions) and is in no set.
 * **`like "PATTERN"`** is true if the **whole** text matches the pattern: `%` stands for any sequence of characters (also none), `_` for exactly one character, `\%` and `\_`
   for a real `%` and `_`; upper and lower case are different. So `like "c%"` is "starts with c", `like "%o"` "ends with o", `like "%a%"` "contains a", `like "_%b%"` "at
   least two characters and a b after the first", `like "a_c"` "exactly three characters, an a first and a c last".
@@ -1426,8 +1418,8 @@ The numbers are integers, as in SQL: `(len - 4) / 2` is `-1` for a word of one c
   `|` `( )` `*` `+` `?` `{m,n}` and, at the start, `(?i)` to ignore case. It is written **raw**: a backslash belongs to the pattern (`matches "\d{2}"`). After it go a sign, which
   is that sign (`\.` is a dot, `\"` a quote, `\\` a backslash), the classes `\d` `\w` `\s` and their opposites `\D` `\W` `\S` (outside `[ ]`), and the escapes of every text
   (§ 1.4), `\n` `\r` `\t` `\uXXXX` `\u{X…}`: `matches "^[\u4e00-\u9fff]+$"` is a word of Chinese characters. Any other letter or digit is an error (`matches "\bhome\b"`:
-  `wrong escape \b`). The pattern ends where every text in quotes ends. The engine is hand-made: always linear time, even with odd patterns; for this reason it has no
-  back-references (`\1` … `\9`, «the same text the first group found»): they are an error that says so.
+  `wrong escape \b`). The pattern ends where every text in quotes ends. The matching always takes linear time, even with odd patterns; for this reason there are no
+  back-references (`\1` … `\9`, "the same text the first group found"): they are an error that says so.
 * **`in {home, sun}`**: the text is one of those (the elements of the list are written as in § 1.4; numbers too: `{2, 5, range(7, 9)}`); **`in NAME`**: one of the **variants**
   of the declared set NAME, also a `file` set (§ 3.5); `not in …`. After `in` goes one operand (§ 2.1): `in cross({A, K}, {h})`, and in parentheses `in (tried union {x, y})`,
   `in (tried uppercase)`. Written without them, `in tried uppercase` is the condition `in tried` followed by the function. **A set alone is never a
@@ -1438,20 +1430,20 @@ The numbers are integers, as in SQL: `(len - 4) / 2` is `-1` for a word of one c
 #> elements: diana | ab
 ```
 
-The predefined sets: `vowels` is `a e i o u`, so `Città` has one vowel (`à` and the capitals are not in it):
+The predefined sets: `vowels` is `a e i o u`, so `Café` has one vowel (`é` and the capitals are not in it):
 
 ```sets
-[w] {Città, ABE, aiuola, ÀÉ, xyz} where count(in vowels) >= 1
+[w] {Café, ABE, audio, ÀÉ, xyz} where count(in vowels) >= 1
 
-#> elements: Città | aiuola
+#> elements: Café | audio
 ```
 
 With the extended set and the capitals (`vowelsExt uppercase`: the vowels with their capitals) the words with at least two vowels are four:
 
 ```sets
-[w] {Città, ABE, aiuola, ÀÉ, xyz} where count(in (vowelsExt uppercase)) >= 2
+[w] {Café, ABE, audio, ÀÉ, xyz} where count(in (vowelsExt uppercase)) >= 2
 
-#> elements: Città | ABE | aiuola | ÀÉ
+#> elements: Café | ABE | audio | ÀÉ
 ```
 
 A predefined set is also a piece: the numbers of two digits that begin with `0` or have two `7`.
@@ -1571,12 +1563,12 @@ Right after `cross(…)` or `permute(…)`, in any order, go its parts. They bel
 | part | meaning |
 |---|---|
 | `sep SET` | the separators between the components, a set as everywhere: `sep {-}`, or `sep {"", "-", "/"}` (each one is tried, **the same at all the joints**; `""` is the joint without separator). Several `sep` add up. Without a `sep` the components are glued; `sep {}`, the empty set as everywhere (also a set with no elements, `sep s` with `[s] {}`), gives no separator: when every `sep` gives none, only the concatenations of one component remain (with a warning) |
-| `sep SET at CONDITION` | another separator **instead of** the one of `sep` at the joints where the condition holds: `pos` = how many components come before the joint, `pieces` = how many components in all (`pieces - pos` after it): `sep {/} at pos in {2, 4}`, `sep {/} at pos % 2 = 0` (every two components), `sep {/} at pieces = 6 and pos = 3` (only with six). Every `sep … at` gives the same separators, in the same order, and is an **alternative layout** of the cuts, tried for every concatenation where it cuts somewhere (one that cuts nowhere is no layout; where none cuts, the joints take the separator of `sep`), and a list tries each of its separators. It reaches the first 63 joints (a condition that holds at a later one is an error) |
+| `sep SET at CONDITION` | another separator **instead of** the one of `sep` at the joints where the condition holds. In the condition `pos` is how many components come before the joint and `pieces` how many there are in all (`pieces - pos` come after it): `sep {/} at pos in {2, 4}`, `sep {/} at pos % 2 = 0` (every two components), `sep {/} at pieces = 6 and pos = 3` (only with six) |
 | `tail SET` | a text after the last component, without a separator: `tail {!}`, or `tail {"", "!"}` (each one is tried; `""` is no tail). Several `tail` add up. Without a `tail` there is no tail; when every `tail` is the empty set, nothing is left (with a warning) |
 | `directions both` | the components that are not floating also in the reverse order (`cross(a, b)`: `ab` and `ba`); without it only the written order is tried |
 
 The **`where`** written after a composite knows its components (**columns**, below) and `pieces`, the number of components present in the concatenation, as in `sep … at`. It is used while the
-strings are generated (§ 3.5). A condition on `pieces` names nothing else; a component called `pieces` is written in brackets, `[pieces] = 2`.
+strings are generated (§ 3.5). `pieces` is always that number: a component called `pieces` is written in brackets, `[pieces] = 2`.
 
 Two of three optional letters, in every order: `pieces` counts the components present.
 
@@ -1605,7 +1597,10 @@ An optional component that is absent has no joint of its own, and the separator 
 #> elements: 13 | 1-3 | 123 | 1-2-3
 ```
 
-Two `sep … at` are two layouts, each with the separators of its list; one that holds at no joint of a concatenation is no layout for it:
+**Several `sep … at`.** Each one is an **alternative layout** of the cuts. A concatenation is written once for every `sep … at` that holds at one of its joints (its
+other joints take the separator of `sep`), and with the separator of `sep` at every joint only when none holds anywhere. They all have the same list of separators
+(different lists are an error), and a list tries each of its separators. A `sep … at` reaches the first 63 joints: a condition that holds at a later one is an error.
+Below, two layouts; the second holds only with four components:
 
 ```sets
 [a] {x}
@@ -1621,8 +1616,8 @@ Two `sep … at` are two layouts, each with the separators of its list; one that
 **The separators are a set.** After `sep` and `tail` comes a set, one operand (§ 2.1): a list, read as every list (§ 1.4), the name of a set (`sep s`: its **elements**, after
 its steps, as if they were written in braces), `range(1, 3)` (it tries `1`, `2` and `3`), or a set in parentheses (`sep (s union {"."})`). A bare word is always a name, and **a
 text is written in a list**: `sep {-}`, `sep {" "}` for a space (`sep "-"` is a syntax
-error). The set is a **list of values**, as the pool of a pick and the set of `change(K, NAME)`: any set in memory, also a `cross` or a `permute` (its strings) and a `file(…)`
-set (read into memory, § 2.4); a `text(…)` set, a set generated on the fly or a pick (made after the file is read) is an error, with the same message in the three places.
+error). The set is a **list of values** in memory, as the pool of a pick and the set of `change`: any set, also a `cross` or a `permute` (its strings) and a `file(…)`
+set (read into memory, § 2.4). A `text(…)` set, a set generated on the fly or a pick is an error.
 
 ```sets
 [s] {"-", "_"}
@@ -1790,8 +1785,8 @@ A `cross` (and a `permute`) **repeats** its sets: `cross(word, {" "}, word)` als
 ```
 
 Two **different** elements of the same set, in every order,
-are a **pick** (§ 6): `pick 2 from p`, with `sep {" "}` for a space between them; it is generated on the fly when it does not fit in memory, and an element written twice
-(§ 1.3) is two objects, so `[p] {a, b, a}` gives `aa` too (§ 6.3).
+are a **pick** (§ 6): `pick 2 from p`, with `sep {" "}` for a space between them. An element written twice (§ 1.3) is two objects, so `[p] {a, b, a}` gives `aa`
+too (§ 6.3).
 
 ```sets
 [p] {rose, moon, sun}
@@ -1847,12 +1842,12 @@ A composite can be an ingredient of another one, at any depth. Here each level h
 #> contains: ibeb_abab
 ```
 
-**Size.** A composite that fits in the memory limit (§ 9.2) is built in RAM, without duplicates. The program first **estimates** how many strings there will be: if they do not
-fit (or are more than about 2·10⁹) it **generates them on the fly**, one element at a time, as for a `file` set: the steps are applied element by element, the
-summary says `generated on the fly` and `--count` becomes an estimate (the same string can come out of two templates, and a `where` is measured on a sample of the
-elements). This holds only for a component of the last set in its place (neither `floating(…)`, nor a part of a union); in the other cases the program
-stops and says why. If the different **shapes** (orders × repetitions × separators, for instance `permute(a, a, a, a, a, a, a, a, a, a, a, a)` = 12! orders) are more than
-2·10⁷, the program stops at once, before enumerating them: even on the fly they are all enumerated once, for the signature of the content.
+**Size.** A composite that fits in the memory limit (§ 9.2) is built in memory, without duplicates. The program first **estimates** how many strings there will be: if
+they do not fit (or are more than about 2·10⁹) it **generates them on the fly**, one element at a time, as for a `file` set. The steps are then applied element by
+element, the summary says `generated on the fly` and `--count` becomes an estimate (the same string can come out in two ways, and a `where` is measured on a sample of
+the elements). Only a component of the last set in its place (neither `floating(…)`, nor a part of a union) can be generated on the fly; in the other cases the program
+stops and says why. It also stops at once when the different **shapes** of a composite (orders × repetitions × separators) are more than 2·10⁷: for instance the 12!
+orders of `permute(a, a, a, a, a, a, a, a, a, a, a, a)`.
 
 ---
 
@@ -1931,8 +1926,8 @@ another object than `Kh` (both can come out in the same pick: to forbid it write
 strings it produces); a `where` in the pool, `(deck where like "K%")`, keeps only the objects that start with `K`. An
 object in two parts of a union is two copies (`urn union urn` is two urns; `distinct(urn union urn)` one).
 
-The pool cannot be a `text(…)` or another pick (a list of values is in memory, and a `file(…)` set is
-read into memory, § 2.4: the same check and the same message as for `sep NAME` and `change(K, NAME)`, § 5.2).
+The pool is a list of values in memory, as the set of a `sep` (§ 5.2): a `file(…)` set is read into memory (§ 2.4), and a `text(…)` set or another pick cannot be a
+pool.
 
 ### 6.4 `sep`: the separators
 
@@ -1954,8 +1949,9 @@ after the 3rd and the 7th object. The stretches between the cuts are the **segme
 Without a condition on the order, the order is free (in the urn `B-R` and `R-B` are different candidates). `where ascending(idx)` (`idx` is the place of an object in the pool)
 keeps the objects in the order of the pool, the copies of an object side by side; `where descending(idx)` is the opposite order; with `segment` the order holds **inside each
 segment** only. When the pool is a `cross` the keys can be its columns (§ 6.6): `where ascending(suit)`, `where ascending(value, suit)` (several keys: lexicographic order).
-It is a condition like the others (§ 6.7): `strict`, `where P`, inside `not` and `or`. The place of an object is its place among the strings of the pool, in the order
-in which its functions give them (§ 3.1: first every element, then the variants of each function), so a variant comes after all the elements:
+It is a condition like the others (§ 6.7), also inside `not` and `or`; its options (`strict`, `where P`) are in § 6.8. The place of an object is its place among the
+strings of the pool, in the order in which its functions give them (§ 3.1: first every element, then the variants of each function), so a variant comes after all the
+elements:
 
 ```sets
 [pool] {ab, c} uppercase
@@ -2560,16 +2556,13 @@ also on the fly.
 
 ### 6.10 How it works: counts, pruning, memory, limits
 
-**Counting.** The program counts the candidates exactly when the search is small; otherwise it **estimates** them and says so (`about N candidates, … error about 3%`):
-partial picks are sampled level by level (the paths that weigh most more often), the last levels are counted exactly, and 8 independent repetitions, side by side on the
-cores, give the mean and the error. The error is measured also on the logarithms of the repetitions, so that one rare big repetition does not decide it, and grows when
-the rounds of repetitions disagree: on hard picks the exact number is farther than twice the error about once in thirty estimates, farther than three times about once in a
-hundred. The seeds are fixed and the sampling stops after a fixed amount of work or at an error of 2%, not after a time, so the same file always gives the same number and
-the same error, alone or on a loaded PC, with any number of threads (a slower PC takes longer). A set of picks that clearly fits in memory is
-estimated only roughly (it only decides memory or on the fly): there the picks are then collected and counted exactly. For conditions like `count(P) in {…}` on disjoint kinds of objects (one per value) with an order of the pool, the search drops
-a partial pick as soon as the objects still needed are more than the places or the objects that can still come (7 pairs out of 52 cards: within a few percent of the exact
-563 228 952). When the rules cut only at the very end few random paths reach a valid pick, or the few that weigh most decide the number, and the program says so
-(`WARNING: the candidate count is an UNRELIABLE ESTIMATE`): the percentage and the ETA suffer from it, **the candidates tried do not**, the run is always complete and correct.
+**Counting.** The program counts the candidates exactly when the search is small; otherwise it **estimates** them and says so (`about N candidates`, with
+`error about 3%`). The estimate samples partial picks, counts the last levels exactly and repeats the measure 8 times, which gives the mean and the error: on hard picks
+the exact number is farther than twice the error about once in thirty estimates, farther than three times about once in a hundred. The seeds are fixed and the sampling
+stops after a fixed amount of work or at an error of 2%, not after a time: the same file always gives the same number and the same error, on any PC and with any number
+of threads. A set of picks that clearly fits in memory is estimated only roughly: its picks are then collected and counted exactly. When the rules cut only at the very
+end, few random paths reach a valid pick and the program says so (`WARNING: the candidate count is an UNRELIABLE ESTIMATE`): the percentage and the ETA suffer from it,
+**the candidates tried do not**; the run is always complete and correct.
 
 **Pruning.** The picks are explored **object by object**; after every object each function of the rules is evaluated on an **interval**, the minimum and the maximum it can
 still take in *all* the ways of completing the pick, and a branch is discarded only when it is **proved** that no completion can satisfy the rules. The conditions that only say
@@ -2579,16 +2572,14 @@ conditions (`count(P) >= k`, `groups`, `sum`) and `count(not P) = 0` (with `pos`
 while `count(A) >= 1 and count(B) >= 1` is checked only at the end. `stringmosaic --explain --count FILE` says, for each plan (number of objects and layout of the cuts), which
 objects are allowed in each position and how many conditions are left to check.
 
-**In memory or on the fly.** The candidates of a pick are kept **in memory** (each string once, built by all the cores) when they fit in the memory budget (§ 9.2). If they do
-not, or when the count is only a guess, the set is **generated on the fly**: the exploration is divided into **units** (prefixes of objects of each plan, a few thousand) on
-which the threads, a GPU, several machines and a resume work, and every candidate goes to the program as soon as it is produced. As for every set on the fly (§ 9.2), the same
-string produced by different picks is tried more than once and the number of candidates is the number of picks, which can be an estimate. The plan is part of the saved memory
-plan and a resume respects it; an interrupted unit is redone from the start.
+**In memory or on the fly.** The strings of a pick are kept **in memory**, each one once, when they fit in the memory limit (§ 9.2). If they do not, or when the count
+is only a guess, the set is **generated on the fly**: its strings are produced one at a time and not kept. As for every set on the fly (§ 9.2), the same string produced by
+different picks is tried more than once and the number of candidates is the number of picks, which can be an estimate.
 
 **Limits.** Up to 65536 objects per pool and 127 picked objects; no limit on the length of a candidate. A name can have at most 1023 characters and a value of a
 column written in quotes in a condition 511 (beyond that a clear error, never a silent cut); the other texts in quotes of a condition (`like`, `matches`, `in {…}`) have no limit.
-Objects with characters other than letters, digits and `_` are written in quotes (`in {"ok go"}`, `in {"a-b", "ok!"}`) or collected in a declared set
-(`[odd] {"ok go", "a-b"}`, then `count(in odd)`). A pick without replacement of more objects than the pool has is a clear error.
+An object with characters other than letters, digits and `_` (`ok go`, `a-b`) is named in a list, as everywhere (`count(in {ok go, a-b})`), and in a `pattern(…)`
+as a condition, `(in {a-b})`. A pick without replacement of more objects than the pool has is a clear error.
 
 ### 6.11 Frequent errors
 
@@ -2600,9 +2591,9 @@ The messages start with `sets: line N, column M:` and, when they have a place, e
 * `'where' needs a condition (true or false)` → `where count(value = "K")` is a number: add a comparison, `count(value = "K") >= 1`.
 * `'K' is not a value` → in a comparison a bare word is a name: write the text in quotes, `count(value = "K")`,
   `a = "As"` (in a list they stay as they are: `value in {J, Q, K}`).
-* `after a function, a condition on the string and one on the objects of the pick (count, sum...) are joined only with 'and'` → write the condition before the function, or
+* `after a function, a condition on the string and one on the picked objects are joined only with 'and'` → write the condition before the function, or
   split it (§ 6.7).
-* a syntax error at a `#` in a list (`{!, @, #}`) → a bare `#` starts a comment: write it as `"#"`.
+* a syntax error at the `{` of a list with a `#` (`{!, @, #}`) → a `#` after a space starts a comment, so the list is never closed: write it as `"#"` or `\#`.
 * `'range': the end is before the start` → write the bounds in order: `range(2, 3)`.
 
 ---
@@ -2627,7 +2618,7 @@ built in memory: the module composes its strings one by one, also when they are 
 
 **The order** of the candidates is not part of the language: `--list` prints them in the order of a walk with one thread, which varies the last component first, like an odometer
 (`diana1990 | diana2000 | paul1990 …` above; a set read as a stream goes by blocks of 64 elements, § 9.1). **The duplicates** stay: the last `cross` keeps every way of making
-a string, so a text that two of them give is tried twice (`cross(floating(s1), floating(s2)?) sep {"", "-"}`, with `[s1] {ab}` and `[s2] {ab, Oste}`, gives `abab` and `ab-ab` twice),
+a string, so a text that two of them give is tried twice (`cross(floating(s1), floating(s2)?) sep {"", "-"}`, with `[s1] {ab}` and `[s2] {ab, Host}`, gives `abab` and `ab-ab` twice),
 while a cross that another set uses has each text once. A set written in it more than once floating, or optional more than once, would give **every** candidate more times: such
 a cross is built as every other set.
 
@@ -2716,16 +2707,16 @@ candidate is tried once.
 ```
 
 They work on the whole string. To change **every piece by itself** there are two ways. A function on each component changes its pieces one by one, so the candidates also mix
-changed and unchanged pieces (`Diana rossi`): with k sets changed, up to 2^k times the candidates. A union of two crosses gives only the candidate as it is and the one with every
+changed and unchanged pieces (`Diana smith`): with k sets changed, up to 2^k times the candidates. A union of two crosses gives only the candidate as it is and the one with every
 piece changed, but a union is built in memory, so it is for candidates that fit there (§ 9.2):
 
 ```sets
 [name] {diana, paul}
 
-[surname] {rossi}
+[surname] {smith}
 
 [candidate] cross(name, {" "}, surname) union cross((name capitalize only), {" "}, (surname capitalize only))
-#> elements: diana rossi | paul rossi | Diana Rossi | Paul Rossi
+#> elements: diana smith | paul smith | Diana Smith | Paul Smith
 ```
 
 The candidates with functions are composed on the CPU, not on a GPU, and `--count` composes them to count their variants, as it does for the conditions.
@@ -2745,10 +2736,10 @@ numbers still add up to what the sets compose). `len` counts **characters** here
   with functions of the candidate nothing is cut.
 * **The pieces.** The name of a component is its **piece**: the element that the set gave to the candidate (after its functions, before the functions
   of the candidate), without the separators, read as § 4.4 says. A
-  condition on pieces is checked as soon as all the pieces it names are chosen, while the candidate is being composed: a choice that cannot pass is not completed. A candidate
-  that you give by hand (`--candidate`) was not composed from the sets: the conditions on pieces do not apply to it.
-* **The number of pieces.** `pieces` is how many pieces are present in the candidate, as in `sep … at` (§ 7.1): `where pieces = 2` keeps the candidates of two pieces. A condition
-  on `pieces` names nothing else; a prefix that can no longer have that many pieces is not completed (its candidates are left out), and the candidates are composed on the CPU.
+  condition on pieces is checked as soon as all the pieces it names are chosen, while the candidate is being composed: a choice that cannot pass is not completed. A string
+  of its own that a program asks the module to check was not composed from the sets: the conditions on pieces do not apply to it.
+* **The number of pieces.** `pieces` is how many pieces are present in the candidate, as in `sep … at` (§ 7.1): `where pieces = 2` keeps the candidates of two pieces. A prefix
+  that can no longer have that many pieces is not completed (its candidates are left out), and the candidates are composed on the CPU.
 * **The separator and the tail.** The words `sep` and `tail` are the separator and the tail of the candidate, texts like a piece: `where tail = "" or sep = "-"` keeps the tail `!` only with the separator `-`. With `sep … at` (§ 7.1) `sep` is the separator of the `sep` without `at`, not the one of
   `at` (`""` when every joint takes that of `at`); a candidate of fewer than two pieces has no separator (`""`). They are always the words: a component called `sep` is written `[sep]` here. They are checked on the
   finished candidate.
@@ -2862,14 +2853,17 @@ separator or the tail; each `where`, or each part of it joined with `and` at the
 ## 8. `[@renders]`: the forms in which a candidate is tried
 
 A **render** is a chain of functions applied to the **whole candidate** (after the separators and the tail), one render per line of the `[@renders]` section. The
-program that uses the module tries every candidate once per render. A chain is made of the functions that give one
-string, `uppercase` `lowercase` `capitalize` `swapcase` `reverse` `deaccent` `trim` `mirror` `double` `rotate(K)` `pad(N, "CHAR")` `interleave(K, "TEXT")` `left(n)` `right(n)`
-`repeat(n)` `replace({…})` `leet` `md5` `sha1` `sha256` `sha512`, or of the word `raw` alone: nothing, the candidate as it is. The functions are those of the sets (§ 3.3), with the same meaning
-and the same code, but in a chain each function **replaces** the string, as `only`
-does in a set, so a chain is applied step by step: `sha256 left(32)` (or `sha256 left(len / 2)`) is the first 32 of the 64 hexadecimal digits, `sha256 uppercase` the uppercase
-hexadecimal digest. A function that gives several strings (`rotate(1, 3)`, `left(1, 3)`, `swapcase(1)`,
-`remove(1)`, `replace(1, {a => b})`...) is an error that says so (`'remove(1)' gives several strings, and here a function gives one`), and so are `only` and `where`. The numbers can be calculations on the
-string and have their natural values, as in a set (§ 3.4). A set named in a render (`pad(count(in v) + 3, "0")`) is read as a set, as in the conditions.
+program that uses the module tries every candidate once per render.
+
+A chain is made of the functions that give one string, `uppercase` `lowercase` `capitalize` `swapcase` `reverse` `deaccent` `trim` `mirror` `double` `rotate(K)`
+`pad(N, "CHAR")` `interleave(K, "TEXT")` `left(n)` `right(n)` `repeat(n)` `replace({…})` `leet` `md5` `sha1` `sha256` `sha512`, or of the word `raw` alone: nothing, the
+candidate as it is. The functions are those of the sets (§ 3.3), with the same meaning, but in a chain each function **replaces** the string, as `only` does in a set.
+So a chain is applied step by step: `sha256 left(32)` (or `sha256 left(len / 2)`) is the first 32 of the 64 hexadecimal digits, `sha256 uppercase` the uppercase
+hexadecimal digest.
+
+A function that gives several strings (`rotate(1, 3)`, `left(1, 3)`, `swapcase(1)`, `remove(1)`, `replace(1, {a => b})`…) is an error that says so
+(`'remove(1)' gives several strings, and here a function gives one`), and so are `only` and `where`. The numbers can be calculations on the string and have their natural
+values, as in a set (§ 3.4). A set named in a render (`pad(count(in v) + 3, "0")`) is read as a set, as in the conditions.
 
 ```
 [@renders]
@@ -2880,10 +2874,10 @@ interleave(1, " ")        # the candidate with a space between every character
 interleave(1, " ") sha256 # the sha256 of the spaced candidate
 ```
 
-A chain written twice is an error. A chain ends with its line (or at a comma: `raw, reverse`), the only place where the end of a line counts. The section can go anywhere among
-the sets, also more than once: its chains add up, in the order of the file. Without the section the program chooses its
-own default (the module's tool: `raw`). The renders are not shown by `--list` and do not change the number of candidates. A program may compute some chains in a faster
-way of its own and leaves the others to the module. Below, two renders: every candidate is tried as it is and with a space between every character (`a b`); the candidates are still two.
+A chain ends with its line (or at a comma: `raw, reverse`), the only place where the end of a line counts; a chain written twice is an error. The section can go
+anywhere among the sets, also more than once: its chains add up, in the order of the file. Without the section the program chooses its own default (the module's tool:
+`raw`). The renders are not shown by `--list` and do not change the number of candidates. Below, two renders: every candidate is tried as it is and with a space
+between every character (`a b`); the candidates are still two.
 
 ```sets
 [a] {ab, c}
@@ -2915,55 +2909,60 @@ pad(count(in v) + 4, "0")
 
 ### 9.1 `--count` and `--list`
 
-* **`--count`** prints the summary (on stderr) and, on the standard output, `candidates: N` (`candidates: about N` when N is an estimate, `candidates: fewer than N` when it
-  is an upper bound; beyond 2^64 N is written as `1.2e25`, because its other digits would not be true). The summary
-  lists every set that the candidates use with its number of elements and its role (`optional`, `floating`, `ingredient of X`). `--explain` adds the memory plan (and, for a set with functions, the
-  number of variants after the functions), the assembly and the two signatures of the file. N is the number of candidates that come out of the length window and the conditions of the candidate, the ones that a program will really try; the note
-  under the first line gives the number before them (`after the conditions; 12 before`; with functions of the candidate `after the functions and the conditions; 2 before`:
-  the number of its concatenations, before the variants). When that number is at most `--count-limit` (default 1e8) the candidates are composed, in parallel, and counted: N is
-  **exact**, and it takes a few seconds at most. Beyond it N is an **estimate** from a sample of the candidates (a fixed seed: the same file gives the same number), printed as
-  `about 1.2e9` with the sample and the error (`error about 3%`, with the error of the number before them when that is an estimate too); the sample of a set generated on
-  the fly is spread over all of it, and when no candidate of the sample passes N is an upper bound (`fewer than 1.8e6`). When the estimate is rough (an error above 5%, or
-  an upper bound) the candidates are composed and counted once more, with the work of 16 samples: the conditions often leave out whole parts of the candidates, and then the
-  exact number is cheap however many come before them. When the sample decides most of the candidates through the parts left out whole, but what passes is in units composed
-  only at their start, the note says that the error cannot be measured. `--count-exact` asks for the exact number however long it takes, `--count-sample N` changes the size
-  of the sample (default 1e6).
-  Without a window, without conditions and without functions of the candidate nothing is composed: the count is a closed form, as fast as ever; when that is an estimate too (the functions or the conditions
-  of a streamed set, measured on a sample of its elements spread over all of it: a file of more than 4000 lines, or a set generated on the fly; the sample is an estimate also
-  when every element of it gives exactly one variant, as with `capitalize only`), the note says it with the error of the sample (`the count is an estimate, error about 2%`), and
-  `--count-exact` composes the candidates and counts them.
-* **`--list N`** prints the first N candidates, one per line: all the directions, separators, tails and the variants of the functions
-  of the candidate, filtered by its conditions. The number of the summary is the one before the window and the conditions, and a note says so
-  (`before the conditions: --count tells how many pass`; with functions of the candidate `before the functions and the conditions: …`). It
-  does not apply the renders (§ 8). The UTF-8 characters are written as they are (`A♥`); a backslash, `\n \r \t`, the other control characters and
-  the bytes that are not UTF-8 are written with escapes: `\\ \n \r \t` and `\xHH`. The order is that of a walk with one
-  thread, the units of work one after the other: it is how the module works, not a rule of the language. The set that is streamed from a file (§ 2.4; or generated on the fly, or a union read part by part) is read **once**, 64 elements at a time:
-  the candidates of each block (its elements walked as those of a set in memory, with every direction, separator and combination of the other sets) come out before those of the next one, and the
-  candidates without an optional streamed set come last. For `cross(a?, f)` with the elements `x`, `y` in `a` and `[f] file(…)` with the lines `p1`, `p2`: `p1 p2 xp1 xp2 yp1 yp2`; if `f` is
-  optional too, the empty text, `x` and `y` come after them.
+* **`--count`** prints the summary (on stderr) and, on the standard output, `candidates: N`. The summary lists every set that the candidates use, with its number of
+  elements and its role (`optional`, `floating`, `ingredient of X`); `--explain` adds the memory plan (and, for a set with functions, the number of variants after the
+  functions), the assembly and the two signatures of the file.
+  * **N** is the number of candidates that pass the conditions of the candidate, its bounds on `len` included (§ 7.2): the ones that will really be tried.
+    The note under the first line gives the number before them (`after the conditions; 12 before`; with functions of the candidate
+    `after the functions and the conditions; 2 before`: the number of its concatenations, before the variants). Beyond 2^64 N is written as `1.2e25`, because its other
+    digits would not be true.
+  * **Exact.** When the number before the conditions is at most `--count-limit` (default 1e8), the candidates are composed, in parallel, and counted: N is exact, and it
+    takes a few seconds at most. Without conditions and without functions of the candidate nothing is composed: N is computed at once.
+  * **An estimate.** Beyond the limit N is estimated on a sample of the candidates (a fixed seed: the same file gives the same number), printed as
+    `candidates: about N` with the sample and the error (`error about 3%`). When no candidate of the sample passes, N is an upper bound,
+    `candidates: fewer than N`; when the note says `the error cannot be measured`, the sample tells little about the candidates that pass. `--count-exact` asks for the
+    exact number however long it takes, `--count-sample N` changes the size of the sample (default 1e6).
+  * **A streamed set with functions or conditions** (a file of more than 4000 lines, or a set generated on the fly) is measured on a sample of its elements, spread over
+    all of it: the note says so with the error of the sample (`the count is an estimate, error about 2%`), and `--count-exact` composes the candidates and counts them.
+* **`--list N`** prints the first N candidates, one per line: all the directions, separators, tails and the variants of the functions of the candidate, filtered by
+  its conditions. The number of the summary is the one before the conditions, and a note says so (`before the conditions: --count tells how many pass`; with functions
+  of the candidate `before the functions and the conditions: …`). It does not apply the renders (§ 8).
+  * **The characters.** The UTF-8 characters are written as they are (`A♥`); a backslash, `\n \r \t`, the other control characters and the bytes that are not UTF-8 are
+    written with escapes: `\\ \n \r \t` and `\xHH`.
+  * **The order** is that of a walk with one thread: it is how the module works, not a rule of the language. The set that is streamed (from a file, § 2.4, or generated
+    on the fly, or a union read part by part) is read **once**, 64 elements at a time: the candidates of each block, with every direction, separator and combination of
+    the other sets, come out before those of the next one, and the candidates without an optional streamed set come last. For `cross(a?, f)` with the elements `x`, `y`
+    in `a` and `[f] file(…)` with the lines `p1`, `p2`: `p1 p2 xp1 xp2 yp1 yp2`; if `f` is optional too, the empty text, `x` and `y` come after them.
 * **The sets file** is the one on the command line (`stringmosaic … FILE`, or `--sets FILE`). Without `--list`, `--count`, `--out` and `--dump` the tool writes every
   candidate on the standard output, one per line as `--list` writes them, with all the cores (`--threads 1`: in the order of `--list`).
+* **One set alone.** `--set NAME` takes the set NAME in the place of the last one: its elements, after its steps, are the candidates. `--dump` prints the sets with
+  their elements, instead of the candidates.
 
 ### 9.2 Memory: in memory or on the fly
 
 The functions *multiply* the variants, and the following ones work on all those produced before. The program does not limit anything (memory is the limit) and **warns** when a
 search becomes huge; `--count` tells the number of candidates without listing them.
 
-The variants of the sets are kept in memory, which is the fastest way. The module fixes a **limit**: by default **80% of the free RAM**, `--ram-budget MB` to choose it (also
-`0.5`, `512k`, `2g`), a fixed one when several machines must cut the work in the same way. If the variants of a set do not fit, that set **generates its variants on the fly**,
-one element at a time (the summary says `generated on the fly`): it costs little (1–5%), but equal variants coming from different elements are tried more than once and `--count`
-becomes an estimate. The same happens to a composite that is too large (§ 5.4) and to a pick (§ 6.10), a `text` set is always read this way, and so is, without a text, the
-component in its place that reads the most bytes from files (§ 2.4): the other `file` sets are read into memory and count in the limit. **Only one set at a time** can be on the fly or streamed (one union read
-part after part counts as one): the last set of the file or a component of it, in its place (not `floating(…)`).
+The variants of the sets are kept in memory, which is the fastest way. The module fixes a **limit**: by default **80% of the free RAM**, `--ram-budget MB` to choose it
+(also `0.5`, `512k`, `2g`), a fixed one when several machines must cut the work in the same way.
 
-A **union** whose parts do not fit is read **part after part**, each part generated on the fly from its elements (the summary says
-`read part after part, each one generated on the fly`): its parts must be plain sets or unions in parentheses that no other set uses, and the union must be the last set or a component of it in its place, without
-`distinct` or `idx` (§ 2.6).
+If the variants of a set do not fit, that set **generates its variants on the fly**, one element at a time (the summary says `generated on the fly`): it costs little
+(1–5%), but equal variants coming from different elements are tried more than once and `--count` becomes an estimate. The same happens to a composite that is too large
+(§ 5.4) and to a pick (§ 6.10). A `text` set is always read this way, and so is, without a text, the component in its place that reads the most bytes from files
+(§ 2.4); the other `file` sets are read into memory and count in the limit.
+
+**Only one set at a time** can be on the fly or streamed (one union read part after part counts as one): the last set of the file or a component of it, in its place
+(not `floating(…)`).
+
+A **union** whose parts do not fit is read **part after part**, each part generated on the fly from its elements (a note says
+`read part after part, each one generated on the fly`). Its parts must be plain sets or unions in parentheses that no other set uses, and the union must be the last set
+or a component of it in its place, without `distinct` or `idx` (§ 2.6).
 
 The memory plan can be saved and given back by the program that uses the module, so that a resumed run makes the same choices.
 
-Two rare cases give the same candidate twice, on purpose (avoiding them would cost more than the few repeated candidates): a candidate made of one floating piece and at most one
-piece that is not floating, which comes out in both directions (`Jx`, `xJ`); and `permute(a, a, a)` generated on the fly, which repeats the same orders.
+Two rare cases give the same candidate twice, on purpose (avoiding them would cost more than the few repeated candidates). With `directions both`, a candidate made
+of one floating piece and only one of the pieces that are not floating comes out in both directions (`Jx` and `xJ`, each twice). And `permute(a, a, a)` generated on
+the fly repeats the same orders.
 
 ### 9.3 Messages
 
@@ -2997,9 +2996,9 @@ The warnings (`WARNING: …`) and the notes (`note: …`) are not errors: the fi
 | `note: 'X' (union): its parts do not fit in the memory limit of N MB: read part after part, each one generated on the fly` | a note, not an error: the union is generated on the fly (§ 9.2) |
 | `note: 'X' (cross/permute): about N concatenations (~N MB in memory against a limit of N MB): not built, generated on the fly` | a note, not an error: the composite is generated on the fly (§ 5.4, § 9.2) |
 | `sets: line N, column C: syntax error` under `["bad words"]` or `[=value]` | a name in brackets has no quotes and begins with a letter of any script, where it is declared and where it is cited (§ 1.4) |
-| `sets: line N, column C: syntax error` at the name of the next set | the set before it is not finished: a `where` without its condition, a bracket never closed |
+| `sets: line N, column C: syntax error` in the line of the next set, right after its name | the set before it is not finished (a `where` or a `sep` without what follows it): the name was read as its continuation |
 | `sets: line N, column C: syntax error` under `\q` | after `\` you can write only `n r t u \` or a punctuation mark |
-| `matches "\bcasa\b": wrong escape \b` | in a pattern a letter after `\` is one of `d w s D W S n r t u` (§ 4.3); for a whole word write the ends, `(^\|[^a-z])casa([^a-z]\|$)` |
+| `matches "\bhome\b": wrong escape \b` | in a pattern a letter after `\` is one of `d w s D W S n r t u` (§ 4.3); for a whole word write the ends, `(^\|[^a-z])home([^a-z]\|$)` |
 | `'anna' is not a value` | after a comparison a bare word is a name (a column, a piece, the other object of a pair): a text is written in quotes, `name = "anna"`, `value = "K"` (§ 4.2); the membership in a set is written `name in anna` |
 | `sets: the variants of 'X' do not fit in the memory limit (…)` | a second set (or a floating component, or an ingredient of an ingredient) beyond the limit: prune, switch off, or raise `--ram-budget` |
 | `sets: 'X': the file F does not fit in the memory limit (N MB)` | a `file` set read into memory (§ 2.4) whose lines do not fit in the limit |
@@ -3294,7 +3293,7 @@ The tokens are separated by spaces, tabs and ends of line, which are all the sam
 
 ```ebnf
 WORD      = name_char { name_char | '#' } ;                       (* a word, not only digits; a '#' attached to it is part of it: e.g. reverse#x *)
-name_char = letter | digit | '_' | byte >= 0x80 ;                 (* any script: e.g. Città *)
+name_char = letter | digit | '_' | byte >= 0x80 ;                 (* any script: e.g. Café *)
 NUMBER    = digit { digit } ;                                     (* written as it is, its zeros kept: e.g. range(008, 11) *)
 TEXT      = '"' { char | '\' char } '"' ;                         (* an apostrophe opens no text: e.g. "e #f" *)
 BRACKETS  = '[' { char - ']' } ']' ;                              (* a name, whatever its characters but quotes, beginning with a letter: e.g. [bad words] *)
@@ -3347,8 +3346,8 @@ arguments of its own, a name in brackets with an argument is a column of an obje
 
 ### A.3 Sets
 
-An **operand** goes after `in`, `from`, `sep` and `tail`; a whole **set** in a declaration, in parentheses, as a component of `cross` and `permute`, as the set of `change` and `insert` and
-inside `distinct(…)` (§ 2.1). After `per` only a name goes.
+An **operand** goes after `in`, `from`, `sep` and `tail`; a whole **set** in a declaration, in parentheses, as a component of `cross` and `permute`, as the set of `change`, `insert`,
+`interleave` and `pad` and inside `distinct(…)` (§ 2.1). After `per` only a name goes.
 
 ```ebnf
 set       = source { "union" source } { step } ;                  (* the steps hold for the whole set: e.g. (cross(value, suit) union jokers) *)
@@ -3370,19 +3369,19 @@ bare      = { char } ;                                            (* up to the '
 ```
 
 The parentheses around a condition are those of an expression: `where(len > 3)` is `where len > 3`. The condition of a `where` and that of an `at` go on as long as the next token can continue them (§ A.2).
-A word of the header (a function, a source, `where`, `union`) is never the bare name of a set: `[h] reverse` is a syntax error, `[h] [reverse]` a copy.
+A word of the language in its place (a function, a source, `where`, `union`) is never the bare name of a set: `[h] reverse` is a syntax error, `[h] [reverse]` a copy.
 
 ### A.4 The arguments of a call
 
 ```ebnf
 args      = '(' [ arg_set { ',' arg_set } ] ')' ;                 (* e.g. text(examples/text_song.txt, max = 14, min = 8, max_words = 3) *)
 arg_set   = [ name '=' ] ( component | set | raw | table | list | expr | bare ) ;  (* e.g. cross(name, {-}, year?) *)
-component = ( set | "floating" '(' component ')' ) [ '?' ] ;      (* e.g. floating(symbol?) *)
+component = ( set | "floating" '(' set [ '?' ] ')' ) [ '?' ] ;    (* e.g. floating(symbol?) *)
 raw       = { char } ;                                            (* a path or a date, up to the ',' or ')' outside quotes and brackets: e.g. dates(2024-02-28, 2024-03-01, {"DDMM", "D/M"}) *)
 ```
 
-They are read as the word of the call says, never by a name of the file: a component of `cross` and `permute` (also inside `floating(…)`) is a `component`; the set of `change` and `insert` and the argument
-of `distinct` a `set`; what `interleave` and `pad` add a text in quotes or a `set`; the paths of `file` and `text` and the dates of `dates` are `raw`; the rules
+They are read as the word of the call says, never by a name of the file: an argument of `cross` and `permute` is a `component`; the set of `change` and `insert` and the argument
+of `distinct` a `set`; what `interleave` and `pad` add is a text in quotes or a `set`; the paths of `file` and `text` and the dates of `dates` are `raw`; the rules
 of `replace` a `table`; the classes of `classes(…)` are all named (`classes(V = in vowels, N = not in V)`) and their value is a condition; the inside of `extract(…)` and `drop(…)` is a condition; the others are an expression
 when the whole argument is one, otherwise its text as an element of a list (`units(-)`). `NAME = value` is read in every call except `extract` and `drop` (`extract(pos = 1)`), and a name that the
 word does not have is a syntax error at the name (`rotate(step = 2)`, § 1.4).
@@ -3393,7 +3392,7 @@ A set ends where the next `[name]` begins. Only in `[@renders]` the end of a lin
 
 ```ebnf
 file      = { declaration | renders } ;                           (* the candidates are those of the last set: e.g. [name] {diana, paul} *)
-declaration = '[' name ']' [ '!' ] set ;                          (* '!': switched off: e.g. [extra]! cross(base, {QQQ}) *)
+declaration = BRACKETS [ '!' ] set ;                              (* '!': switched off: e.g. [extra]! cross(base, {QQQ}) *)
 renders   = '[' '@' "renders" ']' { chain } ;                     (* e.g. [@renders] *)
 chain     = step { step } ;                                       (* the functions that give one string, or raw (§ 8): e.g. pad(count(in v) + 4, "0") *)
 ```

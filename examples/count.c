@@ -1,5 +1,5 @@
 /* count.c - how many candidates a sets file gives, before and after the conditions of the candidate, with the messages of the module filtered by the program.
- *   cc -I include src/stringmosaic.c examples/count.c -lm -lpthread -o count      (from the folder of the module)
+ *   cc -O2 -I include src/stringmosaic.c examples/count.c -lm -lpthread -o count      (from the folder of the module)
  *   ./count my_sets.txt */
 #include <stdio.h>
 #include "stringmosaic.h"

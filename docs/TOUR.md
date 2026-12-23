@@ -1,21 +1,22 @@
 # A tour of the language
 
-Ten short examples, from one set to a whole sets file. Each block is a sets file: copy it into a file (for instance `test.txt`) and run `stringmosaic test.txt`,
-which writes every candidate, one per line. The `#>` lines are comments that say what the file gives (`#> elements:` all the candidates, in their order); the
-tests check every one of them. Each example ends with the section of the guide, [`LANGUAGE.md`](LANGUAGE.md), that tells the rest.
+Ten short examples, from one set to a whole sets file. A sets file describes a list of strings, its **candidates**. Each block below is a sets file: copy it
+into a file in the folder of the module (for instance `test.txt`; two examples read files of `examples/`) and run `stringmosaic test.txt`, which writes every
+candidate, one per line. The `#>` lines are comments that say what the file gives (`#> elements:` all the candidates, in their order; `#> count:` their
+number); the tests check every one of them. Each example ends with the section of the guide, [`LANGUAGE.md`](LANGUAGE.md), that tells the rest.
 
 ## 1. A set and its functions
 
 A set is a name in brackets and its elements in braces. The functions after them, applied in the written order, add **variants**: `capitalize` adds `Anna` and
-`Marco`. The candidates are the strings of the last set of the file, here the only one.
+`Peter`. The candidates are the strings of the last set of the file, here the only one.
 
 ```sets
-[name] {anna, marco} capitalize
+[name] {anna, peter} capitalize
 
-#> elements: anna | marco | Anna | Marco
+#> elements: anna | peter | Anna | Peter
 ```
 
-`capitalize only` keeps only the new variants (`Anna`, `Marco`); the other functions (`uppercase`, `leet`, `reverse`, `replace(…)`, `md5`…) are in
+`capitalize only` keeps only the new variants (`Anna`, `Peter`); the other functions (`uppercase`, `leet`, `reverse`, `replace(…)`, `md5`…) are in
 [guide § 3.3](LANGUAGE.md#33-the-functions).
 
 ## 2. Several sets: `cross` and `sep`
@@ -24,57 +25,58 @@ A set is a name in brackets and its elements in braces. The functions after them
 hyphen. A set can go on over many lines: it ends where the next `[name]` begins.
 
 ```sets
-[name] {anna, marco}
+[name] {anna, peter}
 [year] {1990, 2024}
 [candidate] cross(name, year)
   sep {"", "-"}
 
-#> elements: anna1990 | anna-1990 | anna2024 | anna-2024 | marco1990 | marco-1990 | marco2024 | marco-2024
+#> elements: anna1990 | anna-1990 | anna2024 | anna-2024 | peter1990 | peter-1990 | peter2024 | peter-2024
 ```
 
-The last set gives **the candidates**: its name does not matter. More: [guide § 5.1](LANGUAGE.md#51-cross-product-in-the-written-order) and
+The name of the last set does not matter: `candidate` is only a habit. More: [guide § 5.1](LANGUAGE.md#51-cross-product-in-the-written-order) and
 [guide § 7.1](LANGUAGE.md#71-assembly-separators-tails-directions-functions).
 
 ## 3. A piece that may be missing: `?`
 
 ```sets
-[name] {anna, marco}
+[name] {anna, peter}
 [year] {1990}
 [candidate] cross(name, year?)
 
-#> elements: anna | anna1990 | marco | marco1990
+#> elements: anna | anna1990 | peter | peter1990
 ```
 
 `year?` gives the candidates with a year and those without. More: [guide § 5.1](LANGUAGE.md#51-cross-product-in-the-written-order).
 
 ## 4. Conditions: `where`
 
-`where` keeps the strings that satisfy the condition: `len` is the length of the whole string, and the name of a component is the piece it gave. It is a step like
-the functions, so it takes what precedes it; several `where` must all hold.
+`where` keeps the strings that satisfy a condition. `len` is the length of the whole string; the name of a set of the `cross` (here `year`) is the piece that
+the set gave. Several `where` lines must all hold: here the first leaves out `peter1990` and `peter2024`, the second `anna1990`.
 
 ```sets
-[name] {anna, marco}
+[name] {anna, peter}
 [year] {1990, 2024}
 [candidate] cross(name, year)
   where len <= 8
-  where name = "anna" or year > 2000
+  where year > 2000
 
-#> elements: anna1990 | anna2024
+#> elements: anna2024
 ```
 
-`like "A%"`, `matches "…"`, `in SET`, `count(in vowels)` and the rest of the language of the conditions are in [guide § 4](LANGUAGE.md#4-conditions) and
-[guide § 7.2](LANGUAGE.md#72-where-conditions-on-the-whole-candidate-and-on-its-pieces).
+`and`, `or` and `not`, `like "A%"`, `matches "…"`, `in SET`, `count(in vowels)` and the rest of the language of the conditions are in
+[guide § 4](LANGUAGE.md#4-conditions) and [guide § 7.2](LANGUAGE.md#72-where-conditions-on-the-whole-candidate-and-on-its-pieces).
 
 ## 5. The lines of a file: `file(PATH)`
 
-The elements can come from a text file, one per line; the path starts from the folder of the sets file. A big file is read a piece at a time, never all in memory.
+The elements can come from a text file, one per line; the path starts from the folder of the sets file. The file can be of any size: it is read a piece at a
+time, not kept in memory (one set of a sets file is read this way; the other `file` sets are read into memory).
 
 ```sets
-[name] {anna, marco}
+[name] {anna, peter}
 [year] file(examples/years.txt)          # the lines 1990 and 2001
 [candidate] cross(name, year)
 
-#> elements: anna1990 | anna2001 | marco1990 | marco2001
+#> elements: anna1990 | anna2001 | peter1990 | peter2001
 ```
 
 More: [guide § 2.4](LANGUAGE.md#24-filepath-the-lines-of-a-file).
@@ -83,12 +85,11 @@ More: [guide § 2.4](LANGUAGE.md#24-filepath-the-lines-of-a-file).
 
 ```sets
 [day] dates(2024-12-30, 2025-01-02, DDMM)
-[n] {range(1, 3)}
+[n] range(1, 3)
 [candidate] cross(day, n)
-  sep {"", "."}
+  sep {"."}
 
-#> elements: 30121 | 3012.1 | 30122 | 3012.2 | 30123 | 3012.3 | 31121 | 3112.1 | 31122 | 3112.2 | 31123 | 3112.3
-#>+ 01011 | 0101.1 | 01012 | 0101.2 | 01013 | 0101.3 | 02011 | 0201.1 | 02012 | 0201.2 | 02013 | 0201.3
+#> elements: 3012.1 | 3012.2 | 3012.3 | 3112.1 | 3112.2 | 3112.3 | 0101.1 | 0101.2 | 0101.3 | 0201.1 | 0201.2 | 0201.3
 ```
 
 `range(1, 3)` gives `1 2 3` (also `range(01, 31)`, `range(a, z)`); `dates` writes every day between two dates with a format (`DD` `MM` `YYYY` `YY`, `D` and `M`
@@ -97,7 +98,7 @@ without the zero). More: [guide § 2.3](LANGUAGE.md#23-generated-elements-range-
 ## 7. The pieces of a text: `text(…)`
 
 The elements are the substrings of a text, here of one or two whole words and from 10 to 12 characters, in the `flow` view (lowercase, letters and digits
-only).
+only). `#> order: any` says that their order is not fixed.
 
 ```sets
 [key] text(examples/text_song.txt, max = 12, min = 10, max_words = 2) capitalize only
@@ -142,7 +143,7 @@ Repetitions (`with replacement`), the order (`where ascending(…)`), the separa
 
 ```sets
 [word] {sun, star}
-[n] {range(1, 3)}
+[n] range(1, 3)
 [candidate] cross(word, n)
   sep {"", "_"}
   tail {"", "!"}
@@ -157,5 +158,5 @@ stringmosaic --list 3 test.txt         the first 3 candidates, in their order: s
 stringmosaic --count test.txt          how many pass the conditions: "candidates: 21" (and "after the conditions; 24 before" on stderr)
 ```
 
-The summary on stderr lists every set with its number of elements (`--quiet` leaves it out, with the notes: only the results, the errors and the warnings); `--dump` shows every set with its elements, `--explain` the memory
-plan and how the candidates are assembled. More: [guide § 9](LANGUAGE.md#9-seeing-what-is-generated-memory-messages).
+The summary on stderr lists every set with its number of elements; `--quiet` leaves it out. `--dump` shows every set with its elements, `--explain` adds the
+memory plan and how the candidates are assembled. More: [guide § 9](LANGUAGE.md#9-seeing-what-is-generated-memory-messages).

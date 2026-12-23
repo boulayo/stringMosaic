@@ -1,5 +1,5 @@
 /* all_strings.c - every candidate of a sets file into a text file, one per line, with all the cores of the machine.
- *   cc -I include src/stringmosaic.c examples/all_strings.c -lm -lpthread -o all_strings      (from the folder of the module)
+ *   cc -O2 -I include src/stringmosaic.c examples/all_strings.c -lm -lpthread -o all_strings      (from the folder of the module)
  *   ./all_strings my_sets.txt out.txt [THREADS]       THREADS: 0 or none = all the CPUs; 1 = in the order of mosaic_compose_all
  * The lines are those of stringmosaic --list (mosaic_print_text: a candidate with a newline or a byte that is not UTF-8 stays on one line). */
 #include <stdio.h>
