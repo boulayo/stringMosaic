@@ -296,17 +296,11 @@ static int ls_items(MosaicCtx *sx, AstTree *t, const AstNode *L, const char *fna
         if (!hc_utf8_ok(it[k])) { free(it[k]); rc = hc_err(sx, line, "'%s': an element in braces is not valid UTF-8", fname); continue; }
         k++;
     }
-    if (rc) { hc_items_free(it, k); return -2; }
+    if (rc) return -2;
     *items = it; *n = k; return 0;
 }
 /* adds to the set cur the elements of the generators (without duplicates) */
-typedef struct { MosaicCtx *sx; SetIdx *ix; int cur; } HcGenAdd;
-static void hc_gen_add(void *u, const char *el) { HcGenAdd *a = (HcGenAdd *)u; si_add(a->sx, a->ix, a->cur, el, 0); }
-static void hc_gen_apply(MosaicCtx *sx, int cur, const HcGen *G, int ng) {
-    SetIdx ix; si_init(sx, &ix, cur); HcGenAdd a = { sx, &ix, cur };
-    for (int gi = 0; gi < ng; gi++) hc_gen_walk(&G[gi], hc_gen_add, &a);
-    si_free(&ix);
-}
+static void hc_gen_add(void *u, const char *el) { exp_add_pf((ExpCtx *)u, el, strlen(el)); }
 /* the path of file(...) / text(...): LITERAL (no escapes: Windows paths have backslashes), quoted or bare. Copy; NULL = error */
 static char *hc_path(MosaicCtx *sx, const char *raw, int lineno, const char *fname) {
     size_t n = strlen(raw); char *r;
@@ -626,7 +620,7 @@ static int bh_set(HB *H, AstNode *n) {
     if (n->kind == AK_GROUP) return bh_hidden(H, n, x->kid, NULL, x->tb, x->te, NULL, NULL);
     if (kw == LXK_DISTINCT) {
         if (!x || x->next) { hc_err(H->sx, H->line, HC_NARGS, "distinct"); return -1; }            /* distinct(X): one set */
-        HdrCanon d; memset(&d, 0, sizeof d); if (hc_part(H, &d, n->kid)) { hc_free(&d); return -1; }
+        HdrCanon d; memset(&d, 0, sizeof d); if (hc_part(H, &d, n->kid)) return -1;
         char *w = bh_text(H, x->tb, x->te); Sb t = { NULL, 0, 0 }; sb_add(&t, "distinct %s", w); free(w);
         d.cmb->nodup = 1; return bh_hidden(H, n, NULL, NULL, 0, 0, &d, t.s);
     }

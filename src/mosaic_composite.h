@@ -133,9 +133,9 @@ static void comb_walkcols(XN *n, const CombSpec *cs, XN ***seen, int *ns, int *c
 }
 /* a hidden set with the n elements el (off: only the cross being built uses it) */
 static int comb_hidden(MosaicCtx *sx, char *const *el, int n) {
-    int h = new_set_slot(sx, "<inline>"); OFF[h] = 1; SetIdx ix; si_init(sx, &ix, h);
-    for (int e = 0; e < n; e++) si_add(sx, &ix, h, el[e], 0);
-    si_free(&ix); return h;
+    int h = new_set_slot(sx, "<inline>"); OFF[h] = 1; ExpCtx *t = set_open(sx, h);
+    for (int e = 0; e < n; e++) exp_add(t, el[e]);
+    set_close(sx, h, t); return h;
 }
 typedef struct { ExpCtx *ctx; MosaicComposer *k; double cap, work, maxbytes; int over; } CombRun;     /* a build; cap > 0: a try that stops after cap steps or beyond maxbytes */
 static void comb_work(CombRun *r) { if (r->cap && (++r->work > r->cap || (double)r->ctx->bytes > r->maxbytes)) { r->over = 1; mosaic_composer_stop(r->k); } }
@@ -208,9 +208,9 @@ static int union_lazy_ok(MosaicCtx *sx, int x, int *leaf, int *nl, int *tree, in
 /* builds the parts of the union in memory as usual, but an overflow does not end the program: 1 = something does not fit (everything is put back: the plain parts get their
  * elements as written, the unions inside are emptied), 0 = built (the union itself is then joined by comb_finish), -2 = error */
 static int union_trial(MosaicCtx *sx, int x, const int *leaf, int nl, const int *tree, int nt) {
-    char ***keep = (char ***)xcalloc((size_t)nl + 1, sizeof(char **)); int *kn = (int *)xcalloc((size_t)nl + 1, sizeof(int));
+    ExpCtx **keep = (ExpCtx **)xcalloc((size_t)nl + 1, sizeof(ExpCtx *));
     uint64_t used0 = RAM_USED; int rc = 0;
-    for (int k = 0; k < nl; k++) { int j = leaf[k]; kn[k] = NEL[j]; keep[k] = (char **)xmalloc(sizeof(char *) * (size_t)(NEL[j] + 1)); for (int e = 0; e < NEL[j]; e++) keep[k][e] = xstrdup(SET[j][e]); }
+    for (int k = 0; k < nl; k++) keep[k] = set_open(sx, leaf[k]);
     sx->lazy_try = 1; sx->lazy_over = 0;
     const CombSpec *cs = COMPOSITE[x];
     for (int k = 0; k < cs->nit && !rc && !sx->lazy_over; k++) {
@@ -220,18 +220,13 @@ static int union_trial(MosaicCtx *sx, int x, const int *leaf, int nl, const int 
     sx->lazy_try = 0;
     int over = sx->lazy_over || (!rc && RAM_USED - used0 > ram_room(sx));                          /* the parts fit, the union (a second copy of them) does not */
     for (int k = 0; k < nl; k++) {
-        int j = leaf[k];
-        if (over) {                                                                                  /* back to the elements as written */
-            set_clear(sx, j); set_reserve(sx, j, kn[k]); for (int e = 0; e < kn[k]; e++) set_push(sx, j, keep[k][e]);
-            EXPDONE[j] = BUILD_TODO;
-        } else for (int e = 0; e < kn[k]; e++) free(keep[k][e]);
-        free(keep[k]);
+        if (over) { set_close(sx, leaf[k], keep[k]); EXPDONE[leaf[k]] = BUILD_TODO; } else exp_ctx_free(keep[k]);      /* back to the elements as written */
     }
     if (over) {
         for (int q = 1; q < nt; q++) { int j = tree[q]; set_clear(sx, j); EXPDONE[j] = BUILD_TODO; CBSTATE[j] = BUILD_TODO; }
         RAM_USED = used0;
     }
-    free(keep); free(kn);
+    free(keep);
     return rc ? rc : over;
 }
 static int set_unused(MosaicCtx *sx, int x) { for (int g = 0; g < 64 && x >= 0; g++) { if (!OFF[x]) return 0; if (!PARENT_COMPOSITE[x]) return 1; x = PARENT_COMPOSITE[x] - 1; } return 0; }   /* off, and so is every set that uses it */
@@ -243,7 +238,7 @@ static int comb_resolve(MosaicCtx *sx, int i) {
         CItem *it = &cs->it[k]; if (it->lit || it->set >= 0) continue;
         if (it->inl) {
             int hs = new_set_slot(sx, "<inline>"); OFF[hs] = 1;
-            { SetIdx ix; si_init(sx, &ix, hs); for (int e = 0; e < it->ninl; e++) si_add(sx, &ix, hs, it->inl[e], 0); si_free(&ix); }
+            { ExpCtx *t = set_open(sx, hs); for (int e = 0; e < it->ninl; e++) exp_add(t, it->inl[e]); set_close(sx, hs, t); }
             it->set = hs; continue;
         }
         int j = set_find(sx, it->tok);                                                              /* (a set called a? is written [a?]: a? is a, optional) */
@@ -257,7 +252,7 @@ static int comb_resolve(MosaicCtx *sx, int i) {
 /* the concatenations of g (in its arena) are the elements of the composite x: the set takes the arena as it is (one copy, lying together in memory); then the functions of
  * the header are applied to them */
 static int comb_built(MosaicCtx *sx, int x, ExpCtx *c, CombIx *ix, const char *what) {
-    exp_flush(c); RAM_USED += c->bytes + 49ull * (uint64_t)c->n; set_take_arena(sx, x, c);
+    exp_flush(c); RAM_USED += c->bytes; set_take_arena(sx, x, c);
     exp_ctx_free(c); comb_ix_free(ix);
     if (NEL[x] == 0 && !REQUIRED[x]) mosaic_msg(sx, "WARNING: '%s' (cross/permute) produced no concatenation%s\n"
                                                     "  it is as if the set were not there\n", set_lbl(sx, x), what);
@@ -285,20 +280,19 @@ static int comb_finish(MosaicCtx *sx, int x) {                                  
         } else expand_warn(sx, j);                                                                   /* the component is expanded with its functions BEFORE being concatenated */
     }
     if (cs->uni) {                                                                                   /* a union b: the variants of a, then those of b; an element that comes again is a copy (it counts for the pools) */
-        NEL[x] = 0; SetIdx ix; si_init(sx, &ix, x);
+        NEL[x] = 0; ExpCtx *t = set_open(sx, x);
         for (int k = 0; k < cs->nit; k++) {
             const CItem *it = &cs->it[k];
-            if (it->fl || it->lo != 1 || it->hi != 1) { si_free(&ix); mosaic_msg(sx, "sets: line %d: '%s': the sets of a union are written once each, without floating, '?' or repetitions\n", cs->lineno, set_lbl(sx, x)); return -2; }
+            if (it->fl || it->lo != 1 || it->hi != 1) { exp_ctx_free(t); mosaic_msg(sx, "sets: line %d: '%s': the sets of a union are written once each, without floating, '?' or repetitions\n", cs->lineno, set_lbl(sx, x)); return -2; }
             int j = it->set; int n = j >= 0 ? NEL[j] : (it->lit ? 1 : 0);
             for (int e = 0; e < n; e++) {
                 const char *v = j >= 0 ? SET[j][e] : it->lit; int copies = cs->nodup ? 1 : 1 + (j >= 0 && COPIES[j] && e < NCOPIES[j] ? COPIES[j][e] : 0);
                 if (cs->wstep && !fx_where_ok(sx, cs->wstep, v)) continue;                         /* the 'where' lines under the union */
-                if (si_add(sx, &ix, x, v, 0)) { sx->si_dup = NEL[x]; copies--; }
-                for (int c = 0; c < copies; c++) set_dup(sx, x);
-                RAM_USED += strlen(v) + 49;
+                int at; if (exp_add(t, v)) { at = t->n - 1; copies--; } else at = t->found;
+                for (int c = 0; c < copies; c++) set_dup(sx, x, at);
             }
         }
-        si_free(&ix);
+        RAM_USED += t->bytes; set_close(sx, x, t);
         for (int k = 0; k < cs->nit; k++) {                                                          /* the parts written in parentheses are used only here: their copy is no longer needed */
             int j = cs->it[k].set, refs = 0; if (j < 0 || SETNAME[j][0] != '<' || PARENT_COMPOSITE[j] != x + 1 || IS_STREAMED(j) || !SET[j]) continue;
             for (int i = 0; i < NSETS; i++) if (COMPOSITE[i]) for (int q = 0; q < COMPOSITE[i]->nit; q++) refs += COMPOSITE[i]->it[q].set == j;
@@ -342,8 +336,8 @@ static int comb_finish(MosaicCtx *sx, int x) {                                  
     if (forced && lazy_ok) too_big = 1;                                                                                   /* the saved state said: this set on the fly */
     if (too_big && lazy_ok && !(PLAN_FORCE == PLAN_ALL_RAM)) {
         if (models > 2e7) { mosaic_msg(sx, "sets: line %d: '%s' (cross/permute): too many different shapes (%.3g among orders, repetitions and separators)\n"
-                                           "  even to generate them on the fly\n", cs->lineno, set_lbl(sx, x), models); comb_ix_free(&ix); return -2; }
-        if (ovf) { mosaic_msg(sx, "sets: line %d: '%s' (cross/permute): too many concatenations even to generate them on the fly (over 9e18)\n", cs->lineno, set_lbl(sx, x)); comb_ix_free(&ix); return -2; }
+                                           "  even to generate them on the fly\n", cs->lineno, set_lbl(sx, x), models); return -2; }
+        if (ovf) { mosaic_msg(sx, "sets: line %d: '%s' (cross/permute): too many concatenations even to generate them on the fly (over 9e18)\n", cs->lineno, set_lbl(sx, x)); return -2; }
         if (!ix.cum[ix.nsh]) {
             comb_ix_free(&ix);
             mosaic_msg(sx, "WARNING: '%s' (cross/permute) produced no concatenation\n"
@@ -365,7 +359,7 @@ static int comb_finish(MosaicCtx *sx, int x) {                                  
         mosaic_msg(sx, ";\n"
                         "  it cannot be generated on the fly (%s).\n",
                 PLAN_FORCE == PLAN_ALL_RAM ? "the saved memory plan says 'all in RAM'" : (STREAM_ACTIVE ? "another set is already streamed or generated on the fly" : (PARENT_COMPOSITE[x] ? "it is an ingredient of another set" : (ISFLOATING[x] ? "it is floating" : (UNION_GROUP[x] >= 0 ? "it is a part of a union read part after part" : in ? "a where after its functions names its components" : "it is off or it is a pick")))));
-        comb_ix_free(&ix); return -2;
+        return -2;
     }
     if (tot > 5e7) mosaic_msg(sx, "WARNING: '%s' (cross/permute) generates about %.3g concatenations\n"
                                    "  (the header functions then multiply them): it may take a lot of memory and time\n", set_lbl(sx, x), tot);

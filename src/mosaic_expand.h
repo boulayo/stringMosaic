@@ -13,91 +13,6 @@
  *  - arena != NULL  : the variants are copied into a fixed arena, NO malloc per line (used in streaming, for
  *                     every line of the file). The reset zeroes the arena and, with a generation counter, the hash
  *                     without having to clear it every time. Small hash (enough for the few variants of a line). */
-static void exp_alloc_default(ExpCtx *c) {         /* context not allocated yet (global GEXP, PE_COLL, accumulators): small initial tables, then they grow */
-    c->cap = 4096; c->v = (char **)malloc(sizeof(char *) * (size_t)c->cap);
-    c->hsize = 1 << 13; c->hmask = c->hsize - 1; c->hs = (ExpSlot *)calloc((size_t)c->hsize, sizeof(ExpSlot));
-    if (!c->v || !c->hs) exp_oom();
-}
-/* the trace of the hash functions: for the variant idx, the string it was computed from and the hash kind (only when the context traces) */
-static void exp_trace_put(ExpCtx *c, int idx, const char *in, int kind) {
-    if (c->tr_cap < c->cap) { int nc = c->cap; c->tr_in = (char **)xrealloc(c->tr_in, sizeof(char *) * (size_t)nc); c->tr_k = (unsigned char *)xrealloc(c->tr_k, (size_t)nc);
-        memset(c->tr_in + c->tr_cap, 0, sizeof(char *) * (size_t)(nc - c->tr_cap)); memset(c->tr_k + c->tr_cap, 0, (size_t)(nc - c->tr_cap)); c->tr_cap = nc; }
-    if (c->tr_in[idx]) free(c->tr_in[idx]);
-    c->tr_in[idx] = xstrdup(in); c->tr_k[idx] = (unsigned char)kind;
-}
-static void exp_trace_clear(ExpCtx *c, int n) { if (c->tr_in) for (int i = 0; i < n && i < c->tr_cap; i++) { free(c->tr_in[i]); c->tr_in[i] = NULL; c->tr_k[i] = 0; } }
-static void exp_reset(ExpCtx *c) {     /* empties the context for a new seed/a new line */
-    if (!c->v) exp_alloc_default(c);
-    if (c->tr_in) exp_trace_clear(c, c->n);
-    c->n = 0; c->alen = 0; c->bytes = 0; c->ovf = 0; c->pqn = c->pqi = 0;
-    if (c->nxa) { for (int i = 0; i < c->nxa; i++) free(c->xa[i]); c->nxa = 0; }
-    if (c->arena0) { c->arena = c->arena0; c->acap = c->acap0; }
-    if (++c->gen == 0) { for (unsigned i = 0; i < c->hsize; i++) c->hs[i].gen = 0; c->gen = 1; }   /* generation: no memset */
-}
-/* PER-LINE expansion context (one per thread), in arena mode: no malloc per line. The tables start small
- * (the variants of ONE line are enough) and grow by themselves: no cap per line. */
-#define EXP_LINE_HSIZE (1 << 15)        /* initial hash slots per line (doubles by itself) */
-#define EXP_LINE_CAP   16384            /* initial variants per line (grows by itself) */
-#define EXP_LINE_ARENA (16u << 20)      /* 16 MB of arena per thread; if a line produces more, another one is opened (no malloc per line in the normal case) */
-/* a context with a first arena of 'arena' bytes (the next ones, if a reset does not come first, are as big) */
-static ExpCtx *exp_ctx_new_arena(size_t arena) {
-    ExpCtx *c = (ExpCtx *)calloc(1, sizeof *c); if (!c) return NULL;
-    c->cap = EXP_LINE_CAP; c->hsize = EXP_LINE_HSIZE; c->hmask = EXP_LINE_HSIZE - 1; c->gen = 0; c->acap = arena; c->alen = 0;
-    c->v = (char **)malloc(sizeof(char *) * (size_t)c->cap);
-    c->hs = (ExpSlot *)calloc((size_t)c->hsize, sizeof(ExpSlot));   /* gen 0; the first exp_reset moves to 1, so no "valid" slot */
-    c->arena = (char *)malloc(c->acap); c->arena0 = c->arena; c->acap0 = c->acap;
-    if (!c->v || !c->hs || !c->arena) { free(c->v); free(c->hs); free(c->arena); free(c); return NULL; }
-    return c;
-}
-static ExpCtx *exp_ctx_new(void) { return exp_ctx_new_arena(EXP_LINE_ARENA); }
-static void exp_ctx_free(ExpCtx *c);
-/* frees the tables of an expansion context and zeroes it (without freeing the structure: it is also needed for the embedded ones, like GEXP) */
-static void exp_ctx_wipe(ExpCtx *c) { if (c->tr_in) { exp_trace_clear(c, c->tr_cap); free(c->tr_in); free(c->tr_k); c->tr_in = NULL; c->tr_k = NULL; c->tr_cap = 0; } exp_ctx_free((ExpCtx *)c->tmp); exp_ctx_free((ExpCtx *)c->post); for (int i = 0; i < c->nxa; i++) free(c->xa[i]); for (int i = 0; i < 16; i++) free(c->pq[i]); free(c->xa); free(c->v); free(c->hs); free(c->arena0); free(c->wb); free(c->ib); free(c->kb); memset(c, 0, sizeof *c); }
-static void exp_ctx_free(ExpCtx *c) { if (!c) return; exp_ctx_wipe(c); free(c); }
-static void exp_grow_hash(ExpCtx *c) {             /* table half full: doubles and reinserts the current variants */
-    if (c->hsize >= (1u << 31)) exp_oom();             /* (more than a billion variants in one table) */
-    unsigned ns = c->hsize * 2, nm = ns - 1; ExpSlot *nh = (ExpSlot *)calloc((size_t)ns, sizeof(ExpSlot));
-    if (!nh) exp_oom();
-    for (unsigned i = 0; i < c->hsize; i++) if (c->hs[i].gen == c->gen) { unsigned sl = c->hs[i].hash & (unsigned)nm; while (nh[sl].gen == (unsigned)c->gen) sl = (sl + 1) & (unsigned)nm; nh[sl] = c->hs[i]; }
-    free(c->hs); c->hs = nh; c->hsize = ns; c->hmask = nm;
-}
-static void exp_reserve(ExpCtx *c, long n) {           /* room for about n variants: the hash and the array are sized now instead of doubling many times */
-    if (n <= c->cap && (size_t)n * 2 <= (size_t)c->hsize) return;
-    if (n > c->cap) { char **nv = (char **)realloc(c->v, sizeof(char *) * (size_t)n); if (!nv) exp_oom(); c->v = nv; c->cap = (int)n; }
-    while ((size_t)n * 2 > (size_t)c->hsize) exp_grow_hash(c);
-}
-static int exp_add_x(ExpCtx *c, const char *s, unsigned hh, char *own) {       /* hh = exp_hash(s). 1 = new, 0 = already present. It grows as long as there is memory (if it runs out, a clear error) */
-    unsigned slot = hh & (unsigned)c->hmask;
-    while (c->hs[slot].gen == (unsigned)c->gen) { const ExpSlot *e = &c->hs[slot]; if (e->hash == hh && !strcmp(c->v[e->idx], s)) { if (c->track && e->idx < c->tn0) c->pm[e->idx] = 1; return 0; } slot = (slot + 1) & (unsigned)c->hmask; }
-    if (c->blimit && !c->arena) { c->bytes += strlen(s) + 49; if (c->bytes > c->blimit) { c->ovf = 1; return -1; } }   /* memory cap (string + malloc + pointer + hash + element of the set) */
-    if (c->n >= c->cap) { if (c->cap > INT_MAX / 2) exp_oom(); int nc = c->cap * 2; char **nv = (char **)realloc(c->v, sizeof(char *) * (size_t)nc); if (!nv) exp_oom(); c->v = nv; c->cap = nc; }
-    char *cp;
-    if (c->arena) {
-        size_t len = strlen(s) + 1;
-        if (c->alen + len > c->acap) {                 /* arena full: another one is opened (the old one stays, with the strings already handed out) */
-            size_t nsz = c->acap0 ? c->acap0 : ((size_t)1 << 20); if (nsz < len) nsz = len;
-            char *na = (char *)malloc(nsz); if (!na) exp_oom();
-            if (c->nxa >= c->cxa) { c->cxa = c->cxa ? c->cxa * 2 : 8; c->xa = (char **)realloc(c->xa, sizeof(char *) * (size_t)c->cxa); if (!c->xa) exp_oom(); }
-            c->xa[c->nxa++] = na; c->arena = na; c->acap = nsz; c->alen = 0;
-        }
-        cp = c->arena + c->alen; memcpy(cp, s, len); c->alen += len; c->bytes += len - 1;
-    }
-    else cp = own ? own : xstrdup(s);
-    c->v[c->n] = cp; c->hs[slot].idx = c->n; c->hs[slot].hash = hh; c->hs[slot].gen = (unsigned)c->gen; c->n++;
-    if ((size_t)c->n * 2 > (size_t)c->hsize) exp_grow_hash(c);
-    return 1;
-}
-static int exp_add(ExpCtx *c, const char *s) { return exp_add_x(c, s, exp_hash(s), NULL); }
-/* the same as exp_add, for long runs of insertions (the composites): the string waits in a ring of 16 while the slot of the table it hashes to is brought into the cache
- * (the table of millions of variants is far bigger than the cache: the probe was the whole cost). exp_flush enters the strings still waiting: before reading c->n or c->v */
-static void exp_flush(ExpCtx *c) { while (c->pqn) { int i = c->pqi; exp_add_x(c, c->pq[i], c->pqh[i], NULL); c->pqi = (i + 1) & 15; c->pqn--; } }
-static void exp_add_pf(ExpCtx *c, const char *s, size_t len) {
-    unsigned hh = exp_hash(s); __builtin_prefetch(&c->hs[hh & (unsigned)c->hmask]);
-    if (c->pqn == 16) { int i = c->pqi; exp_add_x(c, c->pq[i], c->pqh[i], NULL); c->pqi = (i + 1) & 15; c->pqn--; }
-    int w = (c->pqi + c->pqn) & 15;
-    if (len + 1 > c->pqc[w]) { c->pqc[w] = len * 2 + 32; c->pq[w] = (char *)xrealloc(c->pq[w], c->pqc[w]); }
-    memcpy(c->pq[w], s, len + 1); c->pqh[w] = hh; c->pqn++;
-}
 /* the integer work buffer of the context: at least n entries (kept between calls, as exp_buf) */
 static int *exp_ibuf(ExpCtx *c, size_t n) {
     if (n > c->ibn) { size_t nc = c->ibn ? c->ibn : 64; while (nc < n) nc *= 2; int *nb = (int *)realloc(c->ib, nc * sizeof(int)); if (!nb) exp_oom(); c->ib = nb; c->ibn = nc; }
@@ -309,7 +224,7 @@ static void exp_pass_part(MosaicCtx *sx, ExpCtx *c, const Step *p) {            
         ExpCtx *t = (ExpCtx *)c->tmp; if (!t) { t = exp_ctx_new(); if (!t) exp_oom(); c->tmp = t; }
         exp_reset(t);
         for (int x = 0; x < c->n; x++) part_apply_one(sx, t, p->pops[k], c->v[x]);
-        if (p->fns->only) { if (!c->arena) for (int x = 0; x < c->n; x++) free(c->v[x]); exp_reset(c); }
+        if (p->fns->only) exp_reset(c);
         for (int y = 0; y < t->n; y++) exp_add(c, t->v[y]);
     }
 }

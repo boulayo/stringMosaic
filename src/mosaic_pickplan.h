@@ -2,38 +2,38 @@
  * Part of the engine of the picks: stringmosaic.c includes it before mosaic_pickengine.h (see there), and it is not a header of its own. */
 
 /* ---------------------------------------------------------------------------------------------------- plans */
-static XN *pe_clone(MosaicCtx *sx, const XN *n) { XN *c = (XN *)pe_reg(xmalloc(sizeof *c), &sx->xn_all, &sx->xn_n, &sx->xn_cap); *c = *n; return c; }
+static XN *pe_clone(const XN *n) { XN *c = (XN *)xmalloc(sizeof *c); *c = *n; return c; }
 /* specializes an expression for a plan: n and nseg become numbers and the constants are folded (same semantics as pe_xobj) */
 #define PE_MAXSPEC 200000                                                        /* nodes of a rule after its specialisation for a plan (n and nseg folded, the constants reduced) */
 static XN *pe_spec(MosaicCtx *sx, const XN *n, const PePlan *P) {
-    if (++sx->pe_spec_nodes > PE_MAXSPEC) return pe_num_node(sx, 0);
+    if (++sx->pe_spec_nodes > PE_MAXSPEC) return pe_num_node(0);
     switch (n->kind) {
-    case X_NUM: return pe_clone(sx, n);
-    case X_CTX: if (n->who == 0 && n->num == CV_N) return pe_num_node(sx, P->m); if (n->who == 0 && n->num == CV_NSEG) return pe_num_node(sx, P->nseg); return pe_clone(sx, n);
+    case X_NUM: return pe_clone(n);
+    case X_CTX: if (n->who == 0 && n->num == CV_N) return pe_num_node(P->m); if (n->who == 0 && n->num == CV_NSEG) return pe_num_node(P->nseg); return pe_clone(n);
     case X_ADD: case X_SUB: case X_MUL: case X_DIV: case X_MOD: case X_POW: case X_ABS: case X_SQRT: {
         XN *a = pe_spec(sx, n->a, P), *b = n->b ? pe_spec(sx, n->b, P) : NULL;
-        if (a->kind == X_NUM && (!b || b->kind == X_NUM)) return pe_num_node(sx, pe_arith(n->kind, a->num, b ? b->num : 0));
-        XN *c = pe_clone(sx, n); c->a = a; c->b = b; return c;
+        if (a->kind == X_NUM && (!b || b->kind == X_NUM)) return pe_num_node(pe_arith(n->kind, a->num, b ? b->num : 0));
+        XN *c = pe_clone(n); c->a = a; c->b = b; return c;
     }
-    case X_NEG: { XN *a = pe_spec(sx, n->a, P); if (a->kind == X_NUM) return pe_num_node(sx, -a->num); XN *c = pe_clone(sx, n); c->a = a; return c; }
+    case X_NEG: { XN *a = pe_spec(sx, n->a, P); if (a->kind == X_NUM) return pe_num_node(-a->num); XN *c = pe_clone(n); c->a = a; return c; }
     case X_CMP: {
         XN *a = pe_spec(sx, n->a, P), *b = pe_spec(sx, n->b, P);
-        if (a->kind == X_NUM && b->kind == X_NUM) { long long x = a->num, y = b->num; int r; switch (n->op) { case OP_GE: r = x >= y; break; case OP_GT: r = x > y; break; case OP_LE: r = x <= y; break; case OP_LT: r = x < y; break; case OP_EQ: r = x == y; break; default: r = x != y; } return pe_num_node(sx, r); }
-        XN *c = pe_clone(sx, n); c->a = a; c->b = b; return c;
+        if (a->kind == X_NUM && b->kind == X_NUM) { long long x = a->num, y = b->num; int r; switch (n->op) { case OP_GE: r = x >= y; break; case OP_GT: r = x > y; break; case OP_LE: r = x <= y; break; case OP_LT: r = x < y; break; case OP_EQ: r = x == y; break; default: r = x != y; } return pe_num_node(r); }
+        XN *c = pe_clone(n); c->a = a; c->b = b; return c;
     }
     case X_INL: {
         XN *a = pe_spec(sx, n->a, P);
-        if (a->kind == X_NUM) { int in = 0; for (int i = 0; i < n->nlist; i++) if (n->list[i] == a->num) in = 1; return pe_num_node(sx, in); }
-        XN *c = pe_clone(sx, n); c->a = a; return c;
+        if (a->kind == X_NUM) { int in = 0; for (int i = 0; i < n->nlist; i++) if (n->list[i] == a->num) in = 1; return pe_num_node(in); }
+        XN *c = pe_clone(n); c->a = a; return c;
     }
-    case X_AND: { XN *a = pe_spec(sx, n->a, P); if (a->kind == X_NUM) return a->num ? pe_spec(sx, n->b, P) : pe_num_node(sx, 0);
-                  XN *b = pe_spec(sx, n->b, P); if (b->kind == X_NUM) return b->num ? a : pe_num_node(sx, 0); XN *c = pe_clone(sx, n); c->a = a; c->b = b; return c; }
-    case X_OR: { XN *a = pe_spec(sx, n->a, P); if (a->kind == X_NUM) return a->num ? pe_num_node(sx, 1) : pe_spec(sx, n->b, P);
-                 XN *b = pe_spec(sx, n->b, P); if (b->kind == X_NUM) return b->num ? pe_num_node(sx, 1) : a; XN *c = pe_clone(sx, n); c->a = a; c->b = b; return c; }
-    case X_NOT: { XN *a = pe_spec(sx, n->a, P); if (a->kind == X_NUM) return pe_num_node(sx, !a->num); XN *c = pe_clone(sx, n); c->a = a; return c; }
+    case X_AND: { XN *a = pe_spec(sx, n->a, P); if (a->kind == X_NUM) return a->num ? pe_spec(sx, n->b, P) : pe_num_node(0);
+                  XN *b = pe_spec(sx, n->b, P); if (b->kind == X_NUM) return b->num ? a : pe_num_node(0); XN *c = pe_clone(n); c->a = a; c->b = b; return c; }
+    case X_OR: { XN *a = pe_spec(sx, n->a, P); if (a->kind == X_NUM) return a->num ? pe_num_node(1) : pe_spec(sx, n->b, P);
+                 XN *b = pe_spec(sx, n->b, P); if (b->kind == X_NUM) return b->num ? pe_num_node(1) : a; XN *c = pe_clone(n); c->a = a; c->b = b; return c; }
+    case X_NOT: { XN *a = pe_spec(sx, n->a, P); if (a->kind == X_NUM) return pe_num_node(!a->num); XN *c = pe_clone(n); c->a = a; return c; }
     case X_IF: { XN *a = pe_spec(sx, n->a, P); if (a->kind == X_NUM) return a->num ? pe_spec(sx, n->b, P) : pe_spec(sx, n->c, P);
-                 XN *c = pe_clone(sx, n); c->a = a; c->b = pe_spec(sx, n->b, P); c->c = pe_spec(sx, n->c, P); return c; }
-    default: return pe_clone(sx, n);                                                  /* X_AGG: the function is copied later, when it enters the plan (pe_register) */
+                 XN *c = pe_clone(n); c->a = a; c->b = pe_spec(sx, n->b, P); c->c = pe_spec(sx, n->c, P); return c; }
+    default: return pe_clone(n);                                                  /* X_AGG: the function is copied later, when it enters the plan (pe_register) */
     }
 }
 #define PE_MAXFLAT 4096                                                          /* simple conditions (the parts joined by 'and' at the top) per plan, including those absorbed into the allowed types */
@@ -180,7 +180,7 @@ static int pe_register(MosaicCtx *sx, PePlan *P, XN *n) {                       
     if (!n) return 0;
     if (n->kind == X_AGG) {
         if (P->nagg >= PE_MAXAGG) return -1;
-        PeAgg *ag = (PeAgg *)pe_reg(xmalloc(sizeof *ag), &sx->ag_all, &sx->ag_n, &sx->ag_cap); *ag = *n->agg; ag->id = P->nagg; P->agg[P->nagg++] = ag; n->agg = ag;
+        PeAgg *ag = (PeAgg *)xmalloc(sizeof *ag); *ag = *n->agg; ag->id = P->nagg; P->agg[P->nagg++] = ag; n->agg = ag;
         return pe_agg_statics(P, ag);
     }
     int r;
@@ -202,8 +202,6 @@ static int sep_layouts(XN *const *cut, int ncut, const PePool *D, int m, unsigne
     if (n == 0) out[n++] = 0;
     return n;
 }
-/* a plan that will not be enumerated (proved impossible, or left half-built by an error) is kept in the context, so that mosaic_release frees it with the others */
-static void pe_plan_drop(MosaicCtx *sx, PePlan *P) { sx->pe_dropped = (PePlan **)xrealloc(sx->pe_dropped, sizeof(PePlan *) * (size_t)(sx->pe_ndropped + 1)); sx->pe_dropped[sx->pe_ndropped++] = P; }
 /* the plan for (pick, m objects, arrangement of the category separators). Returns NULL if there is nothing to enumerate; *err = error (message already printed) */
 static PePlan *pe_make_plan(MosaicCtx *sx, int e, int m, unsigned __int128 mask, int *err) {
     const PePick *E = &PE_PICKS[e]; const PePool *D = &PE_POOLS[E->pool];
@@ -238,7 +236,7 @@ static PePlan *pe_make_plan(MosaicCtx *sx, int e, int m, unsigned __int128 mask,
         if (rr == -2) { mosaic_msg(sx, "sets: '%s': pattern(...) is too complex (more than %d states)\n", E->label, PE_MAXDFA); *err = 1; }
         else if (rr) { mosaic_msg(sx, "sets: '%s': too many functions in the where conditions (max %d)\n", E->label, PE_MAXAGG); *err = 1; }
     }
-    if (*err) { pe_plan_drop(sx, P); return NULL; }
+    if (*err) return NULL;
     if (dead) { P->dead = 1; return P; }
     for (int i = 0; i < P->ncon; i++) {                                           /* monotone chains that the rule requires (top level: the pairs out of order == 0): feasibility look-ahead */
         const XN *c = P->con[i];
@@ -325,11 +323,11 @@ static int pe_build_plans(MosaicCtx *sx) {
     for (int e = 0; e < PE_NPICKS; e++) for (int m = 1; m <= PE_MAXM; m++) if ((PE_PICKS[e].mmask >> m) & 1u && (PE_WANT_ALL || PE_WANT[e])) {
         int nl = sep_layouts(PE_PICKS[e].cut, PE_PICKS[e].ncut, &PE_POOLS[PE_PICKS[e].pool], m, lay, PE_MAXLINES);
         for (int l = 0; l < nl; l++) {
-            int err; PePlan *P = pe_make_plan(sx, e, m, lay[l], &err); if (err) { free(lay); return -2; }
+            int err; PePlan *P = pe_make_plan(sx, e, m, lay[l], &err); if (err) return -2;
             if (!P) continue;
             int drop = P->dead;
             if (!drop) { long mn, mx; pe_plan_lengths(sx, P, &mn, &mx); (void)mn; (void)mx; PeSt S; memset(&S, 0, sizeof S); S.P = P; drop = pe_eval_plan(P, &S) == V_F; }   /* V_F: the rules cannot be satisfied with m objects */
-            if (drop) { pe_plan_drop(sx, P); continue; }
+            if (drop) continue;
             PE_PLANS[PE_NP++] = P;
         }
     }

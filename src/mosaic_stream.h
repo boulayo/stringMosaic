@@ -198,7 +198,7 @@ MosaicStream *mosaic_stream_open(MosaicCtx *sx, int expand) { MOSAIC_CUR(sx);
 }
 void mosaic_stream_close(MosaicStream *st) {
     if (!st) return;
-    lz_ctx_free(&st->lz); exp_ctx_free(st->exp); free(st->line); free(st);
+    MOSAIC_CUR(st->sx); lz_ctx_free(&st->lz); exp_ctx_free(st->exp); free(st->line); free(st);
 }
 /* which set of the group the unit belongs to (the set whose functions apply to its pieces) */
 int mosaic_stream_owner(const MosaicCtx *sx, long unit) {
@@ -238,7 +238,7 @@ typedef struct { MosaicCtx *sx; const StreamSrc *S; ExpCtx *ec; char **out; int 
 static void piece_take_fn(void *u, const char *seed) {
     PieceTake *t = (PieceTake *)u; if (!seed) return;
     int k = t->S->xform ? stream_expand(t->sx, t->S, t->ec, seed) : (exp_reset(t->ec), exp_add(t->ec, seed), t->ec->n);
-    for (int x = 0; x < k && t->n < t->lim; x++) t->out[t->n++] = xstrdup(t->ec->v[x]);
+    for (int x = 0; x < k && t->n < t->lim; x++) t->out[t->n++] = mem_hostdup(t->ec->v[x]);
 }
 int mosaic_stream_sample(MosaicCtx *sx, char **out, int max) { MOSAIC_CUR(sx);
     PieceTake t = { sx, NULL, exp_ctx_new(), out, 0, 0 }; if (!t.ec) return 0;

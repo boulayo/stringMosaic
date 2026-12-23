@@ -783,21 +783,21 @@ BD_DEEP int bd_call(BindCx *B, AstNode *n) {
 
 /* ---------------------------------------------------------------------------------------------------- the lowering: the bound tree -> the structures of the engine */
 BD_DEEP XN *bd_lower_items(BindCx *B, const AstNode *n) {
-    MosaicCtx *sx = B->sx; const BList *L = (const BList *)n->bx; XN *x;
-    if (L->mode == BLM_SREF) { x = pe_new(sx, X_STRIN, T_B); x->who = n->bw; x->sref = L->sref; }
-    else if (L->mode == BLM_TEXTS) x = pe_strin_node(sx, L->s, L->n, n->bw);
-    else { x = pe_set_node(sx, n->bw); for (int i = 0; i < L->n; i++) { int t = pe_item_find(B->D, L->s[i]); if (t >= 0) ts_add(x->set, t); } }
+    const BList *L = (const BList *)n->bx; XN *x;
+    if (L->mode == BLM_SREF) { x = pe_new(X_STRIN, T_B); x->who = n->bw; x->sref = L->sref; }
+    else if (L->mode == BLM_TEXTS) x = pe_strin_node(L->s, L->n, n->bw);
+    else { x = pe_set_node(n->bw); for (int i = 0; i < L->n; i++) { int t = pe_item_find(B->D, L->s[i]); if (t >= 0) ts_add(x->set, t); } }
     return x;
 }
-static XN *bd_inl(MosaicCtx *sx, XN *subj, const BList *L) {
-    XN *x = pe_new(sx, X_INL, T_B); x->a = subj; x->nlist = L->n; x->sref = L->sref;
+static XN *bd_inl(XN *subj, const BList *L) {
+    XN *x = pe_new(X_INL, T_B); x->a = subj; x->nlist = L->n; x->sref = L->sref;
     if (L->n) { x->list = (long long *)xmalloc(sizeof(long long) * (size_t)L->n); memcpy(x->list, L->v, sizeof(long long) * (size_t)L->n); }
     return x;
 }
 /* THE CONDITION c ON A TEXT, true of a value of the column at of the pool: the objects (who) with such a value */
 static XN *bd_of_col(BindCx *B, XN *c, int at, int who) {
     if (!c) return NULL;
-    MosaicCtx *sx = B->sx; const PePool *D = B->D; XN *x = pe_set_node(sx, who); char ok[PE_MAXV];
+    MosaicCtx *sx = B->sx; const PePool *D = B->D; XN *x = pe_set_node(who); char ok[PE_MAXV];
     for (int v = 0; v < D->at[at].nv; v++) ok[v] = pe_xtext(FXW_D, c, D->at[at].val[v], 0, NULL, 0) != 0;
     for (int t = 0; t < D->nt; t++) if (D->av[t][at] >= 0 && ok[D->av[t][at]]) ts_add(x->set, t);
     return x;
@@ -811,36 +811,36 @@ static XN *bd_col_key(BindCx *B, const AstNode *n, int prop, const AstNode *with
         for (int u = 0; u < W->nv; u++) key[v] += pe_vcmp(W->val[u], A->val[v]) < 0;
     }
     for (int t = 0; t < D->nt; t++) { int v = D->av[t][n->bv - 1]; tab[t] = v >= 0 ? key[v] : prop == SP_NUM0 ? 0 : LLONG_MIN; }
-    return pe_key_node(B->sx, tab, n->bw);
+    return pe_key_node(tab, n->bw);
 }
 static XN *bd_lower_num(BindCx *B, const AstNode *n, int prop) {                              /* n as a number: a column is the one it writes */
     if (n->bk != BK_TEXT) return bd_lower(B, n);
     if (n->bv) return bd_col_key(B, n, prop, NULL);
-    MosaicCtx *sx = B->sx; XN *x = pe_new(sx, X_SPROP, T_N); x->attr = prop; x->who = n->bw; return x;
+    XN *x = pe_new(X_SPROP, T_N); x->attr = prop; x->who = n->bw; return x;
 }
 /* l OP r and l IN r, as bound in n (bd_compare, bd_member_of; ls: l already lowered, a number) */
 static XN *bd_lower_test(BindCx *B, const AstNode *n, const AstNode *l, const AstNode *r, XN *ls) {
-    MosaicCtx *sx = B->sx; XN *x; int neg = (n->bf & BF_NEG) != 0;
+    XN *x; int neg = (n->bf & BF_NEG) != 0;
     if (n->bk == BK_INL || n->bk == BK_CMP) {
         if (!ls) ls = bd_lower_num(B, l, SP_NUMV);
-        if (n->bk == BK_INL) return pe_neg(sx, bd_inl(sx, ls, (const BList *)n->bx), neg);
-        x = pe_bin(sx, X_CMP, T_B, ls, bd_lower_num(B, r, SP_NUMV)); x->op = (int)n->bv; return x;
+        if (n->bk == BK_INL) return pe_neg(bd_inl(ls, (const BList *)n->bx), neg);
+        x = pe_bin(X_CMP, T_B, ls, bd_lower_num(B, r, SP_NUMV)); x->op = (int)n->bv; return x;
     }
-    if (n->bk == BK_SCMP && !n->bx && bd_iscol(l)) { x = pe_bin(sx, X_CMP, T_B, bd_col_key(B, l, -1, r), bd_col_key(B, r, -1, l)); x->op = (int)n->bv; return x; }
+    if (n->bk == BK_SCMP && !n->bx && bd_iscol(l)) { x = pe_bin(X_CMP, T_B, bd_col_key(B, l, -1, r), bd_col_key(B, r, -1, l)); x->op = (int)n->bv; return x; }
     if (n->bk == BK_SCMP) {                                                                    /* (!= is not =: an object without the value is not equal to it) */
-        neg = n->bv == OP_NE; x = pe_new(sx, X_SCMP, T_B); x->op = neg ? OP_EQ : (int)n->bv; if (n->bx) x->str = xstrdup((const char *)n->bx); else x->num = r->bw;
+        neg = n->bv == OP_NE; x = pe_new(X_SCMP, T_B); x->op = neg ? OP_EQ : (int)n->bv; if (n->bx) x->str = xstrdup((const char *)n->bx); else x->num = r->bw;
         if (!bd_iscol(l)) x->who = l->bw;
     } else x = bd_lower(B, r);
     if (l && bd_iscol(l)) x = bd_of_col(B, x, (int)l->bv - 1, l->bw);
-    else if (l && n->bk == BK_IN && l->bt != T_S && l->bt != T_P) x = pe_bin(sx, X_AT, T_B, x, bd_lower(B, l));      /* (the subject is a number: the piece at that place is in the class) */
-    return x ? pe_neg(sx, x, neg) : NULL;
+    else if (l && n->bk == BK_IN && l->bt != T_S && l->bt != T_P) x = pe_bin(X_AT, T_B, x, bd_lower(B, l));      /* (the subject is a number: the piece at that place is in the class) */
+    return x ? pe_neg(x, neg) : NULL;
 }
 /* the condition of 'per COLUMN' for the value being lowered: COLUMN == VALUE, and with it the condition of count(...) / sum(...) */
 static XN *bd_restrict(BindCx *B, XN *flt) {
     if (!B->per) return flt;
-    MosaicCtx *sx = B->sx; XN *c = pe_set_node(sx, B->per->bw); int at = (int)B->per->bv - 1;
+    XN *c = pe_set_node(B->per->bw); int at = (int)B->per->bv - 1;
     for (int t = 0; t < B->D->nt; t++) if (B->D->av[t][at] == B->perv) ts_add(c->set, t);
-    return flt ? pe_bin(sx, X_AND, T_B, c, flt) : c;
+    return flt ? pe_bin(X_AND, T_B, c, flt) : c;
 }
 /* THE DOMAIN of the values of e (groups, values, run, count(distinct)): a column, or a number of the object (its distinct values, in the order of the first object that has
  * one); the index of the value of each object in ag->dixT (-1: none). 0, or -1 with the error */
@@ -889,57 +889,57 @@ static XN *bd_unnear(XN *p, int *side) {
     return p;
 }
 BD_DEEP XN *bd_lower_call(BindCx *B, const AstNode *n) {
-    MosaicCtx *sx = B->sx; const BCall *c = (const BCall *)n->bx; const BFn *f = c->f; PeAgg *ag; XN *r;
+    const BCall *c = (const BCall *)n->bx; const BFn *f = c->f; PeAgg *ag; XN *r;
     switch (f->kw) {
     case LXK_COUNT:
-        if (f->agg == AG_PAIR) { int side = 0; XN *p = bd_unnear(bd_lower(B, c->cond), &side); ag = pe_agg_new(sx, AG_PAIR); ag->rel = !side; ag->pp = p ? p : pe_num_node(sx, 1); return pe_agg_node(sx, ag); }
-        if (!f->distinct) { ag = pe_agg_new(sx, AG_COUNT); ag->flt = bd_restrict(B, c->narg ? bd_lower(B, c->arg[0]) : B->per ? NULL : pe_num_node(sx, 1)); return pe_agg_node(sx, ag); }     /* count(*): every object */
-        ag = pe_agg_new(sx, AG_VALUES); ag->size = 1; ag->val = bd_lower(B, c->arg[0]->kid); if (bd_dom(B, ag, ag->val, c->arg[0]->pos)) return NULL;
-        ag->flt = bd_restrict(B, c->narg > 1 ? bd_lower(B, c->arg[1]) : NULL); return pe_agg_node(sx, ag);
+        if (f->agg == AG_PAIR) { int side = 0; XN *p = bd_unnear(bd_lower(B, c->cond), &side); ag = pe_agg_new(AG_PAIR); ag->rel = !side; ag->pp = p ? p : pe_num_node(1); return pe_agg_node(ag); }
+        if (!f->distinct) { ag = pe_agg_new(AG_COUNT); ag->flt = bd_restrict(B, c->narg ? bd_lower(B, c->arg[0]) : B->per ? NULL : pe_num_node(1)); return pe_agg_node(ag); }     /* count(*): every object */
+        ag = pe_agg_new(AG_VALUES); ag->size = 1; ag->val = bd_lower(B, c->arg[0]->kid); if (bd_dom(B, ag, ag->val, c->arg[0]->pos)) return NULL;
+        ag->flt = bd_restrict(B, c->narg > 1 ? bd_lower(B, c->arg[1]) : NULL); return pe_agg_node(ag);
     case LXK_SUM: case LXK_MAX: case LXK_MIN:
-        ag = pe_agg_new(sx, f->agg); ag->val = bd_lower_num(B, c->arg[0], SP_NUM0); ag->flt = c->narg > 1 ? bd_lower(B, c->arg[1]) : NULL;
+        ag = pe_agg_new(f->agg); ag->val = bd_lower_num(B, c->arg[0], SP_NUM0); ag->flt = c->narg > 1 ? bd_lower(B, c->arg[1]) : NULL;
         if (f->kw == LXK_SUM) ag->flt = bd_restrict(B, ag->flt);
-        else if (c->arg[0]->bk == BK_TEXT) { XN *num = pe_cmp_n(sx, bd_lower_num(B, c->arg[0], SP_NUMV), OP_GE, PE_NEG); ag->flt = ag->flt ? pe_bin(sx, X_AND, T_B, num, ag->flt) : num; }      /* (among the numbers) */
-        return pe_agg_node(sx, ag);
+        else if (c->arg[0]->bk == BK_TEXT) { XN *num = pe_cmp_n(bd_lower_num(B, c->arg[0], SP_NUMV), OP_GE, PE_NEG); ag->flt = ag->flt ? pe_bin(X_AND, T_B, num, ag->flt) : num; }      /* (among the numbers) */
+        return pe_agg_node(ag);
     case LXK_GROUPS: case LXK_VALUES: case LXK_RUN:
-        ag = pe_agg_new(sx, f->agg); ag->val = bd_lower(B, c->arg[0]); if (bd_dom(B, ag, ag->val, c->arg[0]->pos)) return NULL;
+        ag = pe_agg_new(f->agg); ag->val = bd_lower(B, c->arg[0]); if (bd_dom(B, ag, ag->val, c->arg[0]->pos)) return NULL;
         ag->size = (int)c->k; ag->flt = f->kw == LXK_RUN ? (c->cond ? bd_lower(B, c->cond) : NULL) : c->narg > 2 ? bd_lower(B, c->arg[2]) : NULL; ag->circ = (c->opts & BO_CIRCULAR) != 0;
-        r = pe_agg_node(sx, ag); r->type = (int)f->type; return r;
+        r = pe_agg_node(ag); r->type = (int)f->type; return r;
     case LXK_DISJOINT:
-        ag = pe_agg_new(sx, AG_DISJOINT);
+        ag = pe_agg_new(AG_DISJOINT);
         for (int i = 0; i < c->narg; i++) ag->req[i] = bd_lower(B, c->arg[i]);
-        ag->nreq = c->narg; r = pe_agg_node(sx, ag); r->type = T_B; return r;
+        ag->nreq = c->narg; r = pe_agg_node(ag); r->type = T_B; return r;
     case LXK_PATTERN:
-        ag = pe_agg_new(sx, AG_PATTERN);
+        ag = pe_agg_new(AG_PATTERN);
         for (int i = 0; i < c->narg; i++) { ag->sc[i] = bd_lower(B, c->arg[i]->kid); ag->slo[i] = c->lo[i]; ag->shi[i] = c->hi[i]; }
-        ag->nit = c->narg; r = pe_agg_node(sx, ag); r->type = T_B; return r;
+        ag->nit = c->narg; r = pe_agg_node(ag); r->type = T_B; return r;
     case LXK_FIRST: case LXK_LAST: {                                                          /* first(P) = count(pos == 1 and P) >= 1; last(P): from the end */
-        XN *p = bd_lower(B, c->arg[0]), *ctx = pe_new(sx, X_CTX, T_N); ctx->num = f->kw == LXK_FIRST ? CV_POS : CV_RPOS;
-        ag = pe_agg_new(sx, AG_COUNT); ag->flt = pe_bin(sx, X_AND, T_B, pe_cmp_n(sx, ctx, OP_EQ, 1), p); return pe_cmp_n(sx, pe_agg_node(sx, ag), OP_GE, 1);
+        XN *p = bd_lower(B, c->arg[0]), *ctx = pe_new(X_CTX, T_N); ctx->num = f->kw == LXK_FIRST ? CV_POS : CV_RPOS;
+        ag = pe_agg_new(AG_COUNT); ag->flt = pe_bin(X_AND, T_B, pe_cmp_n(ctx, OP_EQ, 1), p); return pe_cmp_n(pe_agg_node(ag), OP_GE, 1);
     }
     case LXK_ADJACENT: {                                                                       /* an object P right before an object Q */
         XN *p1 = bd_lower(B, c->arg[0]), *p2 = bd_lower(B, c->arg[1]);
-        ag = pe_agg_new(sx, AG_PAIR); ag->pp = pe_bin(sx, X_AND, T_B, pe_at(sx, 1, p1), pe_at(sx, 2, p2)); return pe_cmp_n(sx, pe_agg_node(sx, ag), OP_GE, 1);
+        ag = pe_agg_new(AG_PAIR); ag->pp = pe_bin(X_AND, T_B, pe_at(1, p1), pe_at(2, p2)); return pe_cmp_n(pe_agg_node(ag), OP_GE, 1);
     }
     case LXK_ASCENDING: case LXK_DESCENDING: {                                                 /* the pairs that break the order are counted: none */
         XN *keys[3]; int nk = c->narg; for (int i = 0; i < nk; i++) keys[i] = bd_lower(B, c->arg[i]);
         long long *tab = bd_keys(B, keys, nk, n->pos); if (!tab) return NULL;
         int asc = f->kw == LXK_ASCENDING, strict = (c->opts & BO_STRICT) != 0, perseg = (c->opts & BO_SEGMENT) != 0;
-        XN *ka = pe_key_node(sx, tab, 1), *kb = pe_key_node(sx, tab, 2), *wp = c->where ? bd_lower(B, c->where) : NULL;
-        XN *cond = pe_bin(sx, X_CMP, T_B, asc ? ka : kb, asc ? kb : ka); cond->op = strict ? OP_LT : OP_LE;
-        if (wp) cond = pe_bin(sx, X_OR, T_B, pe_bin(sx, X_NOT, T_B, pe_bin(sx, X_AND, T_B, pe_at(sx, 1, wp), pe_at(sx, 2, wp)), NULL), cond);
-        if (perseg) { XN *sa = pe_new(sx, X_CTX, T_N), *sb = pe_new(sx, X_CTX, T_N); sa->num = sb->num = CV_SEG; sa->who = 1; sb->who = 2;
-                      XN *same = pe_bin(sx, X_CMP, T_B, sa, sb); same->op = OP_EQ; cond = pe_bin(sx, X_OR, T_B, pe_bin(sx, X_NOT, T_B, same, NULL), cond); }
-        ag = pe_agg_new(sx, AG_PAIR); ag->rel = wp ? 1 : 0; ag->pp = pe_bin(sx, X_NOT, T_B, cond, NULL);
+        XN *ka = pe_key_node(tab, 1), *kb = pe_key_node(tab, 2), *wp = c->where ? bd_lower(B, c->where) : NULL;
+        XN *cond = pe_bin(X_CMP, T_B, asc ? ka : kb, asc ? kb : ka); cond->op = strict ? OP_LT : OP_LE;
+        if (wp) cond = pe_bin(X_OR, T_B, pe_bin(X_NOT, T_B, pe_bin(X_AND, T_B, pe_at(1, wp), pe_at(2, wp)), NULL), cond);
+        if (perseg) { XN *sa = pe_new(X_CTX, T_N), *sb = pe_new(X_CTX, T_N); sa->num = sb->num = CV_SEG; sa->who = 1; sb->who = 2;
+                      XN *same = pe_bin(X_CMP, T_B, sa, sb); same->op = OP_EQ; cond = pe_bin(X_OR, T_B, pe_bin(X_NOT, T_B, same, NULL), cond); }
+        ag = pe_agg_new(AG_PAIR); ag->rel = wp ? 1 : 0; ag->pp = pe_bin(X_NOT, T_B, cond, NULL);
         if (!wp) { ag->chain = 1; ag->cstrict = strict; ag->casc = asc; ag->cperc = perseg; ag->ckey = tab; }
-        return pe_cmp_n(sx, pe_agg_node(sx, ag), OP_EQ, 0);
+        return pe_cmp_n(pe_agg_node(ag), OP_EQ, 0);
     }
     }
     return NULL;
 }
 /* case ... end: the whens from the last one, X_IF(condition, result, the rest); with a subject, the subject is one XN shared by the conditions */
 BD_DEEP XN *bd_lower_case(BindCx *B, const AstNode *n) {
-    MosaicCtx *sx = B->sx; XN *x;
+    XN *x;
     const AstNode *s = (n->fl & AF_SUBJ) ? n->kid : NULL, *w[64]; int nw = 0; XN *subj = s && s->bk != BK_TEXT ? bd_lower(B, s) : NULL, *def = NULL;
     for (const AstNode *k = s ? s->next : n->kid; k; k = k->next) { if (k->kind == AK_ELSE) def = bd_lower_num(B, k->kid, SP_NUM0); else w[nw++] = k; }
     XN *cond[64], *res[64];
@@ -948,38 +948,38 @@ BD_DEEP XN *bd_lower_case(BindCx *B, const AstNode *n) {
         cond[i] = !s ? bd_lower(B, c) : w[i]->bk == BK_NUM ? bd_lower(B, w[i]) : bd_lower_test(B, w[i], s, c, subj);
         res[i] = bd_lower_num(B, c->next, SP_NUM0);
     }
-    if (!def) def = pe_num_node(sx, 0);
-    x = def; for (int i = nw - 1; i >= 0; i--) { XN *f = pe_new(sx, X_IF, T_N); f->a = cond[i]; f->b = res[i]; f->c = x; x = f; }
+    if (!def) def = pe_num_node(0);
+    x = def; for (int i = nw - 1; i >= 0; i--) { XN *f = pe_new(X_IF, T_N); f->a = cond[i]; f->b = res[i]; f->c = x; x = f; }
     return x;
 }
 /* LOWER AN EXPRESSION: one XN per bound node */
 static XN *bd_lower(BindCx *B, const AstNode *n) {
-    MosaicCtx *sx = B->sx; XN *x, *a, *b;
+    XN *x, *a, *b;
     if (B->bad) return NULL;
     switch (n->bk) {
-    case BK_NUM: x = pe_num_node(sx, n->bv); x->type = n->bt; return x;
-    case BK_CTX: x = pe_new(sx, X_CTX, T_N); x->num = n->bv; x->who = n->bw; if (n->bf & BF_GAP) x->lvl = LVL_GAP; return x;
-    case BK_SPROP: x = pe_new(sx, X_SPROP, T_N); x->attr = (int)n->bv; x->who = n->bw; return x;
-    case BK_TEXT: x = pe_new(sx, X_ATTR, T_N); x->attr = (int)n->bv - 1; x->who = n->bw; return x;             /* (a column of the pool: its values as a domain, a key) */
-    case BK_PV: x = pe_new(sx, X_PV, T_P); x->who = n->bw; return x;
-    case BK_ITEMS: return pe_neg(sx, bd_lower_items(B, n), (n->bf & BF_NEG) != 0);
+    case BK_NUM: x = pe_num_node(n->bv); x->type = n->bt; return x;
+    case BK_CTX: x = pe_new(X_CTX, T_N); x->num = n->bv; x->who = n->bw; if (n->bf & BF_GAP) x->lvl = LVL_GAP; return x;
+    case BK_SPROP: x = pe_new(X_SPROP, T_N); x->attr = (int)n->bv; x->who = n->bw; return x;
+    case BK_TEXT: x = pe_new(X_ATTR, T_N); x->attr = (int)n->bv - 1; x->who = n->bw; return x;             /* (a column of the pool: its values as a domain, a key) */
+    case BK_PV: x = pe_new(X_PV, T_P); x->who = n->bw; return x;
+    case BK_ITEMS: return pe_neg(bd_lower_items(B, n), (n->bf & BF_NEG) != 0);
     case BK_IN: case BK_INL: case BK_CMP: case BK_SCMP: a = NULL; return n->fl & AF_IMPLIED ? bd_lower_test(B, n, NULL, n->kid, a) : bd_lower_test(B, n, n->kid, n->kid->next, a);
     case BK_CLS: return (XN *)n->bx;
     case BK_ANYOF:                                                                             /* (A union B): one of the sets, X_OR from the first */
-        x = NULL; for (const AstNode *it = n->kid->kid; it; it = it->next) if (it->kind != AK_UNION) { XN *s2 = bd_lower(B, it); x = x ? pe_bin(sx, X_OR, T_B, x, s2) : s2; }
+        x = NULL; for (const AstNode *it = n->kid->kid; it; it = it->next) if (it->kind != AK_UNION) { XN *s2 = bd_lower(B, it); x = x ? pe_bin(X_OR, T_B, x, s2) : s2; }
         return x;
     case BK_SPRED:
-        x = pe_new(sx, X_SPRED, T_B); x->attr = (int)n->bv; x->who = n->bw; x->str = xstrdup((const char *)n->bx);
+        x = pe_new(X_SPRED, T_B); x->attr = (int)n->bv; x->who = n->bw; x->str = xstrdup((const char *)n->bx);
         if (n->bv == SQ_MATCHES) { char rerr[160]; x->rx = rx_compile(x->str, rerr, sizeof rerr); }
-        return pe_neg(sx, x, (n->bf & BF_NEG) != 0);
-    case BK_TCOUNT: { const BCall *c = (const BCall *)n->bx; return pe_tcount_make(sx, bd_lower(B, c->cond), c->pd, n->bw); }
+        return pe_neg(x, (n->bf & BF_NEG) != 0);
+    case BK_TCOUNT: { const BCall *c = (const BCall *)n->bx; return pe_tcount_make(bd_lower(B, c->cond), c->pd, n->bw); }
     case BK_SAMEOBJ:
-        a = pe_new(sx, X_CTX, T_N); a->num = CV_IDX; a->who = n->bw; b = pe_new(sx, X_CTX, T_N); b->num = CV_IDX; b->who = (int)n->bv;
-        x = pe_bin(sx, X_CMP, T_B, a, b); x->op = (n->bf & BF_NEG) ? OP_NE : OP_EQ; return x;
-    case BK_ARITH: a = bd_lower_num(B, n->kid, SP_NUM0); return pe_bin(sx, (int)n->bv, T_N, a, n->kid->next ? bd_lower_num(B, n->kid->next, SP_NUM0) : NULL);       /* (abs and sqrt: one) */
-    case BK_NEG: return pe_bin(sx, X_NEG, T_N, bd_lower_num(B, n->kid, SP_NUM0), NULL);
-    case BK_AND: case BK_OR: a = bd_lower(B, n->kid); b = bd_lower(B, n->kid->next); return pe_bin(sx, n->bk == BK_AND ? X_AND : X_OR, T_B, a, b);
-    case BK_NOT: return pe_bin(sx, X_NOT, T_B, bd_lower(B, n->kid), NULL);
+        a = pe_new(X_CTX, T_N); a->num = CV_IDX; a->who = n->bw; b = pe_new(X_CTX, T_N); b->num = CV_IDX; b->who = (int)n->bv;
+        x = pe_bin(X_CMP, T_B, a, b); x->op = (n->bf & BF_NEG) ? OP_NE : OP_EQ; return x;
+    case BK_ARITH: a = bd_lower_num(B, n->kid, SP_NUM0); return pe_bin((int)n->bv, T_N, a, n->kid->next ? bd_lower_num(B, n->kid->next, SP_NUM0) : NULL);       /* (abs and sqrt: one) */
+    case BK_NEG: return pe_bin(X_NEG, T_N, bd_lower_num(B, n->kid, SP_NUM0), NULL);
+    case BK_AND: case BK_OR: a = bd_lower(B, n->kid); b = bd_lower(B, n->kid->next); return pe_bin(n->bk == BK_AND ? X_AND : X_OR, T_B, a, b);
+    case BK_NOT: return pe_bin(X_NOT, T_B, bd_lower(B, n->kid), NULL);
     case BK_CASE: return bd_lower_case(B, n);
     case BK_CALL: return bd_lower_call(B, n);
     case BK_SKIP: return bd_lower(B, n->kid);
@@ -1020,7 +1020,7 @@ static int bd_where(MosaicCtx *sx, StepFns *x, int cur, const CombSpec *colcs) {
         if (w->fl & AF_PER) bd_fail(&B, w->kid->next->pos, "'per' repeats a condition on the objects of a pick");
         XN *c = B.bad ? NULL : bd_text_cond(&B, w->kid, cur, first, &widx);
         if (!c) return bd_report(sx, &B, NULL, NULL);
-        x->widx |= widx; all = all ? pe_bin(sx, X_AND, T_B, all, c) : c;
+        x->widx |= widx; all = all ? pe_bin(X_AND, T_B, all, c) : c;
     }
     x->wx = all; return 0;
 }
@@ -1072,7 +1072,7 @@ static int bd_pick_rule(BindCx *B, AstNode *W, int set, PePick *E, StepFns *x) {
         if (bd_words(c, 0, bd_w_column, &cw)) return bd_fail(B, c->pos, "'%s' is a column of the pick: a condition without count(), sum()... is about the whole string", cw.found);
         BindCx T; bd_init(&T, sx, B->t, FXW_D, NULL, LVL_OBJ, set + 1, NULL); int widx; XN *t = bd_text_cond(&T, c, -1, 0, &widx);
         if (!t) { B->bad = 1; B->epos = T.epos; memcpy(B->emsg, T.emsg, sizeof B->emsg); return -1; }
-        if (x) { x->wx = x->wx ? pe_bin(sx, X_AND, T_B, (XN *)x->wx, t) : t; continue; }
+        if (x) { x->wx = x->wx ? pe_bin(X_AND, T_B, (XN *)x->wx, t) : t; continue; }
         StepFns *st = (StepFns *)xcalloc(1, sizeof *st); st->wx = t; st->wnext = (const StepFns *)sx->pkw[set]; sx->pkw[set] = st;      /* all of them must hold: a chain */
     }
     int na = D->na, a = -1, nv = 1;
@@ -1094,8 +1094,8 @@ static int bd_pick_rule(BindCx *B, AstNode *W, int set, PePick *E, StepFns *x) {
     XN *all = NULL;
     for (int v = 0; v < nv && nr; v++) {
         B->perv = v; XN *one = NULL;
-        for (int i = 0; i < nr; i++) { XN *x = bd_lower(B, rest[i]); if (!x) return -1; one = one ? pe_bin(sx, X_AND, T_B, one, x) : x; }
-        all = all ? pe_bin(sx, X_AND, T_B, all, one) : one;
+        for (int i = 0; i < nr; i++) { XN *x = bd_lower(B, rest[i]); if (!x) return -1; one = one ? pe_bin(X_AND, T_B, one, x) : x; }
+        all = all ? pe_bin(X_AND, T_B, all, one) : one;
     }
     return nr && pe_pick_rule(sx, E, all, ast_line(B->t, W->pos)) ? -2 : 0;
 }
@@ -1128,7 +1128,7 @@ static int bd_pclass(BindCx *B, AstNode *const *c, int n, const char *name, Part
     for (int i = 0; nm && i < d->ncls; i++) if (name_eq(d->name[i], nm)) return i;
     if (d->ncls >= 63) return bd_fail(B, c[0]->pos, "at most 63 classes");
     XN *x = NULL; int lv = B->lvl; B->lvl = LVL_PIECE; B->pd = d;
-    for (int i = 0; i < n; i++) { XN *y = bd_piece(B, c[i]) ? NULL : bd_lower(B, c[i]); if (!y) return -1; x = x ? pe_bin(B->sx, X_AND, T_B, x, y) : y; }
+    for (int i = 0; i < n; i++) { XN *y = bd_piece(B, c[i]) ? NULL : bd_lower(B, c[i]); if (!y) return -1; x = x ? pe_bin(X_AND, T_B, x, y) : y; }
     B->lvl = lv; return pd_add(d, name, x);
 }
 /* CLASSES(NAME = expression, ...): the classes of the set cur (the arguments of the call c, NAME = value as in every call), added to d (a class can name the ones before it).

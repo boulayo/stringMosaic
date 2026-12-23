@@ -70,16 +70,16 @@ static int set_variants(MosaicCtx *sx, int j, char *const *el, int ne, int max, 
         if (x0 && x0->widx && !fx_where_idx(sx, x0, el[e], e)) continue;            /* idx: the place of the element as it is listed */
         kept[nk++] = el[e]; exp_pipeline_p(sx, &GEXP, prof, &el[e], 1);
         for (int x = 0; x < GEXP.n; x++) {
-            if (pkh_get(&h, GEXP.v[x]) >= 0 || ns > max) { free(GEXP.v[x]); continue; }
+            if (pkh_get(&h, GEXP.v[x]) >= 0 || ns > max) continue;
             if (ns == cap) { cap = cap ? cap * 2 : 16; src = (char **)xrealloc(src, sizeof(char *) * (size_t)cap); sf = (int *)xrealloc(sf, sizeof(int) * (size_t)cap); }
-            src[ns] = GEXP.v[x]; sf[ns] = e; pkh_put(&h, src[ns], ns); ns++;
+            src[ns] = xstrdup(GEXP.v[x]); sf[ns] = e; pkh_put(&h, src[ns], ns); ns++;
         }
     }
     *vo = NULL; *from = NULL;
     if (ns <= max) {
         exp_pipeline_p(sx, &GEXP, prof, kept, nk);                                 /* the order of the set */
         *vo = (char **)xmalloc(sizeof(char *) * (size_t)(ns ? ns : 1)); *from = (int *)xmalloc(sizeof(int) * (size_t)(ns ? ns : 1)); n = 0;
-        for (int x = 0; x < GEXP.n; x++) { int f = pkh_get(&h, GEXP.v[x]); if (f >= 0 && src[f]) { (*vo)[n] = src[f]; (*from)[n++] = sf[f]; src[f] = NULL; } free(GEXP.v[x]); }
+        for (int x = 0; x < GEXP.n; x++) { int f = pkh_get(&h, GEXP.v[x]); if (f >= 0 && src[f]) { (*vo)[n] = src[f]; (*from)[n++] = sf[f]; src[f] = NULL; } }
     }
     pkh_free(&h);                                                                    /* (before the frees: its keys are the strings of src) */
     for (int q = 0; q < ns; q++) free(src[q]);

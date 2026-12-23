@@ -11,11 +11,14 @@
 
 /* ---- the messages of the module: errors, warnings and notes go to the host's callback (MosaicOptions.message), one line at a time, or to stderr.
  * A print that does not end with a newline is a PART of a line: it waits in the context until the part that ends it (as it would on stderr). ---- */
-/* The context in use by this thread: the ONLY variable of the module outside the contexts. Written when a public function starts its work (and by the module's own threads), read
- * only when the memory runs out, to send the message through that context and call its on_oom (the allocations do not carry the context). Per thread, so contexts in different
- * threads do not see each other; tests/t_nostate.py allows this one name. */
+/* The context in use by this thread: the ONLY variable of the module outside the contexts. MOSAIC_CUR sets it at the start of a public function (and of the module's own threads)
+ * and gives back the one before at its end, so that a callback of the host can use another context. The allocations read it: whose block it is, and to whom to say that the memory
+ * ran out. Per thread, so contexts in different threads do not see each other; tests/t_nostate.py allows this one name. */
 static _Thread_local MosaicCtx *mosaic_tls_cur;
-#define MOSAIC_CUR(c) (mosaic_tls_cur = (c))
+static MosaicCtx *cur_set(MosaicCtx *c) { MosaicCtx *was = mosaic_tls_cur; mosaic_tls_cur = c; return was; }
+static void cur_back(MosaicCtx **was) { mosaic_tls_cur = *was; }
+#define MOSAIC_CUR(c) __attribute__((cleanup(cur_back), unused)) MosaicCtx *cur_was = cur_set(c)
+static MemList *mem_list(void) { return &mosaic_tls_cur->mem; }
 /* the level of a message from its first words (WARNING..., note: ...; the rest are errors, unless the caller said otherwise with mosaic_msg_tag) and the line of the sets file it names */
 static int msg_level_of(const char *s) {
     if (!strncmp(s, "WARNING", 7)) return MOSAIC_LEVEL_WARNING;

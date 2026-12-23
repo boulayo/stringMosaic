@@ -14,20 +14,12 @@ static void mosaic_reserve_slots(MosaicCtx *sx, int need) {         /* guarantee
     if (need <= NSETCAP) return;
     int nc = NSETCAP ? NSETCAP : 64; while (nc < need) nc *= 2;
 #define GROW(a) a = (__typeof__(a))grow0((void *)a, sizeof *a, NSETCAP, nc)
-    GROW(SET); GROW(TRACE_IN); GROW(TRACE_K); GROW(NEL); GROW(SET_CAP); GROW(ARENAS); GROW(NARENAS); GROW(COPIES); GROW(NCOPIES); GROW(SETNAME); GROW(HEADER_TEXT); GROW(PICK_NAME); GROW(SPATH); GROW(TEXT_SPEC); GROW(TEXT_INDEX); GROW(TEXT_POSITIONAL); GROW(REQUIRED);
+    GROW(SET); GROW(TRACE_IN); GROW(TRACE_K); GROW(NEL); GROW(ARENAS); GROW(NARENAS); GROW(COPIES); GROW(NCOPIES); GROW(SETNAME); GROW(HEADER_TEXT); GROW(PICK_NAME); GROW(SPATH); GROW(TEXT_SPEC); GROW(TEXT_INDEX); GROW(TEXT_POSITIONAL); GROW(REQUIRED);
     GROW(STEPS); GROW(PART_LISTS); GROW(NPART_LISTS); GROW(PART_DEF); GROW(COMPOSITE); GROW(PARENT_COMPOSITE); GROW(EXPDONE); GROW(CBSTATE); GROW(READY); GROW(USER_OFF); GROW(HEADER_LINE); GROW(OFF); GROW(UNION_GROUP); GROW(ISFLOATING); GROW(MERGED_INTO);
     GROW(BACKBONE); GROW(FLOATING);
 #undef GROW
     NSETCAP = nc;
 }
-static void set_reserve(MosaicCtx *sx, int i, int need) {        /* room for 'need' elements in SET[i] */
-    if (SET_CAP[i] >= need) return;
-    int nc = SET_CAP[i] ? SET_CAP[i] : 16; while (nc < need) nc *= 2;
-    SET[i] = (char **)xrealloc(SET[i], sizeof(char *) * (size_t)nc);
-    SET_CAP[i] = nc;
-}
-static void set_push(MosaicCtx *sx, int i, char *s) { if (NEL[i] >= SET_CAP[i]) set_reserve(sx, i, NEL[i] + 1); SET[i][NEL[i]++] = s; }
-/* the elements of set i are either one malloc each, or all inside the arena blocks ARENAS[i] (a composite built in one piece): set_clear frees them either way */
 static void set_trace_free(MosaicCtx *sx, int i) { if (TRACE_IN[i]) { for (int k = 0; k < NEL[i]; k++) free(TRACE_IN[i][k]); free(TRACE_IN[i]); free(TRACE_K[i]); TRACE_IN[i] = NULL; TRACE_K[i] = NULL; } }
 /* the variants of a context whose trace follows them into set i (c->tr_in indexed like c->v; the context forgets it) */
 static void set_take_trace(MosaicCtx *sx, int i, ExpCtx *c, int n) {
@@ -38,41 +30,24 @@ static void set_take_trace(MosaicCtx *sx, int i, ExpCtx *c, int n) {
 }
 static void set_clear(MosaicCtx *sx, int i) {
     set_trace_free(sx, i);
-    if (NARENAS[i]) { for (int b = 0; b < NARENAS[i]; b++) free(ARENAS[i][b]); free(ARENAS[i]); ARENAS[i] = NULL; NARENAS[i] = 0; }
-    else if (SET[i]) for (int k = 0; k < NEL[i]; k++) free(SET[i][k]);
+    { for (int b = 0; b < NARENAS[i]; b++) free(ARENAS[i][b]); free(ARENAS[i]); ARENAS[i] = NULL; NARENAS[i] = 0; }
     NEL[i] = 0;
 }
 /* the variants of an arena context become the elements of set i WITHOUT a copy: the set takes the array and the arena blocks (the context is left empty) */
 static void set_take_arena(MosaicCtx *sx, int i, ExpCtx *c) {
     set_clear(sx, i); free(SET[i]);
     set_take_trace(sx, i, c, c->n);
-    SET[i] = c->v; NEL[i] = c->n; SET_CAP[i] = c->cap; c->v = NULL; c->cap = 0; c->n = 0;
+    SET[i] = c->v; NEL[i] = c->n; c->v = NULL; c->cap = 0; c->n = 0;
     NARENAS[i] = 1 + c->nxa; ARENAS[i] = (char **)xmalloc(sizeof(char *) * (size_t)NARENAS[i]);
     ARENAS[i][0] = c->arena0; for (int b = 0; b < c->nxa; b++) ARENAS[i][b + 1] = c->xa[b];
     c->arena0 = c->arena = NULL; c->acap0 = c->acap = c->alen = 0; c->nxa = 0;
 }
-/* index to eliminate duplicates while elements are added to a set (hash table, doubles by itself): the insertion of N elements costs O(N), not O(N^2) */
-static void si_insert(SetIdx *x, const char *const *v, int idx) { unsigned m = (unsigned)x->cap - 1, h = exp_hash(v[idx]) & m; while (x->t[h]) h = (h + 1) & m; x->t[h] = idx + 1; }
-static void si_init(MosaicCtx *sx, SetIdx *x, int i) {
-    int cap = 64; while (cap < 4 * (NEL[i] + 16)) cap *= 2;
-    x->cap = cap; x->t = (int *)xcalloc((size_t)cap, sizeof(int));
-    for (int k = 0; k < NEL[i]; k++) si_insert(x, (const char *const *)SET[i], k);
-}
-static void si_free(SetIdx *x) { free(x->t); x->t = NULL; x->cap = 0; }
-static int si_add(MosaicCtx *sx, SetIdx *x, int i, const char *s, int own) {   /* 1 = added, 0 = was already there (the empty text written is an element too); own: s is the set's now (freed if it was there) */
-    sx->si_dup = 0;
-    unsigned m = (unsigned)x->cap - 1, h = exp_hash(s) & m;
-    while (x->t[h]) { if (!strcmp(SET[i][x->t[h] - 1], s)) { sx->si_dup = x->t[h]; if (own) free((char *)s); return 0; } h = (h + 1) & m; }
-    sx->si_dup = 0;
-    set_push(sx, i, own ? (char *)s : xstrdup(s));
-    if ((size_t)NEL[i] * 2 > (size_t)x->cap) { SetIdx n2; n2.cap = x->cap * 2; n2.t = (int *)xcalloc((size_t)n2.cap, sizeof(int)); for (int k = 0; k < NEL[i]; k++) si_insert(&n2, (const char *const *)SET[i], k); free(x->t); *x = n2; }
-    else x->t[h] = NEL[i];
-    return 1;
-}
+/* a table with the elements of set i, to add others to them; then they are the elements of the set */
+static ExpCtx *set_open(MosaicCtx *sx, int i) { ExpCtx *c = (ExpCtx *)xcalloc(1, sizeof *c); exp_reset(c); for (int k = 0; k < NEL[i]; k++) exp_add(c, SET[i][k]); return c; }
+static void set_close(MosaicCtx *sx, int i, ExpCtx *c) { set_take_arena(sx, i, c); exp_ctx_free(c); }
 /* an element written again in a set (the line, or the list of the header): it stays one element, and the set remembers that it was written once more (the copies of a pool: [urn] {B, B, R}) */
-static void set_dup(MosaicCtx *sx, int i) {
-    int k = sx->si_dup - 1; if (k < 0) return;
-    if (NCOPIES[i] <= k) { int nn = NEL[i] > k + 1 ? NEL[i] : k + 1; COPIES[i] = (int *)xrealloc(COPIES[i], sizeof(int) * (size_t)nn); memset(COPIES[i] + NCOPIES[i], 0, sizeof(int) * (size_t)(nn - NCOPIES[i])); NCOPIES[i] = nn; }
+static void set_dup(MosaicCtx *sx, int i, int k) {
+    if (NCOPIES[i] <= k) { int nn = 2 * (k + 1); COPIES[i] = (int *)xrealloc(COPIES[i], sizeof(int) * (size_t)nn); memset(COPIES[i] + NCOPIES[i], 0, sizeof(int) * (size_t)(nn - NCOPIES[i])); NCOPIES[i] = nn; }
     if (COPIES[i][k] < 1000000) COPIES[i][k]++;
 }
 /* new set slot with all the options zeroed (also used by the pools, which are expanded with the same pipeline as the sets); no cap on the number of sets */
@@ -110,10 +85,12 @@ static int hc_find_set(MosaicCtx *sx, const char *name) {
     for (size_t p = 0; p < sizeof SET_PREDEF / sizeof SET_PREDEF[0]; p++) {
         if (!name_eq(SET_PREDEF[p].name, name)) continue;
         int j = new_set_slot(sx, SET_PREDEF[p].name); HEADER_TEXT[j] = xstrdup(""); OFF[j] = 1;       /* (it never enters the candidates on its own) */
+        ExpCtx *t = set_open(sx, j);
         for (uint32_t c = SET_PREDEF[p].lo; c <= SET_PREDEF[p].hi; c++) {
             unsigned k = uni_class(c); char b[5];
-            if ((k & SET_PREDEF[p].want) == SET_PREDEF[p].want && !(k & SET_PREDEF[p].no)) { b[u8_enc(c, b)] = 0; set_push(sx, j, xstrdup(b)); }
+            if ((k & SET_PREDEF[p].want) == SET_PREDEF[p].want && !(k & SET_PREDEF[p].no)) { b[u8_enc(c, b)] = 0; exp_add(t, b); }
         }
+        set_close(sx, j, t);
         return j;
     }
     return -1;

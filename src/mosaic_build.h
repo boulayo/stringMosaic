@@ -116,7 +116,7 @@ static void expand_idx_filter(MosaicCtx *sx, int i) {
     const StepFns *x0 = STEPS[i] ? STEPS[i]->fns : NULL;
     if (!x0 || !x0->widx || !SET[i]) return;
     int k2 = 0;
-    for (int k = 0; k < NEL[i]; k++) { if (fx_where_idx(sx, x0, SET[i][k], k)) SET[i][k2++] = SET[i][k]; else if (!NARENAS[i]) free(SET[i][k]); }
+    for (int k = 0; k < NEL[i]; k++) { if (fx_where_idx(sx, x0, SET[i][k], k)) SET[i][k2++] = SET[i][k]; }
     NEL[i] = k2;
 }
 /* expands set i according to its options, replacing it with the variants (filtering min/max). If they do not fit in the memory cap the set is generated on the fly (see above). */
@@ -132,7 +132,6 @@ static int expand_one(MosaicCtx *sx, int i) {
     exp_pipeline(sx, &GEXP, i, SET[i], NEL[i]);
     GEXP.blimit = 0;
     if (GEXP.ovf) {                                     /* the variants do not fit in the cap: everything is thrown away and the set is generated on the fly */
-        for (int x = 0; x < GEXP.n; x++) free(GEXP.v[x]);
         exp_trace_clear(&GEXP, GEXP.n); GEXP.n = 0; GEXP.ovf = 0;
         if (sx->lazy_try) { sx->lazy_over = 1; return -3; }   /* a part of a union that may be read part after part: the caller decides (the elements are untouched) */
         if (!PLAN_FORCE && lazy_eligible(sx, i)) { make_lazy(sx, i); return 0; }
@@ -140,10 +139,7 @@ static int expand_one(MosaicCtx *sx, int i) {
     }
     { uint64_t seedb = 0; if (COMPOSITE[i]) for (int k = 0; k < NEL[i]; k++) seedb += strlen(SET[i][k]) + 49;   /* the concatenations of a composite had been counted: now they are freed */
       RAM_USED -= seedb < RAM_USED ? seedb : RAM_USED; }
-    set_clear(sx, i);                                  /* away with the original elements: GEXP has new copies (never aliases) */
-    set_reserve(sx, i, GEXP.n);
-    for (int x = 0; x < GEXP.n; x++) { set_push(sx, i, GEXP.v[x]); RAM_USED += (uint64_t)strlen(GEXP.v[x]) + 49; }   /* transfers the xstrdup pointer */
-    set_take_trace(sx, i, &GEXP, GEXP.n);
+    RAM_USED += GEXP.bytes; set_take_arena(sx, i, &GEXP);
     return 0;
 }
 /* THE WARNING of a set without elements (emptied: by its functions and conditions; otherwise written {} or an empty file): a required piece leaves no candidate, an

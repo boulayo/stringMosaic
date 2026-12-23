@@ -8,10 +8,10 @@ NC = sys.argv[1] if len(sys.argv) > 1 else '120'
 C = None                                      # any file of the module (the text is looked for in all of them)
 MUT = [
  # ---- the pool as a set: copies
- ('dup_not_recorded', C, "if (!strcmp(SET[i][x->t[h] - 1], s)) { sx->si_dup = x->t[h]; if (own) free((char *)s); return 0; }", "if (!strcmp(SET[i][x->t[h] - 1], s)) { if (own) free((char *)s); return 0; }"),
+ ('dup_not_recorded', C, "c->pm[e->idx] = 1; c->found = e->idx; return 0; }", "c->pm[e->idx] = 1; return 0; }"),
  ('dup_not_counted', C, "if (COPIES[i][k] < 1000000) COPIES[i][k]++;", "if (COPIES[i][k] < 0) COPIES[i][k]++;"),
  # ('dup_line_forgotten' removed: the element lines are gone (L57), the elements of a list in braces are dup_header_forgotten)
- ('dup_header_forgotten', C, "if (!si_add(sx, &ix, cur, H->inl[k], 1)) set_dup(sx, cur);", "si_add(sx, &ix, cur, H->inl[k], 1);"),
+ ('dup_header_forgotten', C, "if (!exp_add(t, H->inl[k])) set_dup(sx, cur, t->found);", "exp_add(t, H->inl[k]);"),
  ('copies_written_once', C, "rc = pe_pool_item(sx, D, SET[pj][e], 1 + (COPIES[pj] && e < NCOPIES[pj] ? COPIES[pj][e] : 0), HEADER_LINE[pj]);", "rc = pe_pool_item(sx, D, SET[pj][e], 1, HEADER_LINE[pj]);"),
  ('copies_not_merged', C, "else { c += D->emul[t]; free(D->ext[e].name); }", "else { free(D->ext[e].name); }"),
  ('copies_not_in_the_type', C, "D->emul[t] = (unsigned char)(c > 127 ? 127 : c);", "D->emul[t] = 1;"),
@@ -33,8 +33,8 @@ MUT = [
  ('cross_fixed_text_lost', C, "pk_puts(tpl, lit); continue;", "continue;"),
  ('where_not_joined', 'mosaic_bind.h', 'return nr && pe_pick_rule(sx, E, all, ast_line(B->t, W->pos)) ? -2 : 0;', 'return 0;'),
  ('string_condition_in_a_rule_too_early', 'mosaic_bind.h', 'E->whole |= B->whole;', ''),
- ('per_values_or', C, "all = all ? pe_bin(sx, X_AND, T_B, all, one) : one;", "all = all ? pe_bin(sx, X_OR, T_B, all, one) : one;"),
- ('per_count_unrestricted', 'mosaic_bind.h', 'ag->flt = bd_restrict(B, c->narg ? bd_lower(B, c->arg[0]) : B->per ? NULL : pe_num_node(sx, 1));', 'ag->flt = c->narg ? bd_lower(B, c->arg[0]) : pe_num_node(sx, 1);'),
+ ('per_values_or', C, "all = all ? pe_bin(X_AND, T_B, all, one) : one;", "all = all ? pe_bin(X_OR, T_B, all, one) : one;"),
+ ('per_count_unrestricted', 'mosaic_bind.h', 'ag->flt = bd_restrict(B, c->narg ? bd_lower(B, c->arg[0]) : B->per ? NULL : pe_num_node(1));', 'ag->flt = c->narg ? bd_lower(B, c->arg[0]) : pe_num_node(1);'),
  ('per_sum_unrestricted', C, "if (f->kw == LXK_SUM) ag->flt = bd_restrict(B, ag->flt);", "if (f->kw == LXK_SUM) { }"),
  # ('per_value_quoted_never' removed: the value of 'per' is no longer written as a text and read again (the reader of the conditions restricts by the index of the value))
  ('where_and_not_split', C, "if (n->kind == AK_BIN && n->op == AO_AND && !(n->fl & AF_PAREN)) { n0 = bd_conj(", "if (0) { n0 = bd_conj("),

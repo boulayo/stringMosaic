@@ -60,7 +60,7 @@ MUT = [
  ('l47c_where_after_a_function_without_columns', 'mosaic_combread.h', 'if (comb_apart(sx, &STEPS[i], i, cs, cs->wstep)) return -2;', '', ['t_syntax']),
  ('l47c_where_of_the_candidate_without_columns', 'mosaic_reader.h', " || (j == sx->cfn - 1 && filt_chain(sx))", "", ['t_syntax']),
  ('l47c_text_of_the_where_lost', 'mosaic_combread.h', 'w->wx = rest; if (!rest) {', 'w->wx = rest; if (1) {', ['t_syntax']),
- ('l47c_columns_of_the_candidate_lost', 'mosaic_combread.h', 'st->wx = xn_and(sx, (XN *)st->wx, h); comb_nsplit(', 'comb_nsplit(', ['t_syntax']),
+ ('l47c_columns_of_the_candidate_lost', 'mosaic_combread.h', 'st->wx = xn_and((XN *)st->wx, h); comb_nsplit(', 'comb_nsplit(', ['t_syntax']),
  # E32: the sets that the functions of the candidate name get their elements when the candidate is built (mosaic_build.h: filt_bind)
  ('e32_functions_of_the_candidate_without_their_sets', 'mosaic_build.h', "    if (sx->cfn) fx_resolve_change(sx, sx->cfn - 1);\n", "", ['t_syntax']),
  # E33: --set (only_set) on a component of the candidate written as a cross is that set without the functions of the candidate; --set with its name, the candidates
@@ -169,7 +169,7 @@ MUT = [
  ('l30_list_of_values_not_read', 'mosaic_build.h', "    if (j != owner && file_use(sx, j)) return -2;\n", "", ['t_alt_stream', 't_pickset']),
  ('l30_no_memory_limit', 'mosaic_reader.h', "if (room && by > room) { char b[32];", "if (0) { char b[32];", ['t_alt_stream']),
  ('l30_memory_not_counted', 'mosaic_reader.h', "RAM_USED += by; free(SPATH[j]);", "free(SPATH[j]);", ['t_alt_stream']),
- ('l30_lines_twice_not_copies', 'mosaic_reader.h', "by += strlen(e) + 49; else if (e) set_dup(sx, j);", "by += strlen(e) + 49;", ['t_pickset']),
+ ('l30_lines_twice_not_copies', 'mosaic_reader.h', "if (e && !exp_add(t, e)) set_dup(sx, j, t->found);", "if (e) exp_add(t, e);", ['t_pickset']),
  # ---- E24: the sample of a file read part after part, spread over all of it (mosaic_stream.h: src_sample, file_lines), and its error in the error of the count
  ('e24_sample_of_the_first_lines', 'mosaic_stream.h', "long long lo = m > 1 ? strat_at(k, S->size, m, 0) : 0;", "long long lo = m > 1 ? k * len : 0;", ['t_count_filters']),
  ('e24_error_of_the_sample_lost', 'mosaic_stream.h', "S->vrel = S->vest && S->gen != SRC_PICKS && v > 0 ? (double)sqrtl(v) : 0;", "S->vrel = 0;", ['t_count_filters']),

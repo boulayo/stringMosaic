@@ -10,6 +10,7 @@
 #include <ctype.h>
 #include <math.h>
 #include <time.h>
+#include <stdatomic.h>
 #include <limits.h>
 #include <sys/stat.h>
 #ifdef _WIN32
@@ -19,6 +20,7 @@
 #endif
 #include "mosaic_sys.h"
 #include "mosaic_unicode.h"
+#include "mosaic_mem.h"
 #include "mosaic_util.h"
 #include "stringmosaic_hash.h"
 #include "stringmosaic.h"
@@ -36,6 +38,7 @@
 #include "mosaic_pieceexpr.h"
 #include "mosaic_onefn.h"
 #include "mosaic_steps.h"
+#include "mosaic_strings.h"
 #include "mosaic_sets.h"
 #include "mosaic_text.h"
 #include "mosaic_plan.h"
@@ -61,7 +64,6 @@
 #include "mosaic_countf.h"
 #include "mosaic_device_cl.h"
 #include "mosaic_device.h"
-#include "mosaic_free.h"
 #include "mosaic_api.h"
 #ifdef MOSAIC_TESTING
 #include "mosaic_pdump.h"                     /* the tools of the tests: only in the tool stringmosaic */

@@ -7,7 +7,7 @@
 import os, re, shutil, subprocess, sys, tempfile
 if not sys.platform.startswith('linux'): print('SKIP: the object file is read as ELF, the module built and its examples run as on Linux'); sys.exit(0)
 HERE = os.path.dirname(os.path.abspath(__file__)); SRC = os.path.dirname(HERE)
-ALLOW = {'mosaic_tls_cur'}      # the context in use by a thread (mosaic_internal.h): read only when the memory runs out, to send the message through that context
+ALLOW = {'mosaic_tls_cur'}      # the context in use by a thread (mosaic_internal.h): whose memory it is, and to whom to say that it ran out
 d = tempfile.mkdtemp(prefix='nostato_'); o = os.path.join(d, 'stringmosaic.o')
 for opt in ('-O0', '-O2'):
     c = subprocess.run(['cc', opt, '-std=gnu11', '-c', '-o', o, os.path.join(SRC, 'src', 'stringmosaic.c'), '-I' + os.path.join(SRC, 'include')], capture_output=True, text=True)
