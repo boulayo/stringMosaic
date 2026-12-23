@@ -1,6 +1,6 @@
 # Da fare su StringMosaic
 
-Aggiornato al 2026-12-23 · versione 0.18.0 · ramo `language-review` (questo file esiste solo qui).
+Aggiornato al 2026-12-23 · versione 0.18.0 · ramo `language-review`. Questo file esiste solo su questo ramo: `main` ha la 0.18.0 senza i file di lavoro.
 
 - § 1: che cosa devi decidere tu.
 - § 2: il lavoro già deciso che resta da fare.
@@ -13,40 +13,82 @@ I numeri sono misurati sulla macchina dove lavoro io (4 core) o contati sul codi
 
 ## 1. Da decidere
 
-Niente: tutte le voci sono decise. Le ultime due, VL4 e VL5, le hai decise con le misure sulla tua scheda (§ 3, «La scheda grafica»).
+Sono piccole cose emerse dall'ultima rilettura. Nessuna blocca la 0.18.0; per decidere basta rispondere con i codici.
+
+| voce | in breve | raccomando |
+|---|---|---|
+| **M1** | nel riepilogo il pool di un pick compare come `off` | scrivere a che cosa serve |
+| **M2** | con un pezzo solo la coda non compare nella spiegazione di una candidata | mostrarla |
+| **M3** | un componente scritto due volte compare come `ingredient of (a)` | scrivere il nome del cross |
+| **M4** | `--dump` mostra anche gli insiemi nascosti | nasconderli |
+| **M5** | 18 mutazioni commentate come «STALE» in `tests/mut_sets.py` | toglierle |
+
+**M1.** Con `[deck] {A, K, Q, J}` e `[hand] pick 2 from deck` il riepilogo scrive `deck 4 off`, la stessa parola di un insieme spento con `!`.
+Succede anche a un insieme usato solo dopo `sep` o `tail`. Per i componenti di un cross dice già a che cosa servono (`ingredient of c`):
+raccomando lo stesso, `pool of hand` e `sep of hand`.
+
+**M2.** `mosaic_explain` dice come è fatta una candidata. Con `[a] {x, y}`, `[candidate] cross(a)` e `tail {"!", "?"}`, per `x!` dice `pieces: a = "x"`:
+la coda manca. Con due pezzi c'è (`…; separator "-"; tail "!"`). Raccomando di mostrarla sempre.
+
+**M3.** Con `[a] {x, y}` e `[k] cross(a, a)` il riepilogo scrive `a 2 ingredient of (a)` invece di `ingredient of k`.
+
+**M4.** Un insieme scritto tra parentesi, come `(a union b)`, ha in memoria un posto senza nome. Il riepilogo non lo mostra; `--dump` sì, come `[<1>]`.
+
+**M5.** Sono mutazioni di codice che non esiste più (per esempio le clausole di `[@rules]`), lasciate come promemoria. Lo script che le prova le salta.
+Raccomando di toglierle: le parti di oggi hanno già le loro.
+
+M1, M2 e M3 c'erano già nella 0.17.1.
 
 ---
 
 ## 2. Da fare
 
-1. **Unire il ramo** e mettere il tag `v0.18.0`. I tag li crei tu: da qui il push dei tag è rifiutato.
-   Prima, se vuoi, restano due prove facoltative con il pacchetto `prove_pc.zip`:
-   - `python prova_cpu.py FILE.txt …`: i **tuoi** file di insiemi danno le stesse candidate con la versione vecchia e con la nuova?
-   - `python stringMosaic\tests\run_tests.py --tool sm_dopo.exe`: le prove del modulo passano anche sul tuo processore? Alcuni minuti.
-2. **Il programma che usa il modulo,** quando prenderà la 0.18.0:
-   - **VL4 e VL5, la parte del programma** (decise): sono le due modifiche `vl4_programma.patch` e `vl5_programma.patch` dentro `prove_pc.zip`. **Tieni quel file:** le modifiche sono solo lì.
-     Toccano solo la parte del programma che parla con la scheda. Senza la prima il programma non si compila con questo modulo, perché un ordine per la scheda ora è di 22 numeri invece di 20 e
-     `mosaic_device_task` ha due argomenti in più. Va rigenerato anche il kernel CUDA già compilato (`tools/gen_ptx.py --nvrtc`);
-   - **i file degli insiemi** si riscrivono con `python3 tools/convert_sets.py --in-place FILE` (l'originale resta in `FILE.old`); quello che non sa
-     riscrivere, o che conviene guardare, lo dice;
-   - **le ricerche salvate** ripartono da capo: la firma è cambiata (`SG_MODEL` 12);
-   - **le prove da aggiornare** sono quelle che aspettano `boundaries = …` (SL29), «text file not found» (BG10c), «min > max» per i numeri calcolati (SL5),
-     un insieme spento con un pick (BG5), `about N` e `fewer than N` nel conteggio (BG6), `--count --quiet` (BG10e), e ogni file scritto nella lingua
-     vecchia;
-   - **chi calcola da sé i passi di `[@renders]`** (per esempio sulla scheda) deve accettare 0 e numeri negativi in `ROTATE`, `LEFT` e `RIGHT`, 0 in `PAD`,
-     `REPEAT` e `INTERLEAVE`, e togliere anche le tabulazioni in `TRIM`;
-   - **`n` nelle condizioni** è `pieces` (RG1), anche nei messaggi di `sep … at`; un componente di nome `len` o `bytes` è `[len]` o `[bytes]`;
-   - **il testo di `pad` e `interleave`** va tra virgolette (RG3), anche in `[@renders]`;
-   - **`only_set`** mostra un insieme come se fosse l'ultimo del file;
-   - **per i file** conviene chiamare `mosaic_compose_unit` per ogni unità: `mosaic_compose_piece` funziona ancora, ma va una riga alla volta;
-   - **`--parse-dump`, `--parse-ast` e il corpus** non esistono più (TG4): vanno tolte le prove che li usano, e `-DMOSAIC_TESTING` dalla compilazione.
-3. **EF6 · Le candidate a blocchi per il programma.** Oggi il programma riceve una chiamata per candidata (8 ns) o righe di testo da rileggere (23 ns).
+1. **Il tag `v0.18.0` su `main`.** Lo crei tu: da qui il push dei tag è rifiutato. La guida d'integrazione lo nomina già, per chi usa `FetchContent`.
+
+       git fetch origin
+       git tag v0.18.0 origin/main
+       git push origin v0.18.0
+
+2. **EF6 · Le candidate a blocchi per il programma.** Oggi il programma riceve una chiamata per candidata (8 ns) o righe di testo da rileggere (23 ns).
    Un blocco binario con le lunghezze accanto gli eviterebbe la copia e permetterebbe di calcolare gli hash a gruppi. Dal 30 al 35% in meno dal lato del
    programma (stima). Si fa quando si lavora sul programma: senza, non si può misurare.
+
+Il programma che usa il modulo è già alla 0.18.0, con VL4 e VL5: il suo elenco è nel suo `DA_FARE.md`.
 
 ---
 
 ## 3. Fatto
+
+### La rilettura prima di unire in `main`
+
+Due lettori che non conoscevano il progetto hanno riletto le guide, gli esempi e i README provando ogni comando; le prove del programma, riscritte
+per il linguaggio nuovo, hanno fatto il resto. Sono usciti cinque difetti della 0.18.0, tutti corretti con la loro prova e la loro mutazione:
+
+- **Un testo lungo stampato fuori dal modulo faceva cadere il programma.** `mosaic_print_text` chiedeva la memoria al contesto in uso, e un programma
+  la chiama anche quando non ce n'è nessuno. Bastava un testo di più di 256 byte. Veniva da CO2.
+- **`--dump`, `--explain` e la firma del contenuto cadevano su un'unione letta a parti,** come `[w] a union b reverse` con `a` in un file: leggevano come
+  elementi una lista che non ne aveva. Ora l'unione ha lo stesso segnaposto di un file. Veniva da CO1.
+- **Con la traccia degli hash l'ordine di un file cambiava.** Un programma può chiedere di ricordare da quale stringa viene ogni hash
+  (`MOSAIC_TRACE_HASHES`); con quella richiesta i pezzi di un file si percorrevano uno alla volta, e le candidate uscivano in un ordine diverso da
+  quello della guida. Ora succede solo se il file ha davvero una funzione di hash. Veniva da EF8.
+- **Il piano di memoria salvato** si riconosceva dai byte del file, la firma dal suo testo senza commenti: cambiando solo un commento la ricerca
+  riprendeva, ma il piano veniva scartato con una nota. Ora leggono lo stesso testo.
+- **`--help` diceva «3 = out of memory»;** il codice di uscita è 1.
+
+In più:
+- un messaggio dei pick era di 145 colonne e ora sta nelle 128;
+- la prova di Unicode si salta da sola, e lo dice, con un Python che non è il 3.13 (prima falliva);
+- una prova cercava la scritta `ERRORE FATALE`, che nessun programma stampa più: quel controllo non scattava mai;
+- tre prove ora girano anche su un programma che usa il modulo, senza dare per scontato lo strumento.
+
+**Tutto in inglese:** `README.it.md` non c'è più, e le parole italiane usate come dati (`casa`, `Città`, `aiuola`, `perché`, `ciao`) sono parole inglesi
+che provano le stesse cose. Le 87 mutazioni che dipendevano da quelle prove sono ancora tutte trovate.
+
+**Le guide.** Corretti i punti che non erano più veri: il testo di `pad`, che cosa va tra virgolette, dove punta un messaggio, due regole della
+grammatica. Tolti i dettagli interni; i passi lunghi sono divisi. La guida per chi scrive un programma nomina ogni funzione, tipo e campo delle
+intestazioni pubbliche.
+
+**`main`** ha la stessa storia di questo ramo senza `DA_FARE.md` e senza `tools/count_statements.py`: 42 commit invece di 64.
 
 ### Il linguaggio (0.18.0)
 
@@ -226,7 +268,7 @@ scheda. L'unica cosa strana che ho visto è di qui: pocl, la libreria che su que
 
 ### Il codice
 
-Dall'inizio delle due revisioni: **da 13 642 a 11 891 istruzioni (−13%), da 12 446 a 11 104 righe.** Questa seconda parte:
+Dall'inizio delle due revisioni: **da 13 642 a 11 885 istruzioni (−13%), da 12 446 a 11 102 righe.** Questa seconda parte:
 
 | voce | che cosa | istruzioni |
 |---|---|---|
@@ -239,11 +281,12 @@ Dall'inizio delle due revisioni: **da 13 642 a 11 891 istruzioni (−13%), da 12
 | le liste scritte subito nella tabella (CO1) | | −9 |
 | **RG5** | `matches` legge le sequenze con la funzione degli altri testi | +4 |
 | **VL4** | gli ordini per la scheda con un insieme intero (la parte del modulo) | +37 |
+| la rilettura prima di unire in `main` | | -6 |
 
 **TG4, che cosa ha cambiato.**
 - Le prove guardano quello che il modulo dà (candidate, conteggi, errori), non la sua struttura interna. Che bastino l'ho controllato con le mutazioni: si guasta apposta una riga del
   modulo e si guarda se una prova se ne accorge. Al primo giro ne
-  sfuggivano 7. Cinque mostravano prove mancanti, che ho aggiunto; due cadevano su controlli superflui, che ho tolto. Ora i guasti sono 302, e le prove li trovano tutti.
+  sfuggivano 7. Cinque mostravano prove mancanti, che ho aggiunto; due cadevano su controlli superflui, che ho tolto. Ora i guasti sono 307, e le prove li trovano tutti.
 - La **firma** di una ricerca salvata si calcola dal testo del file. Non contano i commenti, le righe vuote, gli a capo e gli spazi in fondo alle righe. Contano invece gli spazi in più **dentro** una
   riga, le parentesi superflue e le maiuscole: se li cambi, la ricerca riparte da capo. Gli spazi interni contano perché a volte cambiano il significato: `in {a-b}` è un elemento, `in {a - b}` un
   altro.
