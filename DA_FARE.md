@@ -16,39 +16,34 @@ Per decidere basta rispondere con i codici.
 
 | voce | in breve | istruzioni | raccomando |
 |---|---|---|---|
-| **RG1** | una parola del linguaggio è sempre quella parola; il tuo insieme si scrive `[n]` | −18 | sì |
+| **RG1** | anche `len` e `bytes` riservate, come `pieces` | −2 | sì |
 | **RG3** | `interleave` e `pad` prendono un insieme, come `insert` | +20 | sì |
 | **RG4** | una condizione vale 1 o 0 anche dentro un `case` | −2 | sì |
 | **VL4** | la scheda grafica scorre da sola l'insieme più grande | +40 | decidi dopo la tua misura |
 | **VL5** | un lancio porta alla scheda più unità di lavoro | 0 (circa 20 righe nel programma) | decidi dopo la tua misura |
 
-### RG1 · Un insieme che si chiama come una parola del linguaggio
+### RG1 · `len` e `bytes` riservate, come `pieces`
 
-Alcune parole hanno un significato nelle condizioni: `n` (quanti pezzi), `pos` (il posto), `len` (la lunghezza), e poi `idx`, `bytes`, `seg`, `spos`, `sn`, `nseg`.
-Niente vieta di chiamare così un insieme. Allora, in una condizione, `n` è il tuo insieme o il numero dei pezzi? Oggi dipende da dove lo scrivi.
+`pieces` ha preso il posto di `n` ed è riservata (§ 3). Restano otto parole che hanno un significato nelle condizioni e che un tuo insieme può avere come nome. Che cosa succede oggi se un insieme si
+chiama così:
 
-**In un `cross` vince il tuo insieme:**
+| parole | dentro un `pick` | nel `where` di un `cross` |
+|---|---|---|
+| `pos`, `idx`, `seg`, `spos`, `sn`, `nseg` | vince la parola; il tuo insieme è `[pos]` | lì la parola non esiste: `pos` è il tuo insieme |
+| `len`, `bytes` | **vince il tuo insieme** | **vince il tuo insieme** |
 
-    [n] {1, 2}
+La prima riga non è ambigua: dove la parola ha un significato, vince lei. La seconda sì: `len` è la lunghezza della stringa, ma se un componente si chiama `len` è quel componente. Con
+
+    [len] {1, 22}
     [a] {x, y}
-    [k] cross(n, a) where n = 2
+    [k] cross(len, a) where len = 2
 
-dà `2x 2y`: tiene le righe in cui il pezzo `n` è 2.
+oggi non esce niente, perché nessun elemento di `len` è 2.
 
-**In un `pick` vince la parola,** e il pool perde tutte le sue colonne, anche quelle con un nome normale:
+**La proposta:** `len` e `bytes` come `pieces`: scritte da sole sono sempre la lunghezza, e il tuo insieme si scrive `[len]`. L'esempio dà `1x 1y`, e `where [len] = 22` dà `22x 22y`.
+**Che cosa si perde:** un file con un componente di nome `len` cambia risultato senza un errore, finché non si scrivono le parentesi quadre; `convert_sets.py` le aggiungerebbe da solo.
 
-    [pos] {1, 2}
-    [seme] {c, q}
-    [k] pick 2 from cross(pos, seme) where count(seme = "c") = 2
-
-dà «'seme' is not a value (the pool has no columns: a component of the cross has the name of a position)». Con `[num]` al posto di `[pos]` funziona: `1c2c 2c1c`.
-
-**La regola proposta:** una parola scritta da sola è sempre quella del linguaggio; il tuo insieme si scrive tra parentesi quadre, `[n] = 2`. Vale ovunque.
-- Il secondo esempio funziona senza toccarlo.
-- Il primo cambia risultato: `n = 2` vuol dire «due pezzi», che è sempre vero, quindi dà anche `1x 1y`. Per avere `2x 2y` si scrive `[n] = 2`. Aggiungerei un avviso
-  quando un componente ha uno di quei nomi.
-
-**Raccomando: sì.** Una regola sola invece di due. Le 18 istruzioni in meno le ho misurate su una copia, prima delle ultime modifiche e senza l'avviso.
+**Raccomando: sì.** Resta una regola sola: dove una parola ha un significato, vince la parola. L'ho provata in una copia: 2 istruzioni in meno, e delle prove del linguaggio cambiano solo le due su un componente di nome `len`.
 
 ### RG3 · `interleave` e `pad` con un insieme
 
@@ -130,6 +125,7 @@ patch. VL4 tocca il modulo e il programma, VL5 solo il programma.
      vecchia;
    - **chi calcola da sé i passi di `[@renders]`** (per esempio sulla scheda) deve accettare 0 e numeri negativi in `ROTATE`, `LEFT` e `RIGHT`, 0 in `PAD`,
      `REPEAT` e `INTERLEAVE`, e togliere anche le tabulazioni in `TRIM`;
+   - **`n` nelle condizioni** è `pieces` (RG1), anche nei messaggi di `sep … at`;
    - **`only_set`** mostra un insieme come se fosse l'ultimo del file;
    - **per i file** conviene chiamare `mosaic_compose_unit` per ogni unità: `mosaic_compose_piece` funziona ancora, ma va una riga alla volta;
    - **`--parse-dump`, `--parse-ast` e il corpus** non esistono più (TG4): vanno tolte le prove che li usano, e `-DMOSAIC_TESTING` dalla compilazione.
@@ -159,6 +155,7 @@ La regola è una: **`[nome] SORGENTE passo passo …`**, su quante righe si vuol
 | SL18 | in un pick, una condizione sui pezzi pescati e una sulla stringa si uniscono anche con `or` (dopo una funzione solo con `and`: § 4) |
 | SL2, G2 | un `cross` si comporta allo stesso modo ovunque, e tiene le sue colonne anche come pool di un pick |
 | TG3 | il risultato di un `case` è un numero o un testo **tra virgolette** (sotto) |
+| RG1 | il numero dei pezzi si scrive `pieces` invece di `n`, ed è una parola riservata (sotto) |
 | RG2 | in un pick, `in {…}` accetta anche elementi che il pool non ha: semplicemente non ci sono mai |
 
 `extract` e `drop`, con le parole `cane` e `aiuola`:
@@ -179,6 +176,16 @@ La regola è una: **`[nome] SORGENTE passo passo …`**, su quante righe si vuol
       where count(case seme when {c, q} then "rosso" else "nero" end = "rosso") = 1
 
 Una parola senza virgolette è sempre il nome di qualcosa, quindi `then rosso` è un errore chiaro: «'rosso' is not a column, a set or an object of the pool».
+
+**RG1, `pieces`.** È quanti pezzi ci sono: i componenti presenti in un `cross` (`where pieces = 2`), gli oggetti di un pick, i pezzi di una parola (`extract(pos = pieces)` è l'ultimo).
+Scritta da sola è sempre quel numero; un tuo insieme con quel nome si scrive `[pieces]`. `n` torna un nome qualsiasi:
+
+    [n] {1, 2}
+    [a] {x, y}
+    [k] pick 2 from cross(n, a) where count(n = 1) = 2
+
+dà `1x1y 1y1x`; prima non dava niente, perché `n` era il numero dei pezzi. Se `n` resta al posto di `pieces`, l'errore è «'n' is not a value». `convert_sets.py` la riscrive da solo: su 747 file con `n`
+in una condizione gli esiti sono gli stessi di prima. In più, il pool di un pick tiene le sue colonne anche se un componente si chiama `pos`, `idx` o `seg` (`[pos] = 1`); prima le perdeva tutte.
 
 **RG2, l'esempio.** Con `[p] {a, b, c}`, `pick 2 from p where count(in {a, e, i, o, u}) = 1` dà `ab ac ba ca`; prima era un errore, perché `e` non è nel pool. In cambio, un errore di battitura in
 quella lista non è più segnalato.
@@ -233,7 +240,7 @@ tagliano anche sui pezzi mobili, quindi valgono i thread, la ripresa e più macc
 
 ### Il codice
 
-Dall'inizio delle due revisioni: **da 13 642 a 11 866 istruzioni (−13%), da 12 446 a 11 079 righe.** Questa seconda parte:
+Dall'inizio delle due revisioni: **da 13 642 a 11 861 istruzioni (−13%), da 12 446 a 11 077 righe.** Questa seconda parte:
 
 | voce | che cosa | istruzioni |
 |---|---|---|
@@ -241,11 +248,12 @@ Dall'inizio delle due revisioni: **da 13 642 a 11 866 istruzioni (−13%), da 12
 | **TG4** | via la stampa interna usata solo dalle prove | −852 |
 | **VL1, VL2, VL3, RG2, TG3, DF1, DF2** | insieme | +18 |
 | la correzione di CO2 (sotto) | | −19 |
+| **RG1** | `pieces` riservata, un controllo in meno sui nomi | −5 |
 
 **TG4, che cosa ha cambiato.**
 - Le prove guardano quello che il modulo dà (candidate, conteggi, errori), non la sua struttura interna. Che bastino l'ho controllato con le mutazioni: si guasta apposta una riga del
-  modulo e si guarda se una prova se ne accorge. Sono 289 guasti: al primo giro
-  ne sfuggivano 7. Cinque mostravano prove mancanti, che ho aggiunto; due cadevano su controlli superflui, che ho tolto. Ora li trovano tutti e 289.
+  modulo e si guarda se una prova se ne accorge. Al primo giro ne
+  sfuggivano 7. Cinque mostravano prove mancanti, che ho aggiunto; due cadevano su controlli superflui, che ho tolto. Ora i guasti sono 292, e le prove li trovano tutti.
 - La **firma** di una ricerca salvata si calcola dal testo del file. Non contano i commenti, le righe vuote, gli a capo e gli spazi in fondo alle righe. Contano invece gli spazi in più **dentro** una
   riga, le parentesi superflue e le maiuscole: se li cambi, la ricerca riparte da capo. Gli spazi interni contano perché a volte cambiano il significato: `in {a-b}` è un elemento, `in {a - b}` un
   altro.

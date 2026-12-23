@@ -3,7 +3,7 @@
  * Part of the engine of the picks: stringmosaic.c includes it before mosaic_pickengine.h (see there), and it is not a header of its own. */
 
 /* ---------------------------------------------------------------------------------------------------- context of a position */
-static const int PE_CTXKW[] = { LXK_POS, 0, LXK_N, LXK_SEG, LXK_SPOS, LXK_NSEG, LXK_SN, LXK_IDX };     /* the position from the end is n - pos + 1: no name of its own (the entry keeps the CV_ numbering: first(P) and last(P) use it) */
+static const int PE_CTXKW[] = { LXK_POS, 0, LXK_PIECES, LXK_SEG, LXK_SPOS, LXK_NSEG, LXK_SN, LXK_IDX };     /* the position from the end is pieces - pos + 1: no name of its own (the entry keeps the CV_ numbering: first(P) and last(P) use it) */
 
 /* ---------------------------------------------------------------------------------------------------- expressions */
 /* the numeric properties of the TEXT of an object (always available, unless there is an attribute/rank with the same name) and the predicates on strings */
@@ -12,7 +12,6 @@ static const int PE_SPKW[] = { LXK_LEN, LXK_BYTES };
 /* the fingerprint of the pools and the picks (part of the signature of the sets: mosaic_sig.h): the texts that define them, one after the other */
 static int pe_find_attr(const PePool *D, const char *n) { for (int a = 0; a < D->na; a++) if (name_eq(D->at[a].name, n)) return a; return -1; }     /* a column: a name, in any case */
 static int pe_find_val(const PeAttr *A, const char *v) { for (int i = 0; i < A->nv; i++) if (!strcmp(A->val[i], v)) return i; return -1; }         /* a value: an element, its case counts */
-static int pe_find_ctx(const char *w) { int k = lx_kw_exact(w); for (int i = 0; k && i < (int)(sizeof PE_CTXKW / sizeof PE_CTXKW[0]); i++) if (PE_CTXKW[i] == k) return i; return -1; }
 
 static XN *pe_new(int kind, int type) { XN *n = (XN *)xcalloc(1, sizeof *n); n->kind = kind; n->type = type; return n; }
 static XN *pe_num_node(long long v) { XN *n = pe_new(X_NUM, T_N); n->num = v; return n; }
@@ -20,7 +19,7 @@ static XN *pe_bin(int kind, int type, XN *a, XN *b) { XN *n = pe_new(kind, type)
 static XN *pe_neg(XN *n, int neg) { if (!neg) return n; XN *w = pe_new(X_NOT, T_B); w->a = n; return w; }               /* not n, when neg */
 static XN *pe_set_node(int who) { XN *n = pe_new(X_SET, T_B); n->who = who; n->set = (TSet *)xcalloc(1, sizeof(TSet)); return n; }     /* X_SET: the object is one of a set of types */
 /* the words of the language and the names of the user do not care about case, the elements (values, objects) do; a name or an element written like a word wins (a value 'N' stays
- * the value, not the count n) */
+ * the value) */
 /* the item of the pool with this name, -1 if none (the names of the items are distinct) */
 static int pe_item_find(const PePool *D0, const char *w) { PePool *D = (PePool *)D0; for (int t = D->ix.n; t < D->nt; t++) pkh_put(&D->ix, D->name0[t], t); return pkh_get(&D->ix, w); }      /* (its index: made at the first question, D->ix emptied when the names change) */
 static int pe_cmp_ll(const void *a, const void *b) { long long x = *(const long long *)a, y = *(const long long *)b; return x < y ? -1 : (x > y); }

@@ -18,7 +18,7 @@ PROBLEMS = [
  ('combinations, two spades and a pair of values', pick(['ascending(idx, strict)', 'count(suit = "s") >= 2', 'groups(value, 2) >= 1'])),
  ('arrangements with a bounded sum', pick(['sum(%s) <= 9' % POINTS], size=4)),
  ('arrangements, a flush', pick(['count(distinct suit) = 1'], size=4)),
- ('two ordered groups of three', pick(['ascending(idx, segment)', 'count(value = "K") >= 1'], size=6, extra='  sep {" / "} at n = 6 and pos = 3\n')),
+ ('two ordered groups of three', pick(['ascending(idx, segment)', 'count(value = "K") >= 1'], size=6, extra='  sep {" / "} at pieces = 6 and pos = 3\n')),
  ('with replacement, bounded copies', pick(['count(value = "A") <= 2', 'count(suit = "s") >= 1'], size=4, repl='true')),
  ('a pattern', pick(['pattern((value = "K") . . (suit = "s")+)'], size=5)),
  ('an exact sum', pick(['sum(%s) = 11' % POINTS], size=3)),
@@ -50,13 +50,13 @@ for name, text, exact in (('10 cards of 52 with 4 conditions and 3-4-3 groups', 
           dev <= max(0.15, 3 * err) and (err <= 0.30) == ('UNRELIABLE' not in es.stderr), (exact, est, err, es.stderr[-200:]))
 # the rules cut only at the end: the program says the estimate is unreliable (the pairs of the same value in two groups, with 13 conditions that look at the whole pick, are such a case)
 vals = ['A', 'K', 'Q', 'J', '10', '9', '8', '7', '6', '5', '4', '3', '2']
-hard = '[suit] {h, d, c, s}\n[value] {%s}\n[h] pick 14 from cross(value, suit)\n  sep {" "}\n  sep {" / "} at n = 14 and pos %% 2 = 0\n  where ascending(idx)\n%s' % (', '.join(vals), ''.join('  where count(value = "%s") in {0, 2, 4}\n' % v for v in vals))
+hard = '[suit] {h, d, c, s}\n[value] {%s}\n[h] pick 14 from cross(value, suit)\n  sep {" "}\n  sep {" / "} at pieces = 14 and pos %% 2 = 0\n  where ascending(idx)\n%s' % (', '.join(vals), ''.join('  where count(value = "%s") in {0, 2, 4}\n' % v for v in vals))
 r = run(hard)
 check('rules that cut only at the end: declared unreliable (or accurate)', 'UNRELIABLE ESTIMATE' in r.stderr or re.search(r'error about [0-9]+%', r.stderr) is not None, r.stderr[-400:])
 check('the count of that case finishes in reasonable time', r.returncode == 0)
 # long picks (more than 32 objects: the stratified estimate). A plan whose first positions allow nothing has no leaves: an exact zero, not a crash (division by zero); the error declared
 # comes from the variance of the probes: a rule that few random paths satisfy is declared unreliable, or is within three times its error
-LONG = '[p] {a, b}\n[x] pick {33, 34} from p with replacement\n  where n = 33 or count(pos = 1 and idx = 1) + count(pos = 1 and idx = 2) = 0\n'
+LONG = '[p] {a, b}\n[x] pick {33, 34} from p with replacement\n  where pieces = 33 or count(pos = 1 and idx = 1) + count(pos = 1 and idx = 2) = 0\n'
 r = run(LONG)
 m = re.search(r'^candidates: (?:about |fewer than )?(\d+)', r.stdout, re.M)
 check('a long pick with a plan that has no leaves: 2^33 candidates, no crash', r.returncode == 0 and m and int(m.group(1)) == 2 ** 33, (r.returncode, r.stdout[-100:], r.stderr[-300:]))

@@ -36,7 +36,7 @@ def make(rng):
     if rng.random() < 0.2: lines += '  directions both\n'
     for step in range(rng.randint(0, 3)):
         if rng.random() < 0.25: lines += '  ' + rng.choice(['uppercase', 'reverse', 'left(3)', 'remove(1)', 'reverse only', 'uppercase only']) + '\n'; continue
-        atoms = ['len > %d' % rng.randint(1, 5), 'len <= %d' % rng.randint(2, 7), 'n = %d' % rng.randint(1, 3), 'sep = "-"', 'tail = "!"', 'like "x%"']
+        atoms = ['len > %d' % rng.randint(1, 5), 'len <= %d' % rng.randint(2, 7), 'pieces = %d' % rng.randint(1, 3), 'sep = "-"', 'tail = "!"', 'like "x%"']
         for c in cols: atoms += ['%s = "x"' % c, '%s != "y"' % c, '%s like "%%y"' % c, 'len(%s) = 1' % c]
         if len(cols) > 1: atoms.append('%s != %s' % (cols[0], cols[1]))
         cond = rng.choice(atoms)

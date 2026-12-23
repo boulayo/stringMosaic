@@ -80,7 +80,7 @@ CONDS = {'like "a%"': lambda w: w.startswith('a'), 'like "ab%"': lambda w: w.sta
          'bytes <= 4': lambda w: len(w.encode()) <= 4, 'bytes >= 4': lambda w: len(w.encode()) >= 4, 'count(in {1, 2}) = 1': lambda w: sum(c in '12' for c in w) == 1,
          'count(in {a, b}) >= 2': lambda w: sum(c in 'ab' for c in w) >= 2, 'not like "%a"': lambda w: not w.endswith('a')}
 def q(s): return '"' + s.replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n') + '"'      # in quotes: the spaces at the ends count
-CUTS = {'pos = 1': lambda p, n: p == 1, 'pos = n - 1': lambda p, n: p == n - 1, 'pos % 2 = 0': lambda p, n: p % 2 == 0, 'n = 3 and pos = 2': lambda p, n: n == 3 and p == 2,
+CUTS = {'pos = 1': lambda p, n: p == 1, 'pos = pieces - 1': lambda p, n: p == n - 1, 'pos % 2 = 0': lambda p, n: p % 2 == 0, 'pieces = 3 and pos = 2': lambda p, n: n == 3 and p == 2,
         'pos in {1, 3}': lambda p, n: p in (1, 3), 'pos = 9': lambda p, n: p == 9}
 def text_of(sets, seps, tails, window, one_dir=False, stream=-1, cuts=(), atseps=('',), conds=()):
     t = ''

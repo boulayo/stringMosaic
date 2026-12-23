@@ -194,7 +194,7 @@ same('L47-b: under a cross that another set uses the line holds after the functi
 same('L47-b: the example of the decision, used by another set', '[a] {x, y}\n[b] {y, z}\n[c] cross(a, b) uppercase\n  where like "x%"\n[d] cross(c, {!})\n', ['xy!', 'xz!'])
 same('L47-b: the same as the candidate', '[a] {x, y}\n[b] {y, z}\n[c] cross(a, b) uppercase\n  where like "x%"\n', ['xy', 'xz'])
 same('L47-b: a where(...) right after the cross holds there, a line after the functions', '[a] {x, y}\n[b] {y, z}\n[c] cross(a, b) where(a = "x") uppercase\n  where like "X%"\n[d] cross(c, {!})\n', ['XY!', 'XZ!'])
-same('L47-b: a line after the functions names a column (the piece, before them)', '[a] {x, y}\n[b] {y, z}\n[c] cross(a, b) uppercase\n  where b = "y" and n = 2\n[d] cross(c, {!})\n', ['xy!', 'yy!', 'XY!', 'YY!'])
+same('L47-b: a line after the functions names a column (the piece, before them)', '[a] {x, y}\n[b] {y, z}\n[c] cross(a, b) uppercase\n  where b = "y" and pieces = 2\n[d] cross(c, {!})\n', ['xy!', 'yy!', 'XY!', 'YY!'])
 same('L47-b: with functions, a line that names a column and the whole text: as in the candidate (CD1)', '[a] {x}\n[b] {1}\n[c] cross(a, b) uppercase\n  where b = "1" or len > 3\n[d] cross(c, {!})\n', ['x1!', 'X1!'])
 same('SL18: a column or the whole text, before the functions', '[a] {x, yy}\n[b] {1, 23}\n[c] cross(a, b) where(b = "1" or len > 3) uppercase\n', ['x1', 'X1', 'yy1', 'YY1', 'yy23', 'YY23'])
 err('L57: a line that starts with sep under a list is a clause, which a list does not take', '[x] {ab}\n  sep {-}\n', 'line 2, column 3: syntax error')
@@ -316,17 +316,17 @@ same('L60: a function of the numbers on the properties of a pair', DK9 % 'count(
      ['AhKhQh', 'AhKhQd', 'AhKdQh', 'AhKdQd', 'AdKhQh', 'AdKhQd', 'AdKdQh', 'AdKdQd'])
 same('L9: near, any and the words of the pairs are names now', '[near] {n}\n[any] {y}\n[count_pairs] cross(near, any)\n', ['ny'])
 # ---- L38: n in the where of a cross is the number of its components present (of the pieces in a candidate), as in sep ... at
-same('L38: permute of three optional sets, n = 2', '[a] {a}\n[b] {b}\n[c] {c}\n[p] permute(a?, b?, c?)\n  where n = 2\n', ['ab', 'ba', 'ac', 'ca', 'bc', 'cb'])
-same('L38: n with the conditions on the pieces and on the text', '[a] {a}\n[b] {b, bb}\n[c] {c}\n[p] cross(a?, b?, c?)\n  sep {-}\n  where n >= 2 and b != "bb" and len < 5\n', ['a-b', 'a-c', 'b-c'])
-same('L38: n in the where of the header of a cross', '[a] {a}\n[b] {b, bb}\n[p] cross(a?, b?) where(n = 1)\n', ['a', 'b', 'bb'])
-same('L38: n under a cross that another cross uses (its concatenations)', '[a] {a}\n[b] {b}\n[c] {c}\n[p] permute(a?, b?, c?)\n  where n = 2\n[d] cross(p, {!})\n', ['ab!', 'ba!', 'ac!', 'ca!', 'bc!', 'cb!'])
-r = run(['--sets', w('nf.txt', '[a] {a}\n[b] {b}\n[c] {c}\n[p] permute(a?, b?, c?)\n  where n = 2\n[d] cross(p, {!})\n'), '--list', '100', '--quiet', '--ram-budget', '0.000001'])
-check('L38: n under a cross generated on the fly', r.returncode == 0 and sorted(r.stdout.split()) == ['ab!', 'ac!', 'ba!', 'bc!', 'ca!', 'cb!'], (r.returncode, r.stderr[-300:], r.stdout[:200]))
-same('L38: n = 0, the empty text', '[a] {a}\n[b] {b}\n[p] cross(a?, b?)\n  where n = 0\n', [''])
-r = run(['--sets', w('n.txt', '[a] {a}\n[b] {b}\n[c] {c}\n[p] cross(a?, b?, c?)\n  sep {"", -}\n  where n = 2\n'), '--count'])
+same('L38: permute of three optional sets, pieces = 2', '[a] {a}\n[b] {b}\n[c] {c}\n[p] permute(a?, b?, c?)\n  where pieces = 2\n', ['ab', 'ba', 'ac', 'ca', 'bc', 'cb'])
+same('L38: pieces with the conditions on the pieces and on the text', '[a] {a}\n[b] {b, bb}\n[c] {c}\n[p] cross(a?, b?, c?)\n  sep {-}\n  where pieces >= 2 and b != "bb" and len < 5\n', ['a-b', 'a-c', 'b-c'])
+same('L38: pieces in the where of the header of a cross', '[a] {a}\n[b] {b, bb}\n[p] cross(a?, b?) where(pieces = 1)\n', ['a', 'b', 'bb'])
+same('L38: pieces under a cross that another cross uses (its concatenations)', '[a] {a}\n[b] {b}\n[c] {c}\n[p] permute(a?, b?, c?)\n  where pieces = 2\n[d] cross(p, {!})\n', ['ab!', 'ba!', 'ac!', 'ca!', 'bc!', 'cb!'])
+r = run(['--sets', w('nf.txt', '[a] {a}\n[b] {b}\n[c] {c}\n[p] permute(a?, b?, c?)\n  where pieces = 2\n[d] cross(p, {!})\n'), '--list', '100', '--quiet', '--ram-budget', '0.000001'])
+check('L38: pieces under a cross generated on the fly', r.returncode == 0 and sorted(r.stdout.split()) == ['ab!', 'ac!', 'ba!', 'bc!', 'ca!', 'cb!'], (r.returncode, r.stderr[-300:], r.stdout[:200]))
+same('L38: pieces = 0, the empty text', '[a] {a}\n[b] {b}\n[p] cross(a?, b?)\n  where pieces = 0\n', [''])
+r = run(['--sets', w('n.txt', '[a] {a}\n[b] {b}\n[c] {c}\n[p] cross(a?, b?, c?)\n  sep {"", -}\n  where pieces = 2\n'), '--count'])
 check('L38: --count of n = 2: the 6 candidates after the conditions, 12 before', re.search(r'^candidates: 6$', r.stdout, re.M) and '12 before' in r.stderr, (r.stdout, r.stderr[-200:]))
-same('SL18: n and the text in one condition', '[a] {a, bb}\n[p] cross(a?, a?)\n  where n = 1 or len = 2\n[q] cross(p, {!})\n', ['a!', 'bb!', 'aa!'])
-err('L38: n in the where of a list', '[a] {a, bb} where(n = 1)\n', 'the condition can use only the text properties and predicates')
+same('SL18: pieces and the text in one condition', '[a] {a, bb}\n[p] cross(a?, a?)\n  where pieces = 1 or len = 2\n[q] cross(p, {!})\n', ['a!', 'bb!', 'aa!'])
+err('L38: pieces in the where of a list', '[a] {a, bb} where(pieces = 1)\n', 'the condition can use only the text properties and predicates')
 # ---- L22: sep NAME uses the elements of a declared set; the text of a word is written in a list
 same('L22: sep NAME under a cross: the elements of the set', '[s] {"-", "_"}\n[l] {a, b}\n[w] cross(l, l)\n  sep s\n', ['a-a', 'a-b', 'b-a', 'b-b', 'a_a', 'a_b', 'b_a', 'b_b'])
 same('L22: the set of separators is an ingredient: it is not a candidate on its own', '[s] {"-"}\n[l] {a}\n[w] cross(l, l)\n  sep s\n', ['a-a'])
@@ -342,8 +342,8 @@ same('S15: sep NAME at COND with a set of two elements: each one is tried, as un
 same('S15: several sep ... at lines under a cross are alternative layouts, as under a pick', '[a] {x}\n[w] cross(a, a, a, a)\n  sep {-}\n  sep {/} at pos = 1\n  sep {/} at pos = 3\n', ['x/x-x-x', 'x-x-x/x'])
 same('S15: the same lines under a pick', '[a] {x}\n[w] pick 4 from a with replacement\n  sep {-}\n  sep {/} at pos = 1\n  sep {/} at pos = 3\n', ['x/x-x-x', 'x-x-x/x'])
 same('S15: a list after sep with at under a cross', '[a] {x}\n[w] cross(a, a, a)\n  sep {"/", "+"} at pos = 1\n', ['x/xx', 'x+xx'])
-same('S15: a layout that holds at no joint is no alternative, unless none holds (the rule of the picks)', '[a] {x}\n[w] cross(a, a?, a)\n  sep {-}\n  sep {/} at pos = 1\n  sep {/} at n = 3 and pos = 2\n', ['x/x', 'x/x-x', 'x-x/x'])
-same('S15: the same with a pick of 2 or 3', '[a] {x}\n[w] pick {2, 3} from a with replacement\n  sep {-}\n  sep {/} at pos = 1\n  sep {/} at n = 3 and pos = 2\n', ['x/x', 'x/x-x', 'x-x/x'])
+same('S15: a layout that holds at no joint is no alternative, unless none holds (the rule of the picks)', '[a] {x}\n[w] cross(a, a?, a)\n  sep {-}\n  sep {/} at pos = 1\n  sep {/} at pieces = 3 and pos = 2\n', ['x/x', 'x/x-x', 'x-x/x'])
+same('S15: the same with a pick of 2 or 3', '[a] {x}\n[w] pick {2, 3} from a with replacement\n  sep {-}\n  sep {/} at pos = 1\n  sep {/} at pieces = 3 and pos = 2\n', ['x/x', 'x/x-x', 'x-x/x'])
 err('S15: the sep ... at lines of a cross have the same separators, as under a pick', '[a] {x}\n[w] cross(a, a, a)\n  sep {-}\n  sep {/} at pos = 1\n  sep {+} at pos = 2\n', "the 'sep ... at' lines have different texts (line 4 has another one)")
 same('H1: a set made by a cross gives its strings as separators', '[s] {-, +}\n[t] cross(s, s)\n[l] {a}\n[w] cross(l, l)\n  sep t\n', ['a--a', 'a-+a', 'a+-a', 'a++a'])
 w('seps.txt', '-\n_\n')
@@ -479,8 +479,8 @@ same('L11: sep and tail lines in the candidate: the separators and the tails, ex
 same('L11: without "" every candidate has a separator and a tail', '[name] {anna, bob}\n[year] {1990}\n[candidate] cross(name, year?)\n  sep {-}\n  tail {!}\n', ['anna!', 'bob!', 'anna-1990!', 'bob-1990!'])
 same('L11: sep NAME and tail NAME: the elements of a set after its functions, an ingredient', '[s] {"-", "+"} where not in {"+"}\n[t] {x} uppercase only\n[a] {a}\n[b] {b}\n[candidate] cross(a, b)\n  sep s\n  tail t\n', ['a-bX'])
 same('S15: sep ... at lines in the candidate: alternative layouts, a list of separators of at', '[a] {x}\n[b] {y}\n[c] {z}\n[d] {w}\n[candidate] cross(a, b, c, d)\n  sep {-}\n  sep {"/", "+"} at pos = 1\n  sep {"/", "+"} at pos = 3\n', ['x/y-z-w', 'x+y-z-w', 'x-y-z/w', 'x-y-z+w'])
-same('S15: in the candidate a layout that holds at no joint is no alternative (the rule of the picks)', '[a] {x}\n[b] {y}\n[c] {z}\n[candidate] cross(a, b?, c)\n  sep {-}\n  sep {/} at pos = 1\n  sep {/} at n = 3 and pos = 2\n', ['x/z', 'x/y-z', 'x-y/z'])
-same('S15: in the candidate with a floating set and both directions', '[a] {x}\n[b] {y}\n[f] {F}\n[candidate] cross(a, b, floating(f?))\n  sep {-}\n  sep {/} at pos = n - 1\n  directions both\n', ['x/y', 'y/x', 'F-x/y', 'x-F/y', 'x-y/F', 'F-y/x', 'y-F/x', 'y-x/F'])
+same('S15: in the candidate a layout that holds at no joint is no alternative (the rule of the picks)', '[a] {x}\n[b] {y}\n[c] {z}\n[candidate] cross(a, b?, c)\n  sep {-}\n  sep {/} at pos = 1\n  sep {/} at pieces = 3 and pos = 2\n', ['x/z', 'x/y-z', 'x-y/z'])
+same('S15: in the candidate with a floating set and both directions', '[a] {x}\n[b] {y}\n[f] {F}\n[candidate] cross(a, b, floating(f?))\n  sep {-}\n  sep {/} at pos = pieces - 1\n  directions both\n', ['x/y', 'y/x', 'F-x/y', 'x-F/y', 'x-y/F', 'F-y/x', 'y-F/x', 'y-x/F'])
 err('S15: the sep ... at lines of the candidate have the same separators', '[a] {x}\n[b] {y}\n[candidate] cross(a, b)\n  sep {/} at pos = 1\n  sep {+} at pos = 1\n', "the 'sep ... at' lines have different texts (line 4 has another one)")
 err('L11: a tail takes no at', '[a] {x}\n[candidate] cross(a)\n  tail {!} at pos = 1\n', 'line 3, column 12: syntax error')
 err('the candidate: its columns are its components, as in a cross (a set that is not one is not a value)', '[moon] {zz}\n[first] {ab, cd}\n[candidate] cross(first)\n  where first = moon\n\n[candidate2] cross(moon, candidate)\n', "line 4, column 17: 'moon' is not a value")
@@ -518,7 +518,7 @@ same_count('the functions of the candidate: a function of several strings', '[n]
 same_count('the functions of the candidate: a variant equal to the candidate is tried once', '[n] {12}\n[s] {ab}\n[c] cross(n, s) uppercase\n', ['12ab', '12AB'] )
 same_count('the functions of the candidate: on a number, uppercase gives nothing new', '[n] {12}\n[s] {3}\n[c] cross(n, s) uppercase\n', ['123'])
 same_count('L47-b: in the candidate a where(...) before the functions names a column', '[l] {a, b}\n[m] {1}\n[c] cross(l, m) where(l = "a") uppercase\n', ['a1', 'A1'])
-same_count('L47-b: in the candidate a where(...) before the functions, on n and on the text', '[l] {a, b}\n[m] {1}\n[c] cross(l?, m) where(n = 2 and l != "b" and len = 2) uppercase\n  where like "%1"\n', ['a1', 'A1'])
+same_count('L47-b: in the candidate a where(...) before the functions, on pieces and on the text', '[l] {a, b}\n[m] {1}\n[c] cross(l?, m) where(pieces = 2 and l != "b" and len = 2) uppercase\n  where like "%1"\n', ['a1', 'A1'])
 # L47-c: a where(...) written after a function of the header of a cross names the columns as the where line written there; its conjuncts on the columns and on n are
 # checked on the pieces, those on the text where it is written (none, under a set too: the two forms are worth the same)
 L47C = '[a] {x, y}\n[b] {1, 2}\n[c] cross(a, b%s) uppercase %s\n%s'
@@ -526,8 +526,8 @@ for wh, line, want in (('where(b = "1")', '', ['x1', 'X1', 'y1', 'Y1']), ('', ' 
                        ('where(b = "1" and like "X%") lowercase', '', ['X1', 'x1']), ('where(b = "1") lowercase where(a = "x")', '', ['x1', 'X1'])):
     same_count('L47-c: the candidate, %s' % (wh or line.strip()), L47C % ('', wh, line), want)
     same('L47-c: used by another set, %s' % (wh or line.strip()), L47C % ('', wh, line) + '[d] cross(c, {!})\n', [v + '!' for v in want])
-same_count('L47-c: n in a where(...) after a function', L47C % ('?', 'where(n = 2 and b = "1")', ''), ['x1', 'X1', 'y1', 'Y1'])
-same('L47-c: n in a where(...) after a function, used by another set', L47C % ('?', 'where(n = 2 and b = "1")', '') + '[d] cross(c, {!})\n', ['x1!', 'X1!', 'y1!', 'Y1!'])
+same_count('L47-c: pieces in a where(...) after a function', L47C % ('?', 'where(pieces = 2 and b = "1")', ''), ['x1', 'X1', 'y1', 'Y1'])
+same('L47-c: pieces in a where(...) after a function, used by another set', L47C % ('?', 'where(pieces = 2 and b = "1")', '') + '[d] cross(c, {!})\n', ['x1!', 'X1!', 'y1!', 'Y1!'])
 same_count('L47-c: sep in a where(...) after the functions of the candidate', '[a] {x}\n[b] {1}\n[c] cross(a, b)\n  sep {"", -}\n  uppercase where(sep = "-")\n', ['x-1', 'X-1'])
 same('SL18: a where after a function that names a column and the whole text', '[a] {x, yy}\n[b] {1, 23}\n[c] cross(a, b) uppercase where(b = "1" or like "Y%")\n[d] cross(c, {!})\n', ['x1!', 'X1!', 'yy1!', 'YY1!', 'YY23!'])
 # E32: the sets that the functions of the candidate name have their elements (in NAME, count(in NAME), change(K, NAME)), before the functions and after them, as under a
@@ -679,6 +679,23 @@ same('N10: [x] reverse reverse with lines below = the function twice', '[reverse
 
 same('N10: a component named len: the bare word is the column (your names win)', '[len] {7, 12}\n[c] cross(len, {abc})\n  where len > 5\n', ['7abc', '12abc'])
 err('L48: N10: len(c), the name of the set, is no column', '[len] {7, 12}\n[c] cross(len, {abc})\n  where len(c) > 4\n', 'line 3, column 9: len(...) takes a column of the cross')
+# pieces, the number of pieces, is a reserved word: alone it is never a name; [pieces] is the set, in a cross and in a pick
+PIECES = '[pieces] {1, 2}\n[a] {x, y}\n[k] '
+same('RG1: pieces is the number of pieces, also with a component called so', PIECES + 'cross(pieces?, a?) where pieces = 1\n', ['1', '2', 'x', 'y'])
+same('RG1: in capitals too', PIECES + 'cross(pieces, a) where PIECES = 1 or a = "x"\n', ['1x', '2x'])
+same('RG1: [pieces] is the component', PIECES + 'cross(pieces, a) where [pieces] = 2 and pieces = 2\n', ['2x', '2y'])
+same('RG1: len([pieces]), [pieces] like', PIECES + 'cross(pieces, a) where len([pieces]) = 1 and [pieces] like "1%"\n', ['1x', '1y'])
+err('RG1: pieces has no text', PIECES + 'cross(pieces, a) where len(pieces) = 1\n', 'line 3, column 28: len(...) takes a column of the cross')
+err('RG1: pieces like is an error', PIECES + 'cross(pieces, a) where pieces like "1%"\n', 'line 3, column 35: syntax error')
+same('RG1: in a pick, the number of objects and the column', PIECES + 'pick {1, 2} from cross(pieces, a) where pieces = 2 and count([pieces] = 1) = 2\n', ['1x1y', '1y1x'])
+same('RG1: the last object of a pick, with a column called pieces', PIECES + 'pick 2 from cross(pieces, a) where count(pos = pieces and [pieces] = 2 and a = "x") = 1 and count(a = "x") = 2\n', ['1x2x'])
+same('RG1: in a pick in capitals too, with a column or an object called so', PIECES + 'pick 2 from cross(pieces, a) where count(pos = PIECES and a = "x") = 1 and count(a = "x") = 2\n', ['1x2x', '2x1x'])
+same('RG1: an object called PIECES', '[p] {PIECES, b}\n[k] pick 2 from p where count(pos = PIECES and in {b}) = 1\n', ['PIECESb'])
+same('RG1: a key is a column: [pieces]', PIECES + 'pick 2 from cross(pieces, a) where ascending([pieces], strict)\n', ['1x2x', '1x2y', '1y2x', '1y2y'])
+err('RG1: pieces is no key', PIECES + 'pick 2 from cross(pieces, a) where ascending(pieces)\n', "line 3, column 50: ascending(): 'pieces' is not a key")
+same('RG1: n is a name like any other', '[n] {1, 2}\n[a] {x, y}\n[k] pick 2 from cross(n, a) where count(n = 1) = 2\n', ['1x1y', '1y1x'])
+same('RG1: a component with the name of a position: the pool keeps its columns', '[pos] {1, 2}\n[s] {c, q}\n[k] pick 2 from cross(pos, s) where count(s = "c") = 2\n', ['1c2c', '2c1c'])
+same('RG1: its column in brackets, the position without', '[pos] {1, 2}\n[s] {c, q}\n[k] pick 2 from cross(pos, s) where count([pos] = 1 and pos = 2 and s = "c") = 1 and count(s = "c") = 2\n', ['2c1c'])
 same('N10: len(len) is the length of the column', '[len] {7, 12}\n[c] cross(len, {abc})\n  where len(len) > 1\n', ['12abc'])
 err("'sep' in the header: a set has one source", '[a] sep {-}\n', 'syntax error')
 # ---- A2: a calculation made only of numbers is the number, read with the header: the checks and the messages of the number written
@@ -726,8 +743,8 @@ for lbl, mk in (('where of a set', lambda c: '[a] {ab, ac, b} where(%s)\n' % c),
     err(lbl + ': &&', mk('len = 2 && like "a%"'), NOAND); err(lbl + ': ||', mk('len = 2 || like "a%"'), NOOR); err(lbl + ': !', mk('!like "a%"'), NONOT)
     err(lbl + ': ! before a parenthesis', mk('!(len = 2)'), NONOT)
     err(lbl + ': && inside parentheses', mk('(len = 2 && len > 0) or len = 1'), NOAND)
-err('sep ... at: &&', '[a] {x, y}\n[b] cross(a, a, a)\n  sep {-} at pos = 1 && n > 2\n', NOAND)
-err('sep ... at: ||', '[a] {x, y}\n[b] cross(a, a, a)\n  sep {-} at pos = 1 || n > 2\n', NOOR)
+err('sep ... at: &&', '[a] {x, y}\n[b] cross(a, a, a)\n  sep {-} at pos = 1 && pieces > 2\n', NOAND)
+err('sep ... at: ||', '[a] {x, y}\n[b] cross(a, a, a)\n  sep {-} at pos = 1 || pieces > 2\n', NOOR)
 err('sep ... at: !', '[a] {x, y}\n[b] cross(a, a, a)\n  sep {-} at !(pos = 1)\n', NONOT)
 err('classes: &&', '[a] {ab} classes(x = in {a} && in {b})\n', NOAND); err('classes: ||', '[a] {ab} classes(x = in {a} || in {b})\n', NOOR); err('classes: !', '[a] {ab} classes(x = !in {b})\n', NONOT)
 err('extract: &&', '[a] {ab} classes(x = in {a}, y = in {b}) extract(count(in x) = 1 && count(in y) = 1)\n', NOAND)
@@ -794,7 +811,7 @@ KW_CASES = [
  ('like matches', '[d] {Ab, Ba, Cc}\n[h] pick 2 from d\n  sep {""}\n  where count({{like}} "A%") = 1\n  where count({{matches}} "b") >= 1\n'),
  ('len bytes', '[d] {Ab, Ba, Cc}\n[h] pick 2 from d\n  sep {""}\n  where sum({{len}}) = 4 and sum({{bytes}}) = 4\n'),
  ('first last adjacent', '[d] {A, B, C}\n[h] pick 3 from d\n  sep {""}\n  where {{first}}({{in}} {A}) and {{last}}({{in}} {C}) and {{adjacent}}({{in}} {A}, {{in}} {B})\n'),
- ('count pos n', '[d] {A, B, C}\n[h] pick 3 from d\n  sep {""}\n  where count({{pos}} = {{n}} and in {A}) = 0\n'),
+ ('count pos pieces', '[d] {A, B, C}\n[h] pick 3 from d\n  sep {""}\n  where count({{pos}} = {{pieces}} and in {A}) = 0\n'),
  ('max min sum', '[d] {A, B, C}\n[h] pick 2 from d\n  sep {""}\n  where {{max}}({{idx}}) = 3 and {{min}}(idx) = 1 and {{sum}}(idx) = 4\n'),
  ('groups values run', '[value] {A, K, Q}\n[suit] {c, d}\n[h] pick 3 from cross(value, suit)\n  sep {" "}\n  where {{groups}}(value, 2) >= 1 and {{values}}(value, 2) >= 1 and {{run}}(value, 2, {{circular}}) \n'),
  ('disjoint', '[d] {A, B, C}\n[h] pick 2 from d\n  sep {""}\n  where {{disjoint}}({{in}} {A}, {{in}} {B})\n'),

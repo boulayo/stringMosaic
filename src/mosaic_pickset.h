@@ -146,7 +146,7 @@ static int pk_cross(MosaicCtx *sx, int pj, PkAttr **atp, int *nat, Sb *tpl, int 
         if (!nm) { snprintf(un, sizeof un, "%s%d", PE_UNNAMED, i + 1); nm = un; }
         a.name = xstrdup(nm); at = (PkAttr *)xrealloc(at, sizeof(PkAttr) * (size_t)(na + 1)); at[na++] = a; tot *= a.nv;
         for (int q = 0; q < na - 1; q++) if (name_eq(at[q].name, nm)) *why = "two components of the cross have the same name";
-        if (na > PE_MAXA) *why = "its cross has more than 16 sets"; else if (a.nv > PE_MAXV) *why = "a component of the cross has more than 256 elements"; else if (pe_name_err(none, nm)) *why = "a component of the cross has the name of a position";
+        if (na > PE_MAXA) *why = "its cross has more than 16 sets"; else if (a.nv > PE_MAXV) *why = "a component of the cross has more than 256 elements"; else if (!*why) *why = pe_name_err(none, nm);
         pk_puts(tpl, "{"); pk_puts(tpl, nm); pk_puts(tpl, "}");
     }
     if (!rc && !*why && !na) *why = "its cross has no set";

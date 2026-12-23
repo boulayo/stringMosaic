@@ -14,7 +14,7 @@ SETS = '''[value] {range(2, 10), J, Q, K, A}
 [suit] {♠, ♥, ♦, ♣}
 [hand] pick 10 from cross(value, suit)
   sep {" "}
-  sep {" / "} at n = 10 and pos = 5
+  sep {" / "} at pieces = 10 and pos = 5
   where count(in {Q♦}) >= 1
   where count(value = "K") >= 3
   where count(value = "J") >= 1

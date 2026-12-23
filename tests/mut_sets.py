@@ -219,6 +219,10 @@ MUT = [
  ('case_text_in_any_case', 'mosaic_bind.h', 'if (!strcmp(sx->lab[i], w)) return', 'if (name_eq(sx->lab[i], w)) return', ['t_pickset']),
  ('case_text_never_a_number', 'mosaic_bind.h', 'long long v = pe_num(w); if (v != LLONG_MIN) return v;', '', ['t_pickset']),
  ('case_text_with_an_order', 'mosaic_bind.h', 'if (op != OP_EQ && op != OP_NE) return bd_fail(B, opos, "the texts', 'if (0) return bd_fail(B, opos, "the texts', ['t_pickset', 't_bind']),
+ # ---- pieces is a reserved word, and a component may have the name of a position
+ ('pieces_a_component_wins', 'mosaic_bind.h', "B->lvl == LVL_PIECE || kw == LXK_PIECES) return -1;", "B->lvl == LVL_PIECE) return -1;", ['t_syntax']),
+ ('pieces_in_capitals_a_name', 'mosaic_bind.h', "if (!up || (LX_WORDTAB[k].flags & LW_RES)) return k;", "if (!up) return k;", ['t_syntax']),
+ ('position_as_a_key', 'mosaic_bind.h', "at = bd_ctxvar(kw) >= 0 ? -1 : pe_find_attr(B->D, w), sp = bd_sprop(kw);", "at = pe_find_attr(B->D, w), sp = bd_sprop(kw);", ['t_syntax']),
  ('case_text_summed', 'mosaic_bind.h', 'else if (a->bf & BF_CASETEXT) rc', 'else if (0) rc', ['t_pickset', 't_bind']),
 ]
 ARGS = {'t_list': ['1', '80'], 't_partitions': ['3', '60', 'quick']}

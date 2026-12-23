@@ -267,12 +267,13 @@ switched off is an error, as a file without sets.
 * **A name is defined once** and does **not** distinguish upper and lower case, also outside ASCII: `[Città]` is cited as `città` or `CITTÀ`, and `[a]` and `[A]` in one
   file are an error; the messages show a name as its set writes it. The same holds for every name you choose: the sets, the columns of a `cross`, the classes, the two
   items of a pair.
-* **The words of the language** (keywords, functions, properties) do not distinguish case either, also inside the conditions (`LEN > 3 AND LIKE "x%"`). Sixteen of them are
+* **The words of the language** (keywords, functions, properties) do not distinguish case either, also inside the conditions (`LEN > 3 AND LIKE "x%"`). Seventeen of them are
   **reserved** in the conditions, as in SQL: `and`, `or`, `not`, `in`, `like`, `matches`, `case`, `when`, `then`, `else`, `end`, `where`, `distinct`, `union`, `true`,
-  `false`. A name of yours spelled like one of them is written in brackets in a condition: `[like] = 1`, `count([not] = "x")`. The functions of the conditions (`count`, `sum`,
-  `min`, `max`, `groups`, `values`, `run`, `pattern`, `ascending`, `descending`, `disjoint`, `adjacent`, `abs`, `sqrt`…) are the function only when a `(` follows, also after
-  spaces (`count (in vowels)`); otherwise they are a name: a column called `count` is compared with `count = 1`. Any other name of yours written like a word of the language
-  wins, in a condition (§ 4.4), and so does an object of a pool (after `in`, an object `N` is the object, not the count `n`).
+  `false` and `pieces` (the number of pieces: § 5.2, § 6.7). A name of yours spelled like one of them is written in brackets in a condition: `[like] = 1`,
+  `count([not] = "x")`. The functions of the conditions (`count`, `sum`, `min`, `max`, `groups`, `values`, `run`, `pattern`, `ascending`, `descending`, `disjoint`,
+  `adjacent`, `abs`, `sqrt`…) are the function only when a `(` follows, also after spaces (`count (in vowels)`); otherwise they are a name: a column called `count` is
+  compared with `count = 1`. Any other name of yours written like a word of the language wins, in a condition (§ 4.4), and so does an object of a pool. In a pick the
+  positions of an object (`pos`, `idx`, `seg`…, § 6.7) win over a column called so, which is written in brackets: `[pos] = 1`.
 * **Only the elements keep their case**: the strings of a set, the objects of a pool and the values of a column are compared as they are written (`in {Abc}` does not match
   `abc`; `like`, `matches`, `value = "K"` too).
 
@@ -1048,7 +1049,7 @@ ones they are: for example "a string with exactly 7 letters of alphabet A and 20
 | `in range(a, d)` | as in every list (§ 1.4): between two characters those between them by code (`range(A, Z)`, `range(0, z)`), between two integers the numbers (`range(1, 12)`) |
 | `in vowels`, `in consonants`, `in letters`, `in digits`, `in symbols`, `in spaces`, `in lettersExt`…, `in (letters uppercase only)` | the predefined sets (§ 4.3), also with functions |
 | `in kinds` | a set declared in the file |
-| `pos = 1`, `pos % 2 = 0`, `pos = n`, `pos <= 3`, `pos > n - 2` | the **position** of the piece, counted **from 1**; `n` is the number of pieces of the word, given by the program for every word (so `pos = n` is the last piece of any word, `pos = n - 1` the last but one) |
+| `pos = 1`, `pos % 2 = 0`, `pos = pieces`, `pos <= 3`, `pos > pieces - 2` | the **position** of the piece, counted **from 1**; `pieces` is the number of pieces of the word, given by the program for every word (so `pos = pieces` is the last piece of any word, `pos = pieces - 1` the last but one) |
 | `len > 3`, `like "a%"`, `matches "^[0-9]+$"` | the text of the piece (with `units`, § 3.9, a piece can be long) |
 | `in V` | the pieces of the class `V` |
 | `pos - 1 in B`, `pos + 1 in B` | the piece that comes right **after** (or right **before**) a piece of the class `B` |
@@ -1303,10 +1304,10 @@ write `select col from`, and the column is implied (`where like "K%"`, `where in
 | where you write it | what the condition looks at |
 |---|---|
 | `where COND` as a step of a set (§ 3.5) | every string produced by what precedes it; before every function `idx` is its place in the list, from 1 |
-| … after `cross(…)` / `permute(…)` (§ 5.2) | also the names of the components, which are **columns** (§ 4.4), and `n` = the components present |
+| … after `cross(…)` / `permute(…)` (§ 5.2) | also the names of the components, which are **columns** (§ 4.4), and `pieces` = the components present |
 | … after `pick N from POOL` (§ 6.7) | with `count`, `sum`… the objects picked (`count(P)` is how many satisfy `P`, and `P` speaks of one object); without them, the string |
-| `sep SET at COND` of a composite or a pick (§ 5.2, § 6.4) | every joint: `pos` = the components (objects) before it, `n` = all of them |
-| `classes(NAME = COND, …)`, `extract(COND)`, `drop(COND)`, `count(COND)` (§ 3.7, § 3.8) | every piece of the word, with its position `pos` and the number of pieces `n` |
+| `sep SET at COND` of a composite or a pick (§ 5.2, § 6.4) | every joint: `pos` = the components (objects) before it, `pieces` = all of them |
+| `classes(NAME = COND, …)`, `extract(COND)`, `drop(COND)`, `count(COND)` (§ 3.7, § 3.8) | every piece of the word, with its position `pos`; `pieces` is how many they are |
 
 The columns and the objects can be named in every `where` of the chain, also after functions: `cross(name, year) uppercase where year > 1990` looks at the year as it was
 picked.
@@ -1383,7 +1384,7 @@ The numbers are integers, as in SQL: `(len - 4) / 2` is `-1` for a word of one c
   element of the sets that matches at that point (an element can have several characters: `count(in {b, be})` on `abe` is 1, the piece is `be`), otherwise one character
   (with `units`, § 3.9, the part between two separators); a character that is in no set is still a piece, so `count(not in {a, e})` counts all the others. P is a condition
   like the others (§ 4.2) on **one piece**, as on an object of a pick (§ 6.7): the piece is in a set with `in`, a list (`in {a, e}`, `in range(0, 9)`), a predefined set
-  (below), a **declared set** (`[vowel] {a, e, i, o, u, y}`, then `count(in vowel)`), or any set in parentheses; its text has `len`, `bytes`, `like` and `matches`; `pos` is its place (from 1) and `n` the number of pieces; `true`, `case`,
+  (below), a **declared set** (`[vowel] {a, e, i, o, u, y}`, then `count(in vowel)`), or any set in parentheses; its text has `len`, `bytes`, `like` and `matches`; `pos` is its place (from 1) and `pieces` the number of pieces; `true`, `case`,
   `and`, `or`, `not` and the brackets are those of every condition: `count(in {a, e} or in range(0, 9))`, `count(not in vowels)`, `count(in letters) - count(in vowels)`,
   `count(pos % 2 = 1 and in vowels)`. A piece has no pieces of its own and is not a pick: `count`, `sum` and the other functions of a pick, and `idx`, `seg` and the
   positions of a pick, are not about a piece. (In a pick `count(P)` counts the **objects**: § 6.7.)
@@ -1507,7 +1508,7 @@ whole string** (separators and tail included), not to the single pieces. As the 
 | argument | meaning |
 |---|---|
 | `name` | an element of that set |
-| `name?` | optional (present or not); when every component is missing the concatenation is the empty text (with the tail, if any), as in the candidate (§ 1.3): `where n >= 1` leaves it out |
+| `name?` | optional (present or not); when every component is missing the concatenation is the empty text (with the tail, if any), as in the candidate (§ 1.3): `where pieces >= 1` leaves it out |
 | `name, name` | a component repeated is written several times: `name, name, name` is three elements in a row; `name, name?, name?` is from one to three |
 | `{"a", "b"}` | a set written right there (also with `?`) |
 | `floating(name)` | a component that can stand in **any position** among the others, which stay in the written order (§ 5.3) |
@@ -1556,14 +1557,14 @@ Right after `cross(…)` or `permute(…)`, in any order, go its parts. They bel
 | part | meaning |
 |---|---|
 | `sep SET` | the separators between the components, a set as everywhere: `sep {-}`, or `sep {"", "-", "/"}` (each one is tried, **the same at all the joints**; `""` is the joint without separator). Several `sep` add up. Without a `sep` the components are glued; `sep {}`, the empty set as everywhere (also a set with no elements, `sep s` with `[s] {}`), gives no separator: when every `sep` gives none, only the concatenations of one component remain (with a warning) |
-| `sep SET at CONDITION` | another separator **instead of** the one of `sep` at the joints where the condition holds: `pos` = how many components come before the joint, `n` = how many components in all (`n - pos` after it): `sep {/} at pos in {2, 4}`, `sep {/} at pos % 2 = 0` (every two components), `sep {/} at n = 6 and pos = 3` (only with six). Every `sep … at` gives the same separators, in the same order, and is an **alternative layout** of the cuts, tried for every concatenation where it cuts somewhere (one that cuts nowhere is no layout; where none cuts, the joints take the separator of `sep`), and a list tries each of its separators. It reaches the first 63 joints (a condition that holds at a later one is an error) |
+| `sep SET at CONDITION` | another separator **instead of** the one of `sep` at the joints where the condition holds: `pos` = how many components come before the joint, `pieces` = how many components in all (`pieces - pos` after it): `sep {/} at pos in {2, 4}`, `sep {/} at pos % 2 = 0` (every two components), `sep {/} at pieces = 6 and pos = 3` (only with six). Every `sep … at` gives the same separators, in the same order, and is an **alternative layout** of the cuts, tried for every concatenation where it cuts somewhere (one that cuts nowhere is no layout; where none cuts, the joints take the separator of `sep`), and a list tries each of its separators. It reaches the first 63 joints (a condition that holds at a later one is an error) |
 | `tail SET` | a text after the last component, without a separator: `tail {!}`, or `tail {"", "!"}` (each one is tried; `""` is no tail). Several `tail` add up. Without a `tail` there is no tail; when every `tail` is the empty set, nothing is left (with a warning) |
 | `directions both` | the components that are not floating also in the reverse order (`cross(a, b)`: `ab` and `ba`); without it only the written order is tried |
 
-The **`where`** written after a composite knows its components (**columns**, below) and `n`, the number of components present in the concatenation, as in `sep … at`. It is used while the
-strings are generated (§ 3.5). A condition on `n` names nothing else.
+The **`where`** written after a composite knows its components (**columns**, below) and `pieces`, the number of components present in the concatenation, as in `sep … at`. It is used while the
+strings are generated (§ 3.5). A condition on `pieces` names nothing else; a component called `pieces` is written in brackets, `[pieces] = 2`.
 
-Two of three optional letters, in every order: `n` counts the components present.
+Two of three optional letters, in every order: `pieces` counts the components present.
 
 ```sets
 [a] {a}
@@ -1571,7 +1572,7 @@ Two of three optional letters, in every order: `n` counts the components present
 [c] {c}
 
 [p] permute(a?, b?, c?)
-  where n = 2
+  where pieces = 2
 
 #> elements: cb | bc | ca | ac | ba | ab
 ```
@@ -1598,7 +1599,7 @@ Two `sep … at` are two layouts, each with the separators of its list; one that
 [w] cross(a, a, a?, a)
   sep {-}
   sep {"/", "+"} at pos = 1
-  sep {"/", "+"} at n = 4 and pos = 3
+  sep {"/", "+"} at pieces = 4 and pos = 3
 
 #> elements: x/x-x | x+x-x | x/x-x-x | x+x-x-x | x-x-x/x | x-x-x+x
 ```
@@ -1702,7 +1703,7 @@ error that says why. The words `sep` and `tail` are the separator and the tail o
 #> elements: anna-1990 | anna-2001 | clara-1990 | clara-2001
 ```
 
-Everything together: a word, a number from 1 to 12 and a letter, written `word.N-x` or `wordN-x` (`sep {"", "."}` at every joint, `-` at the last one, `pos = n - 1`), at
+Everything together: a word, a number from 1 to 12 and a letter, written `word.N-x` or `wordN-x` (`sep {"", "."}` at every joint, `-` at the last one, `pos = pieces - 1`), at
 least 8 characters, and never `star` followed by an even number (a `where` with a regular expression on the whole string):
 
 ```sets
@@ -1714,7 +1715,7 @@ least 8 characters, and never `star` followed by an even number (a `where` with 
 
 [code] cross(word, num, letter)
   sep {"", "."}
-  sep {-} at pos = n - 1
+  sep {-} at pos = pieces - 1
   where len >= 8
   where not matches "^star\.?\d*[02468]-"
 
@@ -1922,7 +1923,7 @@ read into memory, § 2.4: the same check and the same message as for `sep NAME` 
 ### 6.4 `sep`: the separators
 
 `sep` and `sep … at` are those of a composite (§ 5.2), with the **objects** in the place of the components: `sep {" "}` puts a space between the objects, `sep {"", "-"}`
-tries both, and at a joint `pos` is how many objects come before it and `n` how many in all (with `pick {4, 6}` `n` is 4 or 6, § 6.7): `sep {" / "} at pos in {3, 7}` cuts
+tries both, and at a joint `pos` is how many objects come before it and `pieces` how many in all (with `pick {4, 6}` `pieces` is 4 or 6, § 6.7): `sep {" / "} at pos in {3, 7}` cuts
 after the 3rd and the 7th object. The stretches between the cuts are the **segments**, which the conditions can name (§ 6.5, § 6.7).
 
 ```sets
@@ -2057,7 +2058,7 @@ of that card, with its columns (`cross(value, suit) union {Ah}` has two aces of 
 A `where` after a pick is a condition (§ 4.2) on the **objects picked** or on the **string** they make; several `where` must all hold. There are **two levels**:
 
 * the **pick level**, the condition itself: all the objects together, through the **functions** of § 6.8 (`count(P) >= 1`, `sum(E) <= 40`, `count(distinct A) = 1`,
-  `groups(A, 2) = 1`, `ascending(idx)`, `pattern(…)`) and the numbers `n` (the objects of the pick) and `nseg` (its segments). A condition that uses none of them talks about the
+  `groups(A, 2) = 1`, `ascending(idx)`, `pattern(…)`) and the numbers `pieces` (the objects of the pick) and `nseg` (its segments). A condition that uses none of them talks about the
   **whole string**: `where len <= 12`, `where like "A%"`. The two kinds can be mixed (`count(value = "A") = 1 or len > 5`); after a function of the pick, which changes the string,
   they are joined only with `and`;
 * the **object level**, inside the brackets of the functions: `P` is a condition on **one** object, `E` a number computed from one object. They can use
@@ -2069,8 +2070,8 @@ A `where` after a pick is a condition (§ 4.2) on the **objects picked** or on t
     compared as everywhere (§ 4.2): with a number as numbers, with a text in alphabetical order. The place in the list does not count here, so "a jack or higher" is written
     `value in {J, Q, K, A}`; it counts for `ascending`, `descending`, `run` and `groups` (§ 6.8);
   * the **text** of the object: `like "K%"`, `like "%♠"`, `matches "regex"`, `len > 2`, `bytes`, `count(in digits) > 0`, `count(in vowels)`;
-  * the **position**: `pos` (1 = the first object; the last one is `pos = n`, from the end `n - pos + 1`), `n`, and with segments `seg` (the segment of the object, from 1),
-    `spos` (its place in the segment), `sn` (the objects of its segment) and `nseg`; `idx` is the place of the object in the pool (1, 2, …);
+  * the **position**: `pos` (1 = the first object; the last one is `pos = pieces`, from the end `pieces - pos + 1`), `pieces`, and with segments `seg`, `spos`, `sn` and `nseg`
+    (the table below); `idx` is the place of the object in the pool (1, 2, …);
   * **`case`**, to give each object a number, `sum(case value when "A" then 11 when "K" then 4 when "Q" then 3 when "J" then 2 else 0 end) <= 40` (the points of the cards; `else value` gives
     the number written on the card), or a text in quotes: `count(distinct case suit when {♥, ♦} then "red" else "black" end) = 1` (all the cards of one colour); also `case when CONDITION then … end`.
     The text is compared as the value of a column is: `count(case suit when {♥, ♦} then "red" else "black" end = "red") = 2` (two red cards), `… end != "black"`, `… end in {red, black}`. It has no
@@ -2080,25 +2081,47 @@ A `where` after a pick is a condition (§ 4.2) on the **objects picked** or on t
 After a pick `count(…)` always counts **objects**: with the pool `{H, S, Hx}`, `pick 2` and `count(in {H, S}) = 2` give `HS` and `SH`, not `HxS`. To count the characters of the string
 put the pick in parentheses, which make it a set like the others: `(pick 2 from p) where count(in vowels) = 2`.
 
-**`n` is a word of the language, not a number you write**: it is the number of objects of the pick **that is being built**. With `pick 7 from …` it is always 7; with
-`pick {4, 6} from …` it is 4 while a hand of 4 objects is built and 6 while a hand of 6 is built, so `count(pos = n and P) >= 1` is "the **last** object satisfies P" for both
-sizes and `where (n = 4 and …) or (n != 4 and …)` gives the two sizes different rules. (Under a cross `n` is the number of components, § 5.2; in a condition on the pieces of a
-word the number of its pieces, § 3.7.) Here the last object must be `A`: for the pairs `n` is 2, for the triples 3.
+**`pieces` is a word of the language, not a number you write**: it is the number of objects of the pick **that is being built**. With `pick 7 from …` it is always 7; with
+`pick {4, 6} from …` it is 4 while a hand of 4 objects is built and 6 while a hand of 6 is built, so `count(pos = pieces and P) >= 1` is "the **last** object satisfies P" for both
+sizes and `where (pieces = 4 and …) or (pieces != 4 and …)` gives the two sizes different rules. (Under a cross `pieces` is the number of components, § 5.2; in a condition on the pieces of a
+word the number of its pieces, § 3.7.) Here the last object must be `A`: for the pairs `pieces` is 2, for the triples 3.
 
 ```sets
 [l] {A, B, C}
 
 [w] pick {2, 3} from l
   sep {" "}
-  where count(pos = n and in {A}) >= 1
+  where count(pos = pieces and in {A}) >= 1
 
 #> elements: B A | C A | B C A | C B A
+```
+
+**The segments** are the stretches that `sep … at` cuts (§ 6.4). In a pick of five objects cut after the second one, `AB/CDE`:
+
+| word | what it is | `A` | `B` | `C` | `D` | `E` |
+|---|---|---|---|---|---|---|
+| `pos` | the place of the object in the pick | 1 | 2 | 3 | 4 | 5 |
+| `seg` | the segment where it is | 1 | 1 | 2 | 2 | 2 |
+| `spos` | its place in that segment | 1 | 2 | 1 | 2 | 3 |
+| `sn` | how many objects that segment has | 2 | 2 | 3 | 3 | 3 |
+
+`nseg` is how many segments there are, here 2. So `spos = 1` is the first object of a segment, `spos = sn` the last one, `seg = nseg` an object of the last segment. Here `A` is the
+first of its segment:
+
+```sets
+[p] {A, B, C}
+
+[k] pick 3 from p
+  sep {/} at pos = 2
+  where count(spos = 1 and in {A}) = 1
+
+#> elements: AB/C | AC/B | BC/A | CB/A
 ```
 
 **`COND per COLUMN`** at the end of a `where` repeats the condition for **every value** of a column (the `GROUP BY … HAVING` of SQL): `where count(*) in {0, 2, 4} per value` is
 `count(value = "A") in {0, 2, 4} and count(value = "K") in {0, 2, 4} and …` for all the values of the set of the column, **also those that are not in the pick** (for them `count(*)` is 0: that is why the
 list has the 0). In `COND`, `count(*)` is the number of objects with the value V, `count(P)` becomes `count(value = V and P)` and `sum(E)` or `sum(E, P)` count only the objects
-with the value V; the other functions cannot be repeated this way. Without `per`, `count(*)` is the number of all the objects, `n`.
+with the value V; the other functions cannot be repeated this way. Without `per`, `count(*)` is the number of all the objects, `pieces`.
 
 ### 6.8 The functions on the pick
 
@@ -2120,14 +2143,14 @@ In the table `P` is a condition on one object, `E` a number computed from one ob
 | `count(a, b, C)` | how many pairs of objects, `a` before `b`, satisfy C (`pos(b) = pos(a) + 1`: only the objects side by side) |
 | `COND per A` | COND holds for every value of A (§ 6.7) |
 
-The explanations use one **example hand**, seven cards in this order: `K♥ K♦ K♣ K♠ 5♥ 5♦ 7♣` (`n` is 7; `value` is `K` four times, `5` twice, `7` once). Its numbers are
+The explanations use one **example hand**, seven cards in this order: `K♥ K♦ K♣ K♠ 5♥ 5♦ 7♣` (`pieces` is 7; `value` is `K` four times, `5` twice, `7` once). Its numbers are
 checked by the block at the end of this section; the small blocks show each function at work on a small deck.
 
 **`count(P)`**: in the hand `count(value = "K")` = 4, `count(suit = "♥")` = 2 (`K♥`, `5♥`), `count(value = 5 and suit = "♦")` = 1, `count(suit = "♠" and value != "K")` = 0. The
 usual forms: `count(P) >= 1` "there is at least one", `count(P) = 0` "there is none", `count(not P) = 0` "they all satisfy P".
 
 **`count(distinct X[, P])`**: in the hand `count(distinct value)` = 3, `count(distinct suit)` = 4, `count(distinct value, suit = "♥")` = 2 (`K♥` and `5♥`).
-`count(distinct suit) = 1` is a flush. X cannot depend on the position (`pos`, `seg`…) nor on `n`. Of the 6 cards `A K Q` of hearts and diamonds, the hands of three cards of
+`count(distinct suit) = 1` is a flush. X cannot depend on the position (`pos`, `seg`…) nor on `pieces`. Of the 6 cards `A K Q` of hearts and diamonds, the hands of three cards of
 one suit:
 
 ```sets
@@ -2227,7 +2250,7 @@ true (`7♣` for the first, `K♣` for the second), `disjoint(value = 7, suit = 
 ```
 
 **`first(P)`, `last(P)`, `adjacent(P, Q)`** are short ways of writing three conditions: `first(P)` is `count(pos = 1 and P) >= 1` (the **first** object satisfies P); `last(P)` is
-`count(pos = n and P) >= 1`; `adjacent(P, Q)` is `count(a, b, pos(b) = pos(a) + 1 and P said of a and Q said of b) >= 1` (with columns:
+`count(pos = pieces and P) >= 1`; `adjacent(P, Q)` is `count(a, b, pos(b) = pos(a) + 1 and P said of a and Q said of b) >= 1` (with columns:
 `count(a, b, pos(b) = pos(a) + 1 and value(a) = "K" and value(b) = 5) >= 1`): somewhere an object that satisfies P is **immediately followed** by one that satisfies Q, and the order counts. In the hand `first(value = "K")` and `last(value = 7)`
 are true, `adjacent(value = "K", value = 5)` is true (`K♠ 5♥`), `adjacent(value = 5, value = "K")` is false. Three letters out of `A B C`, with an `A` immediately followed by a
 `B`:
@@ -2286,7 +2309,7 @@ condition; `count(P)` with one argument counts the objects).
 * **The result is a number**: `count(a, b, C) = 0`, **no** pair satisfies C (`count(a, b, pos(b) = pos(a) + 1 and value(a) = value(b)) = 0`: never two equal values side
   by side); `count(a, b, C) >= 1`, **at least one** does; `= 3` (or `>= 3`…), exactly (at least) that many. "Every pair satisfies C" is `count(a, b, not C) = 0`.
 
-A short hand, `K♥ 5♦ K♣` (n = 3), with its pairs written out:
+A short hand of three cards, `K♥ 5♦ K♣`, with its pairs written out:
 
 | the pair `a`, `b` | side by side? | `value(a) = value(b)` | `suit(a) = suit(b)` |
 |---|---|---|---|
@@ -2332,7 +2355,7 @@ values written above: the hand comes out only if they are all true.
 [hand] pick 7 from (cross(value, suit) where in {K♥, K♦, K♣, K♠, 5♥, 5♦, 7♣})
   sep {" "}
   where ascending(idx)
-  where n = 7
+  where pieces = 7
   where count(value = "K") = 4 and count(suit = "♥") = 2 and count(value = 5 and suit = "♦") = 1 and count(suit = "♠" and value != "K") = 0
   where count(distinct value) = 3 and count(distinct suit) = 4 and count(distinct value, suit = "♥") = 2
   where sum(case value when "K" then 10 when 5 then 5 when 7 then 7 end) = 57
@@ -2398,7 +2421,7 @@ first line says so has one example per line.
   where not count(in {2c}) >= 1                          # never that object
   where count(value in {2, 3, 4}) = 0                   # no low values
   where not (count(in {As}) >= 1) or count(in {Kc}) >= 1 # if the ace of spades is there, the king of clubs is there too (not A or B)
-  where not (n >= 4) or count(value = "A") >= 1         # with at least 4 objects there is an ace
+  where not (pieces >= 4) or count(value = "A") >= 1         # with at least 4 objects there is an ace
 ```
 
 The implication in a runnable example: the ace is never there without the king.
@@ -2441,7 +2464,7 @@ The combined "query" (a 3 and a 4, or a 3 and a 5 and a diamond that is neither 
 
 ```where
 [hand] pick 6 from cross(value, suit)
-  sep {"|"} at n = 6 and pos in {2, 4}
+  sep {"|"} at pieces = 6 and pos in {2, 4}
   where ascending(value, segment)                        # ascending inside every segment
   where descending(value, where seg = 2)                # only segment 2 descending
   where count(spos = 1 and value not in {J, Q, K}) = 0 # the first object of every segment is a face card
@@ -2449,9 +2472,9 @@ The combined "query" (a 3 and a 4, or a 3 and a 5 and a diamond that is neither 
 
 ```where
 [hand] pick {4, 6} from cross(value, suit)
-  sep {"|"} at n = 4 and pos = 2
-  sep {"|"} at n = 6 and pos = 3
-  where (n = 4 and count(value in {J, Q, K}) >= 1) or (n != 4 and count(value in {J, Q, K}) >= 2)
+  sep {"|"} at pieces = 4 and pos = 2
+  sep {"|"} at pieces = 6 and pos = 3
+  where (pieces = 4 and count(value in {J, Q, K}) >= 1) or (pieces != 4 and count(value in {J, Q, K}) >= 2)
   where nseg = 2
 ```
 
@@ -2474,7 +2497,7 @@ The combined "query" (a 3 and a 4, or a 3 and a 5 and a diamond that is neither 
 ```where
 # each line below is an example on its own (alternatives, not to be used all together)
 [hand] pick 5 from cross(value, suit) with replacement
-  where count(a, b, pos(a) + pos(b) = n + 1 and a != b) = 0            # palindrome: the 1st and the last, the 2nd and the last but one... are the same card
+  where count(a, b, pos(a) + pos(b) = pieces + 1 and a != b) = 0            # palindrome: the 1st and the last, the 2nd and the last but one... are the same card
   where count(a, b, a = b) = 0                         # no repetition (as without 'with replacement')
   where count(in {As}) <= 2                              # the ace at most twice
 ```
@@ -2596,7 +2619,7 @@ a cross is built as every other set.
 ### 7.1 Assembly: separators, tails, directions, functions
 
 The parts of the last cross are those of every cross (§ 5.2): `sep` between the pieces (`pos` counts the
-pieces before the joint, `n` the pieces present; a single piece has no separator), `tail` after the last one, `directions both`. Its steps come after them; nothing else is
+pieces before the joint, `pieces` the pieces present; a single piece has no separator), `tail` after the last one, `directions both`. Its steps come after them; nothing else is
 added (below: the spaces).
 
 ```sets
@@ -2620,7 +2643,7 @@ A separator at some joints only, the tail `!` or none, and three pieces: the `/`
 
 [candidate] cross(d, m?, y)
   sep {-}
-  sep {/} at pos = n - 1
+  sep {/} at pos = pieces - 1
   tail {"", "!"}
 #> elements: 01/1990 | 01/1990! | 01-03/1990 | 01-03/1990!
 ```
@@ -2709,8 +2732,8 @@ numbers still add up to what the sets compose). `len` counts **characters** here
   of the candidate), without the separators, read as § 4.4 says. A
   condition on pieces is checked as soon as all the pieces it names are chosen, while the candidate is being composed: a choice that cannot pass is not completed. A candidate
   that you give by hand (`--candidate`) was not composed from the sets: the conditions on pieces do not apply to it.
-* **The number of pieces.** `n` is the number of pieces present in the candidate, as in `sep … at` (§ 7.1): `where n = 2` keeps the candidates of two pieces. A condition
-  on `n` names nothing else; a prefix that can no longer have that many pieces is not completed (its candidates are left out), and the candidates are composed on the CPU.
+* **The number of pieces.** `pieces` is how many pieces are present in the candidate, as in `sep … at` (§ 7.1): `where pieces = 2` keeps the candidates of two pieces. A condition
+  on `pieces` names nothing else; a prefix that can no longer have that many pieces is not completed (its candidates are left out), and the candidates are composed on the CPU.
 * **The separator and the tail.** The words `sep` and `tail` are the separator and the tail of the candidate, texts like a piece: `where tail = "" or sep = "-"` keeps the tail `!` only with the separator `-`. With `sep … at` (§ 7.1) `sep` is the separator of the `sep` without `at`, not the one of
   `at` (`""` when every joint takes that of `at`); a candidate of fewer than two pieces has no separator (`""`). They are always the words: a component called `sep` is written `[sep]` here. They are checked on the
   finished candidate.
@@ -2736,7 +2759,7 @@ numbers still add up to what the sets compose). `len` counts **characters** here
 
 [candidate] cross(a?, b?, c?)
   sep {-}
-  where n = 2
+  where pieces = 2
 #> elements: y-z | x-z | x-y
 ```
 
@@ -3053,7 +3076,7 @@ three separators (`""` = attached). `where len >= 9` looks at the **whole** conc
 #> elements: 01/03-1990 | 01/03-2001 | 15/03-1990 | 15/03-2001
 ```
 
-`sep {/}` is the separator of every joint; `sep {-} at pos = 2` replaces it at the joint that has **2 components before it** (between the month and the year). `at pos = n - 1`
+`sep {/}` is the separator of every joint; `sep {-} at pos = 2` replaces it at the joint that has **2 components before it** (between the month and the year). `at pos = pieces - 1`
 is "the last joint" whatever the number of components; `at pos in {1, 3}` the joints after the 1st and the 3rd.
 
 ### 10.4 Two different pieces of a composite
@@ -3320,7 +3343,7 @@ operand   = name | list | call_set | '(' set ')' ;                (* e.g. (word 
 call_set  = ( "cross" | "permute" | "range" | "dates" | "file" | "text" | "distinct" ) args ;  (* e.g. range(1990, 1991) *)
 part      = sep | "tail" operand | "directions" "both" ;          (* in any order: e.g. tail {"", "!"} *)
 pick_part = sep | "with" "replacement" ;                          (* in any order: e.g. with replacement *)
-sep       = "sep" operand [ "at" expr ] ;                         (* e.g. sep {-} at pos = n - 1 *)
+sep       = "sep" operand [ "at" expr ] ;                         (* e.g. sep {-} at pos = pieces - 1 *)
 step      = "where" expr [ "per" name ]                           (* per only after a pick: e.g. where count(*) in {0, 2, 4} per value *)
           | WORD [ args ] ;                                       (* a function, or only after a function: e.g. right(2) only *)
 list      = '{' [ entry { ',' entry } ] '}' ;                     (* e.g. {"", x} *)

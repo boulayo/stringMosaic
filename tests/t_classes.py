@@ -2,7 +2,7 @@
 # Usage: python3 tests/t_classes.py <stringmosaic> [seed] [cases]
 # The classes of the partitions: classes(NAME = condition, ...) name SUBSETS of the pieces of a text (a piece can be in several classes), extract(in V), extract(count(in V) = 2 and count(in O) >= 1) keeps pieces, drop(...) removes them,
 # count(P) counts them in a condition; extract and drop add their results to the element, with only they take its place. A condition on the piece: in a set (in {a, e}, in range(a, d), in a declared or a predefined set: in vowels, in lettersExt...), in a class defined before
-# (in V), pos / n (pos % 2 == 0, pos == n, pos - 1 in B), and, or, not. The random cases are compared with a Python model that walks ALL the subsets of the pieces.
+# (in V), pos / pieces (pos % 2 == 0, pos == pieces, pos - 1 in B), and, or, not. The random cases are compared with a Python model that walks ALL the subsets of the pieces.
 import os, re, sys, subprocess, tempfile, random, itertools
 def lq(e):                                                          # an element as a list in braces reads it (L57): in quotes when it has to be
     return '"%s"' % e.replace('\\', '\\\\').replace('"', '\\"') if not e or e != e.strip(' \t') or re.search(r'[,{}()\[\]"#\\]', e) or re.match(r'\w+\s*\(', e) else e
@@ -38,7 +38,7 @@ hand('drop a vowel', '[s] {rotate} classes(V = in {a, e, i, o, u}) drop(count(in
 hand('all the vowels', '[s] {babbaiou} classes(V = in {a, e, i, o, u}) extract(in V) only', ['aaiou'])
 hand('pieces of several characters', '[s] {babbeccibbeba} classes(V = in {b, be, ci}) drop(count(in V) = 1) only', ['abbeccibbeba', 'babeccibbeba', 'babbeccibeba', 'babbeccibbea', 'babccibbeba', 'babbeccibba', 'babbecbbeba'])
 hand('even positions and the third', '[s] {pippopippo} classes(C = pos % 2 = 0 or pos = 3) extract(in C) only', ['ippppo'])
-hand('first and last', '[s] {abcde} classes(C = pos = 1, Z = pos = n) extract(count(in C) = 1 and count(in Z) = 1) only', ['ae'])
+hand('first and last', '[s] {abcde} classes(C = pos = 1, Z = pos = pieces) extract(count(in C) = 1 and count(in Z) = 1) only', ['ae'])
 hand('position AND set', '[s] {azcdxf} classes(X = pos % 2 = 0 and in range(a, m)) extract(in X) only', ['df'])
 hand('the pieces after a b: pos - 1 in B', '[s] {abcbd} classes(B = in {b}, A = pos - 1 in B) extract(in A) only', ['cd'])
 hand('the pieces before a b: pos + 1 in B', '[s] {abcbd} classes(B = in {b}, A = pos + 1 in B) extract(in A) only', ['aa'] if False else ['ac'])
@@ -57,7 +57,7 @@ hand('windows of pieces', '[s] {ab10ab10} classes(x = in {ab}, y = in {10}) subs
 hand('filter: where(count)', '[s] {rotate, data, ea, aeae} classes(V = in {a, e}) where(count(in V) in {1, 2} and count(not in V) <= 1)', ['ea'])
 hand('count with a class that looks at the position', '[s] {xab, abx, zz, exa} classes(V = in {a, e}, E = pos - 1 in V) where(count(in E) >= 1)', ['xab', 'abx', 'exa'])
 hand('count(pos = 1 and in set): the first character', '[s] {abc, bac, aaa} where(count(pos = 1 and in {a}) = 1)', ['abc', 'aaa'])
-hand('count(pos = n and in vowels): the last one', '[s] {data, datb, xe} where(count(pos = n and in vowels) = 1)', ['data', 'xe'])
+hand('count(pos = pieces and in vowels): the last one', '[s] {data, datb, xe} where(count(pos = pieces and in vowels) = 1)', ['data', 'xe'])
 hand('order matters: reverse first', '[s] {abc} classes(first = pos = 1) reverse extract(count(in first) = 1) only', ['a', 'c'])
 hand('count: the strings of the other classes are pieces too', '[s] {1♦de♥♣♦C, de} classes(A = in range(A, c) and not pos % 2 = 0, B = in {de}) where(count(in A) = 1)', ['1♦de♥♣♦C'])
 hand('the pieces before a z: the last piece of the word is in the class', '[s] {abz} classes(Z = in {z}, A = pos + 1 in Z) extract(in A) only', ['b'])
@@ -142,9 +142,9 @@ def rexpr(depth, names):
         if k < 0.65:
             m = rnd.randint(2, 3); r = rnd.randint(0, m - 1); return Expr('pos %% %d = %d' % (m, r), lambda u, p, n, c, m=m, r=r: p % m == r)
         if k < 0.72: v = rnd.randint(1, 3); return Expr('pos = %d' % v, lambda u, p, n, c, v=v: p == v)
-        if k < 0.78: return Expr('pos = n', lambda u, p, n, c: p == n)
+        if k < 0.78: return Expr('pos = pieces', lambda u, p, n, c: p == n)
         if k < 0.83: v = rnd.randint(2, 4); return Expr('pos <= %d' % v, lambda u, p, n, c, v=v: p <= v)
-        if k < 0.88: v = rnd.randint(2, 4); return Expr('n > %d' % v, lambda u, p, n, c, v=v: n > v)
+        if k < 0.88: v = rnd.randint(2, 4); return Expr('pieces > %d' % v, lambda u, p, n, c, v=v: n > v)
         if names:
             nm = rnd.choice(names)
             if k < 0.94: return Expr('in ' + nm, lambda u, p, n, c, nm=nm: c[nm][p - 1])

@@ -58,7 +58,7 @@ static void comb_conj(XN *n, XN ***v, int *nv, int *cap) {                 /* th
     (*v)[(*nv)++] = n;
 }
 static XN *xn_and(XN *a, XN *b) { return a && b ? pe_bin(X_AND, T_B, a, b) : a ? a : b; }     /* a and b (NULL: none) */
-/* n in the where of a cross is the number of its components present in the concatenation, of the pieces present in the candidate: the conjuncts of the where of st on n alone are taken
+/* pieces in the where of a cross is the number of its components present in the concatenation, of the pieces present in the candidate: the conjuncts of the where of st on pieces alone are taken
  * out of it into *wn (the concatenation or the candidate is left out as soon as its pieces are chosen) */
 static void comb_nsplit(StepFns *st, void **wn) {
     if (!(comb_reads((const XN *)st->wx) & 2)) return;
@@ -67,7 +67,7 @@ static void comb_nsplit(StepFns *st, void **wn) {
     free(c); st->wx = rest; *wn = cn;
 }
 static int comb_nok(MosaicCtx *sx, const XN *wn, int n) { SlotCtx z; memset(&z, 0, sizeof z); z.n = n; XEnv e = { FXW_D, 0, 0, 0, &z, &z, &z, "", NULL }; return !wn || pe_xobj(wn, &e) != 0; }   /* wn holds with n */
-/* the conditions of a cross (or of the candidate) on its pieces: the conjuncts of the where of st that read a column or n go to *v, the others stay. How many; *v to free */
+/* the conditions of a cross (or of the candidate) on its pieces: the conjuncts of the where of st that read a column or pieces go to *v, the others stay. How many; *v to free */
 static int comb_split(StepFns *st, XN ***v) {
     int nc = 0, cap = 0, nv = 0; XN **c = NULL, *rest = NULL; *v = NULL;
     if (!(comb_reads((const XN *)st->wx) & 6)) return 0;
@@ -170,7 +170,7 @@ static CombSpec *filt_colspec(MosaicCtx *sx) {
     return cs;
 }
 static void filt_colspec_free(CombSpec *cs) { for (int i = 0; i < cs->nit; i++) free(cs->it[i].tok); free(cs->it); free(cs); }
-/* a condition on the pieces of a walk of w columns: those it reads, and whether it reads the whole text or n too */
+/* a condition on the pieces of a walk of w columns: those it reads, and whether it reads the whole text or pieces too */
 static void filt_pc(FiltPc *f, XN *x, int w) {
     unsigned char *u = (unsigned char *)xcalloc((size_t)w, 1); int b = 0; comb_cols(x, u, &b); memset(f, 0, sizeof *f); f->x = x; f->whole = b & 3; f->sets = (int *)xmalloc(sizeof(int) * (size_t)w);
     for (int i = 0; i < w; i++) if (u[i]) f->sets[f->nsets++] = i;
@@ -187,7 +187,7 @@ static int filt_finish(MosaicCtx *sx) {
     StepFns *st = (StepFns *)sx->filt_x; XN *h = (XN *)st->wx, **v; int line = st->nwu ? ut_line(st->wu) : HEADER_LINE[sx->cfn - 1]; st->wx = NULL;
     CombSpec *fcs = filt_colspec(sx); int rc = bd_where(sx, st, -1, fcs); filt_colspec_free(fcs); if (rc) return -2;
     st->wx = xn_and((XN *)st->wx, h); comb_nsplit(st, &sx->filt_n);
-    int nv = comb_split(st, &v);                                                              /* conditions on pieces: the conjuncts that name sets or n are kept apart (the composer checks them) */
+    int nv = comb_split(st, &v);                                                              /* conditions on pieces: the conjuncts that name sets or pieces are kept apart (the composer checks them) */
     if (nv) sx->fpc = (FiltPc *)xmalloc((size_t)nv * sizeof(FiltPc));
     for (int q = 0; q < nv; q++) filt_pc(&sx->fpc[sx->nfpc++], v[q], NSETS + 2);
     free(v);

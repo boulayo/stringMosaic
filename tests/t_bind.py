@@ -51,7 +51,7 @@ def case(text, *exp): C.append((text, list(exp)))
 
 # the conditions on the text of an element: where of a header
 for cond in ['len > 2 and like "a%"', 'bytes <= 3', 'count(in vowels) = 1', 'count(in {a, b}) >= 2', 'count(in range(a, c)) >= 1', 'count(in digits or in vowels) >= 2',
-             'count(pos % 2 = 1 and in vowels) >= 1', 'count(pos = n) >= 1', 'count(pos - 1 in {1, 2}) >= 1', 'in {ab, xyz}', 'not in {ab}', 'in {"ab"}', 'not in {"abc"}',
+             'count(pos % 2 = 1 and in vowels) >= 1', 'count(pos = pieces) >= 1', 'count(pos - 1 in {1, 2}) >= 1', 'in {ab, xyz}', 'not in {ab}', 'in {"ab"}', 'not in {"abc"}',
              'in w', 'matches "^a[0-9]"', 'len in {2, 3}', 'len not in {range(1, 2)}', 'case when len > 2 then 1 else 0 end = 1', 'case len when 2 then 5 when 3 then 7 end > 5',
              'true', 'not (len > 2 or len < 1)', '(len + 1) * 2 > 7 - 1', '-len < -2', '- 2 < len', 'len % 2 = 0', 'len / 2 = 1', 'LEN > 2 AND NOT LIKE "x%"']:
     case(where(cond), ('where', cond, S))
@@ -70,7 +70,7 @@ case(where('not len'), ('where', 'not len', 'err', ("'not' expects a condition",
 case(where('like = 1'), ('header', '[x] w where(like = 1)', 'err', ('syntax error', '=', 2)))     # A3: a syntax error, found when the header is read
 case(where('in w2'), ('where', 'in w2', 'err', ("unknown name 'w2'", 'w2', 2)))
 case(where('count(pos) > 1'), ('where', 'count(pos) > 1', 'err', ('a condition is expected, not a number', ')', 2)))
-case(where('count(n + 1) > 1'), ('where', 'count(n + 1) > 1', 'err', ('a condition is expected, not a number', ') >', 2)))
+case(where('count(pieces + 1) > 1'), ('where', 'count(pieces + 1) > 1', 'err', ('a condition is expected, not a number', ') >', 2)))
 case(where('like "\\u0001"'), ('where', 'like "\\u0001"', 'err', ('the characters 1 and 2 cannot be used in a like pattern', '"', 2)))
 case(where('matches "a{3,1}"'), ('where', 'matches "a{3,1}"', 'err', ('matches "a{3,1}": invalid regular expression', '"', 2)))
 case(where('len > 1 and matches "(a)\\1"'), ('where', 'len > 1 and matches "(a)\\1"', 'err', ('matches "(a)\\1": back-references are not supported', '"', 2)))     # E13
@@ -104,11 +104,11 @@ for cond in ['count(suit = "h") >= 1', 'count(distinct value) = 2', 'count(disti
              'run(value, 2, suit = "h", circular)', 'disjoint(suit = "h", value = "A")', 'disjoint(suit = "h", suit = "h")', 'disjoint(%s)' % ', '.join(['suit = "h"'] * 6 + ['value = "A"'] * 6), 'pattern((suit = "h") (suit = "s")+)',
              'pattern(. Ah* (value = "K"){1,2})', 'first(value = "A")', 'last(suit = "s")', 'adjacent(suit = "h", suit = "s")', 'ascending(value)', 'descending(value, suit, strict)',
              'ascending(value, segment)', 'ascending(idx, where suit = "h")', 'count(a, b, pos(b) = pos(a) + 1 and value(a) = value(b)) = 0', 'count(x, y, suit(x) != suit(y) and pos(x) < pos(y)) >= 1',
-             'count(a, b, pos(b) = pos(a) + 1 and a = b) = 0', 'n = 3', 'count(in {Ah, Kh}) >= 1', 'count(in {"Ah"}) = 0', 'count(in {Ah, Ks}) <= 1', 'count(value in {A, K}) = 2',
+             'count(a, b, pos(b) = pos(a) + 1 and a = b) = 0', 'pieces = 3', 'count(in {Ah, Kh}) >= 1', 'count(in {"Ah"}) = 0', 'count(in {Ah, Ks}) <= 1', 'count(value in {A, K}) = 2',
              'count(value = "A") >= 1', 'count(value >= "K") >= 1', 'count(len = 2) = 3', 'count(count(in vowels) = 0) = 3',
              'count(distinct case suit when "h" then "red" else "black" end) = 2', 'count(case suit when "h" then "red" else "black" end = "red") >= 1',
              'count(case when value in {A, K} then "high" else "low" end in {high}) >= 1', 'count(case value when "A" then 1 when {K, Q} then 2 end = 2) >= 1',
-             'count(not (suit = "h")) >= 1 or count(value = "A") = 0', 'COUNT(SUIT = "h") >= 1', 'count(*) > 0', 'count(value = 7) > 0', 'count(value = suit) > 0', 'n > 3 or in {AhKhQh}']:
+             'count(not (suit = "h")) >= 1 or count(value = "A") = 0', 'COUNT(SUIT = "h") >= 1', 'count(*) > 0', 'count(value = 7) > 0', 'count(value = suit) > 0', 'pieces > 3 or in {AhKhQh}']:
     case(pick('where ' + cond), ('pick_where', cond, S))
 # a where line of a pick: the parts about the whole string, per
 case(pick('where len <= 6'), ('pick_where', 'len <= 6', S))
@@ -119,7 +119,7 @@ case(pick('where sum(1) <= 2 and count(distinct value) >= 1 per suit'), ('pick_w
 case(pick('where len <= 9 and count(value = "A") <= 1 per suit'), ('pick_where', 'len <= 9 and count(value = "A") <= 1 per suit', S))
 case(pick('where count(value = "A") <= 1 per color'), ('pick_where', 'count(value = "A") <= 1 per color', 'err', ("'per color': 'color' is not an attribute of the pool", 'color', 4)))
 case(pick('where max(idx) > 0 per suit'), ('pick_where', 'max(idx) > 0 per suit', 'err', ("'per suit': only count(...) and sum(...) can be repeated for each value (found max(...))", 'max', 4)))
-case(pick('where n > 1 per suit'), ('pick_where', 'n > 1 per suit', 'err', ("'per suit' needs count(...) or sum(...) in the condition", 'suit', 4)))
+case(pick('where pieces > 1 per suit'), ('pick_where', 'pieces > 1 per suit', 'err', ("'per suit' needs count(...) or sum(...) in the condition", 'suit', 4)))
 case(pick('where value = "A"'), ('pick_where', 'value = "A"', 'err', ("'value' is a column of the pick: a condition without count(), sum()... is about the whole string", 'value', 4)))
 case(pick('where count(value = "A") > len'), ('pick_where', 'count(value = "A") > len', S))
 # the errors of the functions: the table and its messages
@@ -143,7 +143,7 @@ for cond, msg, tok in [('count(len) >= 1', "count(): 'len' is a number, not a co
                        ('count(a, b, like "A%") > 0', 'like cannot be used inside a pair', 'like'),
                        ('count(a, b, count(in {x}) > 0) > 0', 'count() cannot be used inside a pair', 'count(in {x})'),
                        ('count(count(suit = "h") > 1) > 0', "'suit' is not a value", 'suit'), ('count(sum(1) > 1) > 0', 'sum() works on the whole pick', 'sum'),
-                       ('count(pos = 1) >= 1 and n > idx', "'idx' describes the position of a single item", 'idx'), ('count(in foo) > 0', "'foo' is not a column, a set or an object of the pool", 'foo'),
+                       ('count(pos = 1) >= 1 and pieces > idx', "'idx' describes the position of a single item", 'idx'), ('count(in foo) > 0', "'foo' is not a column, a set or an object of the pool", 'foo'),
                        
                        ('count(a, b, a > b) > 0', 'an item can only be compared with = or !=', '>'), ('pairs(value) > 0', "unknown name 'pairs'", 'pairs'),
                        ('count(case suit when "h" then "red" else "black" end = red) >= 1', 'a text in quotes or a number is expected after a case that gives texts', 'red)'),
@@ -169,18 +169,18 @@ for cond, tok in [('count(vowels) = 1', 'vowels'), ('count({a, b}) >= 2', '{a, b
     case(where(cond), ('where', cond, 'err', (NOVAL(tok), tok, 2)))
 case(CROSS + '  where count(first, vowels) >= 1\n' + USE, ('cross_where', 'count(first, vowels) >= 1', 'err', ("'vowels' is not a value", 'vowels', 4)))
 # sep ... at: the joint
-for at in ['pos = 1', 'pos % 2 = 0 and pos < n', 'n - pos > 1', 'pos in {1, 2}']: case(pick('sep {-} at ' + at), ('sep_at', at, S))
+for at in ['pos = 1', 'pos % 2 = 0 and pos < pieces', 'pieces - pos > 1', 'pos in {1, 2}']: case(pick('sep {-} at ' + at), ('sep_at', at, S))
 case(pick('sep {-} at {1, 2}'), ('sep_at', '{1, 2}', 'err', ('line 4, column 1: syntax error', '{', 4)))      # G5: a set alone is not a condition
-case(pick('sep {-} at value = "A"'), ('sep_at', 'value = "A"', 'err', ('\'sep ... at\' allows only pos and n: "value" is not allowed', 'value', 4)))
-case(pick('sep {-} at count(suit = "h") > 1'), ('sep_at', 'count(suit = "h") > 1', 'err', ("'sep ... at' allows only pos, n, numbers and operators: count() is not allowed here", 'count', 4)))
-case(pick('sep {-} at like "A%"'), ('sep_at', 'like "A%"', 'err', ("'sep ... at' allows only pos, n, numbers and operators: like is not allowed here", 'like', 4)))
-case(pick('sep {-} at pos + 1'), ('sep_at', 'pos + 1', 'err', ("'sep ... at' expects a condition on pos / n", 'pos', 4)))
+case(pick('sep {-} at value = "A"'), ('sep_at', 'value = "A"', 'err', ('\'sep ... at\' allows only pos and pieces: "value" is not allowed', 'value', 4)))
+case(pick('sep {-} at count(suit = "h") > 1'), ('sep_at', 'count(suit = "h") > 1', 'err', ("'sep ... at' allows only pos, pieces, numbers and operators: count() is not allowed here", 'count', 4)))
+case(pick('sep {-} at like "A%"'), ('sep_at', 'like "A%"', 'err', ("'sep ... at' allows only pos, pieces, numbers and operators: like is not allowed here", 'like', 4)))
+case(pick('sep {-} at pos + 1'), ('sep_at', 'pos + 1', 'err', ("'sep ... at' expects a condition on pos / pieces", 'pos', 4)))
 case(CROSS + '  sep {/} at pos = 1\n' + USE, ('sep_at', 'pos = 1', S))
 case(CROSS + '  sep {/} at pos in {1}\n' + USE, ('sep_at', 'pos in {1}', S))
 # classes, extract, drop: the pieces
 CLS = '[p] {abcab, eaaab}'
 for cls in ['V = in {a, e}', 'V = in {a, e}, O = pos % 2 = 1', 'V = in vowels, W = pos - 1 in V', 'V = in range(a, c) and not in {b}', 'D = in digits or in symbols',
-            'L = pos = n, F = pos = 1 or in L', 'X = pos not in {2, 3}', 'S = in {ab, e}', 'P = (pos + 1) / 2 = 1']:
+            'L = pos = pieces, F = pos = 1 or in L', 'X = pos not in {2, 3}', 'S = in {ab, e}', 'P = (pos + 1) / 2 = 1']:
     case('%s classes(%s)\n' % (CLS, cls), ('classes', cls, S))
 case('%s classes(V = in {a}, V = in {b})\n' % CLS, ('classes', 'V = in {a}, V = in {b}', 'err', ('classes: class defined twice: V', 'V = in {b}', 1)))
 case('%s classes(V = in W)\n' % CLS, ('classes', 'V = in W', 'err', ('classes: "W" is not a set or a class defined before', 'W', 1)))

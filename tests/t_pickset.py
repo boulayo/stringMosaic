@@ -176,7 +176,7 @@ hand('case with texts and count(distinct ...)', '[value] {A, K}\n[suit] {h, d, s
 hand('count(distinct idx): how many different objects', '[deck] {a, b, c}\n[h] pick 2 from deck with replacement\n  where count(distinct idx) = 1\n', ['aa', 'bb', 'cc'])
 err('count(distinct pos): the value cannot depend on the position (its domain was computed once per object, with pos = 0)', '[deck] {a, b, c}\n[h] pick 2 from deck\n  where count(distinct pos) = 2\n', 'cannot depend on the position')
 err('count(distinct pos % 2) is refused too', '[deck] {a, b, c}\n[h] pick 3 from deck\n  where count(distinct pos % 2) = 1\n', 'cannot depend on the position')
-err('count(distinct ... n ...) is refused', '[deck] {a, b, c}\n[h] pick 2 from deck\n  where count(distinct n) = 1\n', 'cannot depend on the position')
+err('count(distinct ... pieces ...) is refused', '[deck] {a, b, c}\n[h] pick 2 from deck\n  where count(distinct pieces) = 1\n', 'cannot depend on the position')
 hand('count(distinct value) per suit', '[value] {A, K}\n[suit] {h, d}\n[hand] pick 2 from cross(value, suit)\n  where count(distinct value) = 1 per suit\n  where ascending(idx)\n', ['AhAd', 'AhKd', 'AdKh', 'KhKd'])
 hand('a where line without count/sum talks about the whole string', '[deck] {a, bb, ccc}\n[h] pick 2 from deck\n  where len <= 4\n', ['abb', 'accc', 'bba', 'ccca'])
 err('distinct(...) is not a function of the pick', '[value] {A}\n[suit] {h, d}\n[h] pick 2 from cross(value, suit)\n  where distinct(value) = 1\n', 'distinct')
@@ -429,7 +429,7 @@ hand('U: ...also after when', TF + '  where sum(case value when "true" then 1 el
 hand('U: ...and the value true is written in quotes', TF + '  where count(value = "true") = 1 and sum(case value when "true" then 1 else 0 end) = 1\n', ['trueh'])
 err('U: a bare object of the pool after =', '[l] {A, B, C}\n[w] pick 2 from l\n  where count(x, y, pos(y) = pos(x) + 1 and x = A) >= 1\n', "'A' is not a value")
 hand('U: an object that is a number, written as a number', '[l] {5, 6, A}\n[w] pick 2 from l\n  where count(x, y, pos(y) = pos(x) + 1 and x = 5) >= 1\n', ['56', '5A'])
-hand('U: a value is a text, not a name: with a value N, the word N is still the count n', '[value] {N, S}\n[suit] {h}\n[w] pick 2 from cross(value, suit)\n  where count(pos = N) = 1 and count(value = "N") = 1\n  where ascending(idx)\n', ['NhSh'])
+hand('U: a value is a text, not a name: with a value PIECES, the word PIECES is still the number of pieces', '[value] {PIECES, S}\n[suit] {h}\n[w] pick 2 from cross(value, suit)\n  where count(pos = PIECES) = 1 and count(value = "PIECES") = 1\n  where ascending(idx)\n', ['PIECEShSh'])
 # ---- B1: a set cited by another (in NAME, change(K, NAME), sep NAME, as the pool, as a part or a column of a pool) is its variants, the same as for a set of the header,
 # wherever it is cited and whenever it is built (before R4e the cited set was empty in a where line of a pick, a cross in it stopped the program, a pool skipped its preparation)
 L, BIG = '[l] {ab, abc}\n', '[big] l where(len > 2)\n'

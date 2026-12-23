@@ -14,7 +14,7 @@ BASE = """[value] {range(2, 10), J, Q, K, A}
 [suit] {c, d, h, s}
 [one] pick range(2, 3) from cross(value, suit)
   sep {"", "-"}
-  sep {"|", "/"} at n = 3 and pos in {1, 2}
+  sep {"|", "/"} at pieces = 3 and pos in {1, 2}
   where count(value in {J, Q, K}) >= 1
   where sum(case value when "J" then 10 when "Q" then 10 when "K" then 10 when "A" then 11 else value end) >= 20
   where ascending(idx)
@@ -30,7 +30,7 @@ for sd in range(40):
     cs = T.build_case(sd * 7 + 1)
     if cs: bases.append(T.case_text(*cs))
 for (D, E) in T.special_cases()[:60:6]: bases.append(T.case_text(D, E))
-ALF = list('()[]{}:=,.<>!%*/+-"#|&\\ \t\n') + list('abcdefghij0123456789') + ['not ', 'and ', 'or ', 'in ', 'if ', 'then ', 'else ', 'count(', 'every(', '=> ', '..', 'n', 'pos', 'a.', 'b.',
+ALF = list('()[]{}:=,.<>!%*/+-"#|&\\ \t\n') + list('abcdefghij0123456789') + ['not ', 'and ', 'or ', 'in ', 'if ', 'then ', 'else ', 'count(', 'every(', '=> ', '..', 'pieces', 'pos', 'a.', 'b.',
        'range(', 'cross(', 'union ', 'from ', 'pick ', 'with replacement', 'where ', 'sep ', ' at ', 'ascending(', 'case ', ' when ', ' end', 'segment', 'true', 'false', 'run(', 'file(', 'distinct ']
 def mutate(t):
     t = list(t)
