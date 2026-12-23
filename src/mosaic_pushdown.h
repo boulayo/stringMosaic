@@ -45,13 +45,12 @@ static void wb_walk(const XN *c, WBounds *w) {
 }
 /* the usable bounds of a compiled where; 0 = none */
 static int wb_collect(const XN *root, WBounds *w) { memset(w, 0, sizeof *w); if (root) wb_walk(root, w); return w->nb > 0 || w->prelen > 0; }
-/* the measure of one piece of text: t NUL-terminated, or s[0..n) */
+/* the measure of one piece of text: t NUL-terminated, or s[0..n) (tmp: room for n + 1 characters) */
 static long long wb_measure0(const WBnd *b, const char *t) { return b->kind == WB_BYTES ? (long long)strlen(t) : (b->kind == WB_LEN ? pe_sprop(SP_LEN, t) : pe_tcount(b->n, t)); }
-static long long wb_measure(const WBnd *b, const char *s, int n, char **tmp, size_t *tcap) {
+static long long wb_measure(const WBnd *b, const char *s, int n, char *tmp) {
     if (b->kind == WB_BYTES) return n;
-    if ((size_t)n + 1 > *tcap) { *tcap = (size_t)n * 2 + 64; *tmp = (char *)xrealloc(*tmp, *tcap); }
-    memcpy(*tmp, s, (size_t)n); (*tmp)[n] = 0;
-    return wb_measure0(b, *tmp);
+    memcpy(tmp, s, (size_t)n); tmp[n] = 0;
+    return wb_measure0(b, tmp);
 }
 /* the text s[0..l) written at byte m of a concatenation: does it still agree with the fixed start of the like? */
 static int wb_pre_ok(const WBounds *w, int m, const char *s, int l) { return m >= w->prelen || !memcmp(s, w->pre + m, (size_t)(l < w->prelen - m ? l : w->prelen - m)); }
@@ -78,14 +77,12 @@ static int fx_sub_windows(ExpCtx *c, const char *s, const StepFns *x, const int 
     int nb = 0; WBnd b[WB_MAX];
     for (int i = 0; i < w.nb; i++) if (w.b[i].kind != WB_COUNT || wb_count_cut_ok(w.b[i].n, d)) b[nb++] = w.b[i];
     if (nb == 0 && w.prelen == 0) return 0;
-    long long *P = (long long *)xmalloc(sizeof(long long) * (size_t)(nb > 0 ? nb : 1) * (size_t)(L + 1)); if (!P) exp_oom();
-    char *tmp = NULL; size_t tcap = 0; long long sepm[WB_MAX];
+    size_t np = sizeof(long long) * (size_t)nb * (size_t)(L + 1); char *buf = exp_buf(bb, bc, np + strlen(s) + (size_t)(d ? d->seplen : 0) + 2); long long *P = (long long *)buf; buf += np;    /* the measures, then the window */
+    long long sepm[WB_MAX];
     for (int k = 0; k < nb; k++) {                                                    /* p[i]: the measure of pieces 0..i-1, each followed by the separator of units("-") (len and bytes count it, count does not) */
-        sepm[k] = d && d->seplen && b[k].kind != WB_COUNT ? wb_measure(&b[k], d->sep, d->seplen, &tmp, &tcap) : 0;
-        long long *p = P + (size_t)k * (L + 1); p[0] = 0; for (int i = 0; i < L; i++) p[i + 1] = p[i] + wb_measure(&b[k], s + bs[i], be[i] - bs[i], &tmp, &tcap) + sepm[k];
+        sepm[k] = d && d->seplen && b[k].kind != WB_COUNT ? wb_measure(&b[k], d->sep, d->seplen, buf) : 0;
+        long long *p = P + (size_t)k * (L + 1); p[0] = 0; for (int i = 0; i < L; i++) p[i + 1] = p[i] + wb_measure(&b[k], s + bs[i], be[i] - bs[i], buf) + sepm[k];
     }
-    free(tmp);
-    char *buf = exp_buf(bb, bc, strlen(s) + 2);
     for (long a = a1; a <= a2; a++) {
         if (w.prelen && (be[L - 1] - bs[a - 1] < w.prelen || memcmp(s + bs[a - 1], w.pre, (size_t)w.prelen))) continue;       /* the window must start with the fixed start of the like */
         long maxlen = (long)L - a + 1; long lo = x->mn ? x->mn : 1, hi = x->mx > maxlen ? maxlen : x->mx;
@@ -106,7 +103,7 @@ static int fx_sub_windows(ExpCtx *c, const char *s, const StepFns *x, const int 
             memcpy(buf, s + b0, (size_t)(b1 - b0)); buf[b1 - b0] = 0; exp_add(c, buf);
         }
     }
-    free(P); return 1;
+    return 1;
 }
 
 /* ---- the bounds checked on every prefix of a concatenation: the candidate with its where lines, and a cross in memory, which is composed as the candidate (mosaic_compose.h).

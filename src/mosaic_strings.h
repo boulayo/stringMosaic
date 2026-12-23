@@ -23,7 +23,7 @@ static void exp_reset(ExpCtx *c) {     /* empties the context for a new seed/a n
     if (c->arena0) { c->arena = c->arena0; c->acap = c->acap0; }
     if (++c->gen == 0) { for (unsigned i = 0; i < c->hsize; i++) c->hs[i].gen = 0; c->gen = 1; }   /* generation: no memset */
 }
-/* PER-LINE expansion context (one per thread), in arena mode: no malloc per line. The tables start small
+/* PER-LINE expansion context (one per thread): no malloc per line. The tables start small
  * (the variants of ONE line are enough) and grow by themselves: no cap per line. */
 /* a context with a first arena of 'arena' bytes (the next ones, if a reset does not come first, are as big) */
 static ExpCtx *exp_ctx_new_arena(size_t arena) {

@@ -46,7 +46,7 @@ typedef struct { unsigned gen, hash; int idx; } ExpSlot;       /* a slot of the 
 typedef struct {
     char **v; int n, cap;              /* variants and their number / capacity (grows by itself: no cap) */
     ExpSlot *hs; unsigned hsize, hmask, gen;/* open-addressing hash: hs[slot].idx = index, valid if hs[slot].gen == gen (the table doubles when it is half full) */
-    char *arena; size_t acap, alen;    /* arena (per-line mode); NULL = xstrdup mode. When it is full another one is opened (the pointers already handed out stay valid) */
+    char *arena; size_t acap, alen;    /* the characters of the strings, one after the other. When it is full another one is opened (the pointers already handed out stay valid) */
     char *arena0; size_t acap0;        /* the first arena, the one that is reused at every exp_reset */
     char **xa; int nxa, cxa;           /* additional arenas, freed by the next reset */
     void *tmp;                         /* work context for the functions that replace the variants (partitions), created on demand */
@@ -55,7 +55,7 @@ typedef struct {
     char *wb; size_t wbc;              /* work buffer of the pipeline (kept between calls: no malloc per streamed line) */
     int *ib; size_t ibn;               /* work buffer of integers (the character bounds of an element): the same, for the functions that work on characters */
     unsigned char *kb; size_t kbn;     /* work buffer of the flags of the variants (which ones stay after only / where): kept between the steps and the lines */
-    int found; uint64_t bytes, blimit; int ovf;   /* (approximate) memory of the variants in xstrdup mode and its cap (0 = none); ovf = 1 if the cap was exceeded (exp_add returns -1) */
+    int found; uint64_t bytes, blimit; int ovf;   /* (approximate) memory of the variants and its cap (0 = none); ovf = 1 if the cap was exceeded (exp_add returns -1) */
     char *pq[16]; size_t pqc[16]; unsigned pqh[16]; int pqi, pqn;   /* exp_add_pf: the strings waiting to enter (a ring), with their hash: their slot of the table is prefetched meanwhile */
     int trace; char **tr_in; unsigned char *tr_k; int tr_cap;   /* trace (MosaicOptions.trace): for the variant i produced by a hash function, tr_in[i] = the string hashed, tr_k[i] = the hash (NULL/0 otherwise) */
     const char *const *cols; int npc;  /* the functions of a cross applied while it is composed: the pieces of its columns and how many are present (a where that reads them) */

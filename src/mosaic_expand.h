@@ -7,13 +7,7 @@
  * Duplicate variants are eliminated with a hash table (open addressing); the empty string is a variant like the others (a function can give it). No cap on the
  * variants per set.
  * All of this before the parts of a union are joined (each part filtered on its own). */
-/* Reusable expansion context. Two modes:
- *  - arena == NULL  : every variant is an xstrdup (used once per set in expand_one, then the pointers
- *                     pass to the set). The tables start small and double (no cap).
- *  - arena != NULL  : the variants are copied into a fixed arena, NO malloc per line (used in streaming, for
- *                     every line of the file). The reset zeroes the arena and, with a generation counter, the hash
- *                     without having to clear it every time. Small hash (enough for the few variants of a line). */
-/* the integer work buffer of the context: at least n entries (kept between calls, as exp_buf) */
+/* the integer work buffer of the context: at least n entries (kept between calls, as exp_buf: the functions run once for each element on every thread, and ask for no memory) */
 static int *exp_ibuf(ExpCtx *c, size_t n) {
     if (n > c->ibn) { size_t nc = c->ibn ? c->ibn : 64; while (nc < n) nc *= 2; int *nb = (int *)realloc(c->ib, nc * sizeof(int)); if (!nb) exp_oom(); c->ib = nb; c->ibn = nc; }
     return c->ib;
@@ -42,12 +36,11 @@ static int exp_change(ExpCtx *c, const char *s, int n, int i, int budget, int ne
 }
 /* swaps (adjacent if any==0, otherwise any two positions): level-by-level BFS up to 'budget' */
 static int exp_swaps_bfs(ExpCtx *c, int budget, long maxd, int minc, int *keep_from) {   /* level-by-level BFS; *keep_from = where level minc begins (-1 = never reached) */
-    char *buf = NULL; size_t bcap = 0;
     int fs = 0, fe = c->n; if (keep_from) *keep_from = minc == 0 ? 0 : -1;
     for (int d = 0; d < budget && fs < fe; d++) {
         for (int x = fs; x < fe; x++) {
             const char *s = c->v[x]; int n = (int)strlen(s);
-            exp_buf(&buf, &bcap, (size_t)n + 1);
+            char *buf = exp_buf(&c->wb, &c->wbc, (size_t)n + 1);
             if (!ascii_only(s)) {                                  /* UTF-8: whole characters are swapped */
                 int *bnd = exp_ibuf(c, (size_t)n + 2);
                 int nch = u8_bounds(s, n, bnd);
@@ -79,7 +72,6 @@ static int exp_swaps_bfs(ExpCtx *c, int budget, long maxd, int minc, int *keep_f
         fs = fe; fe = c->n;
         if (keep_from && d + 1 == minc) *keep_from = fs;
     }
-    free(buf);
     return 0;
 }
 /* remove per character (UTF-8) */
@@ -118,10 +110,10 @@ static void exp_change_one(ExpCtx *c, const char *s, int K, int need, const char
     int n = (int)strlen(s), ncs = (int)strlen(chset);
     if (ascii_only(s) && ascii_only(chset)) { char *buf = exp_buf(bb, bc, (size_t)n + 2); exp_change(c, s, n, 0, K, need, chset, ncs, buf); return; }
     char *buf = exp_buf(bb, bc, (size_t)n * 4 + 4);                              /* each character can become a 4-byte one */
-    int *bnd = exp_ibuf(c, (size_t)n + 2); U8Unit *cu = (U8Unit *)xmalloc(sizeof(U8Unit) * (size_t)(ncs + 1));
-    int nch = u8_bounds(s, n, bnd), ncu = 0;
+    U8Unit *cu = (U8Unit *)exp_ibuf(c, (size_t)(ncs + 1) * (sizeof(U8Unit) / sizeof(int)) + (size_t)n + 2);        /* the list, then the bounds of the element */
+    int *bnd = (int *)(cu + ncs + 1), nch = u8_bounds(s, n, bnd), ncu = 0;
     for (int i = 0; i < ncs; ) { int l = u8_clen((const unsigned char *)chset + i, ncs - i); cu[ncu].p = chset + i; cu[ncu].l = l; ncu++; i += l; }
-    exp_change_u(c, s, bnd, nch, 0, K, need, cu, ncu, buf, 0); free(cu);
+    exp_change_u(c, s, bnd, nch, 0, K, need, cu, ncu, buf, 0);
 }
 /* 1 if the set has at least one function (a step that does something) */
 static int has_transform(MosaicCtx *sx, int i) { for (const Step *s = STEPS[i]; s; s = s->next) if (step_active(s)) return 1; return 0; }       /* the set has functions (any step does something) */
@@ -143,13 +135,10 @@ static void exp_replace_each(ExpCtx *c, const ReplaceList *L, const char *s, int
 /* the steps of the pipeline, all "in place": each starts from what is in c (originals and variants from before) and ADDS its variants. A step is this sequence; the first
  * step starts from the seeds (see exp_pipeline_impl), the others from what the previous ones left. */
 /* ---- PARTITIONS: application. extract and drop REPLACE the current variants with those that satisfy the counts (the original stays only if it satisfies them) ---------------------- */
-static void pu_free(PUnits *u) { free(u->bs); free(u->be); free(u->mem); free(u->rr); }
-static void part_units(const PartDef *d, const char *s, PUnits *u) {
-    int slen = (int)strlen(s);
-    u->bs = (int *)xmalloc(sizeof(int) * (size_t)(slen + 2)); u->be = (int *)xmalloc(sizeof(int) * (size_t)(slen + 2)); u->rr = (int *)xmalloc(sizeof(int) * (size_t)(slen + 2)); u->mem = (uint64_t *)xmalloc(((size_t)slen + 2) * (2 * sizeof(uint64_t) + 2));   /* after mem: the pieces as strings */
-    memset(u->mem, 0, ((size_t)slen + 2) * sizeof(uint64_t));
+/* the pieces of s: u has its room, ps and txt the room for the pieces as strings */
+static void part_units(const PartDef *d, const char *s, PUnits *u, const char **ps, char *txt) {
     u->n = px_units(s, d->sep, d->seplen, d->tok, d->ix, u->bs, u->be);        /* the pieces: the parts between separators, or the characters / strings of the classes (the longest wins) */
-    const char **ps = (const char **)(u->mem + slen + 2); SlotCtx z; XEnv e; px_objects(s, u->bs, u->be, u->n, (char *)(ps + u->n + 1), ps, &z, &e);
+    SlotCtx z; XEnv e; px_objects(s, u->bs, u->be, u->n, txt, ps, &z, &e);
     for (int c = 0; c < d->ncls; c++) for (int k = 0; k < u->n; k++) { z.pos = k + 1; e.str = ps[k]; if (pe_xobj(d->cx[c], &e)) u->mem[k] |= (uint64_t)1 << c; }       /* a piece is in EVERY class that holds for it */
     for (int k = u->n - 1; k >= 0; k--) {
         int same = k + 1 < u->n && u->mem[k] == u->mem[k + 1] && u->be[k] - u->bs[k] == u->be[k + 1] - u->bs[k + 1] && !memcmp(s + u->bs[k], s + u->bs[k + 1], (size_t)(u->be[k] - u->bs[k]));
@@ -192,10 +181,13 @@ static void part_dfs(MosaicCtx *sx, PDfs *D, int i, size_t m, int nk, int ps) {
     if (can_skip) part_dfs(sx, D, i + 1, m, nk, rr > 0);
 }
 static void part_apply_one(MosaicCtx *sx, ExpCtx *t, const PartOp *op, const char *s) {
-    const PartDef *d = op->def; PUnits u; part_units(d, s, &u);
-    int nc = d->ncls, slen = (int)strlen(s);
-    int *buf = (int *)xcalloc((size_t)nc * 5 + (size_t)(u.n + 2) * (size_t)nc, sizeof(int));
-    int *cn = buf, *klo = buf + nc, *khi = buf + 2 * nc, *cnt = buf + 3 * nc, *lst = buf + 4 * nc, *suf = buf + 5 * nc; uint64_t named = 0;
+    const PartDef *d = op->def; int nc = d->ncls; PUnits u; uint64_t named = 0;
+    size_t N = strlen(s) + 2, ni = N * (size_t)(nc + 4) + (size_t)nc * 5;                          /* (at most N - 1 pieces) */
+    u.mem = (uint64_t *)exp_ibuf(t, (N * (2 * sizeof(uint64_t) + 3)) / sizeof(int) + 1 + ni);        /* the work buffer: 2 N words of 8 bytes, ni integers, 3 N characters */
+    const char **ps = (const char **)(u.mem + N); memset(u.mem, 0, N * sizeof(uint64_t));
+    int *s3 = (int *)(ps + N), *cn = s3 + N, *klo = cn + nc, *khi = klo + nc, *cnt = khi + nc, *lst = cnt + nc, *suf = lst + nc; char *out = (char *)(s3 + ni);
+    memset(s3, 0, (ni - 3 * N) * sizeof(int)); u.bs = suf + N * (size_t)nc; u.be = u.bs + N; u.rr = u.be + N;
+    part_units(d, s, &u, ps, out + N);
     for (int k = 0; k < u.n; k++) for (uint64_t b = u.mem[k]; b; b &= b - 1) cn[__builtin_ctzll(b)]++;
     for (int k = u.n - 1; k >= 0; k--) { for (int c = 0; c < nc; c++) suf[(size_t)k * nc + c] = suf[(size_t)(k + 1) * nc + c] + (int)((u.mem[k] >> c) & 1); }
     int ok = 1;
@@ -210,14 +202,10 @@ static void part_apply_one(MosaicCtx *sx, ExpCtx *t, const PartOp *op, const cha
         else { if (L > klo[c]) klo[c] = (int)L; if (H < khi[c]) khi[c] = (int)H; }
     }
     if (ok) {
-        int *s3 = (int *)xcalloc((size_t)u.n + 1, sizeof(int));     /* s3[i]: pieces to keep always (those of no named class, in 'drop') from i onwards */
-        for (int k = u.n - 1; k >= 0; k--) s3[k] = s3[k + 1] + (op->kind == PK_DROP && !(u.mem[k] & named));
+        for (int k = u.n - 1; k >= 0; k--) s3[k] = s3[k + 1] + (op->kind == PK_DROP && !(u.mem[k] & named));       /* s3[i]: pieces to keep always (those of no named class, in 'drop') from i onwards */
         int n1 = 0, nfull = 0; for (int c = 0; c < nc; c++) if (lst[c]) { n1++; if (khi[c] == 0) nfull++; }
-        char *out = (char *)xmalloc((size_t)slen + 1);
         PDfs D = { t, s, &u, d, named, nc, klo, khi, cnt, suf, out, nfull, n1, s3, 0, op->kind }; part_dfs(sx, &D, 0, 0, 0, 0);
-        free(out); free(s3);
     }
-    free(buf); pu_free(&u);
 }
 static void exp_pass_part(MosaicCtx *sx, ExpCtx *c, const Step *p) {               /* the operations of the step, in the written order: each adds its results (with only they take the place of the variants) */
     for (int k = 0; k < p->npops; k++) {
