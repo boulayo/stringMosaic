@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Usage: python3 tests/t_module_docs.py
 # The documents of the module describe its public interface as it is today (Y12): read from the three public headers, not by eye.
-#  - the table of docs/INTEGRATION.md that lists the fields of MosaicOptions has exactly its fields, the paragraph on MosaicView names exactly the fields of
+#  - the table of docs/INTEGRATION.md that lists the fields of MosaicOptions has exactly its fields, the table of MosaicView names exactly the fields of
 #    the view, and the section on the device names only fields of MosaicDevicePlan;
 #  - every name of the interface that a document or a comment of the module writes (mosaic_*, Mosaic*, MOSAIC_*, and Struct.field) exists today;
 #  - the guide names the version of stringmosaic.h, which is also the version of the language (Y11);
@@ -24,7 +24,7 @@ for t in PUBLIC:
 SOURCES = glob.glob(os.path.join(MOD, 'src', '*.[ch]')) + glob.glob(os.path.join(MOD, 'include', '*.h')) + glob.glob(os.path.join(MOD, 'examples', '*.c'))
 CODE = '\n'.join(nocomments(open(f, encoding='utf-8').read()) for f in SOURCES)
 NAMES = set(re.findall(r'\b(?:mosaic_|Mosaic|MOSAIC_)\w*', CODE))   # every name of the module that the code (not a comment) has
-DOCS = {os.path.relpath(f, MOD): open(f, encoding='utf-8').read() for f in [os.path.join(MOD, 'README.md'), os.path.join(MOD, 'README.it.md'), os.path.join(MOD, 'docs', 'LANGUAGE.md'), os.path.join(MOD, 'docs', 'INTEGRATION.md'), os.path.join(MOD, 'tests', 'README.md')] + SOURCES}
+DOCS = {os.path.relpath(f, MOD): open(f, encoding='utf-8').read() for f in [os.path.join(MOD, 'README.md'), os.path.join(MOD, 'docs', 'LANGUAGE.md'), os.path.join(MOD, 'docs', 'INTEGRATION.md'), os.path.join(MOD, 'tests', 'README.md')] + SOURCES}
 for name, text in DOCS.items():
     miss = sorted(u for u in set(re.findall(r'\b(?:mosaic_|Mosaic|MOSAIC_)\w*\w', text)) if u not in NAMES and not (u.endswith('_') and any(n.startswith(u) for n in NAMES)))
     check('%s: every mosaic_*, Mosaic* and MOSAIC_* name it writes exists (a name that ends with _ is a prefix)' % name, not miss, miss)
@@ -38,7 +38,7 @@ for doc in (os.path.join('docs', 'INTEGRATION.md'),):
     check('%s: the table of MosaicOptions has exactly its fields, once each' % doc, sorted(got) == sorted(FIELDS['MosaicOptions']),
           'missing %s, not fields %s' % (sorted(set(FIELDS['MosaicOptions']) - set(got)), sorted(set(got) - set(FIELDS['MosaicOptions']))))
     got = set(re.findall(r'`([a-z]\w*)`', section(DOCS[doc], 'MosaicView'))) - {n for n in NAMES}
-    check('%s: the paragraph on MosaicView names exactly its fields' % doc, got == set(FIELDS['MosaicView']),
+    check('%s: the table of MosaicView names exactly its fields' % doc, got == set(FIELDS['MosaicView']),
           'missing %s, not fields %s' % (sorted(set(FIELDS['MosaicView']) - got), sorted(got - set(FIELDS['MosaicView']))))
     got = set(re.findall(r'`([a-z]\w*)`', section(DOCS[doc], 'stringmosaic_device.h'))) - NAMES
     check('%s: the words of the section on the device that are not functions are fields of MosaicDevicePlan' % doc, got and got <= set(FIELDS['MosaicDevicePlan']), sorted(got - set(FIELDS['MosaicDevicePlan'])))

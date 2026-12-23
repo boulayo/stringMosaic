@@ -15,7 +15,7 @@
 #     #> error: text                   the program must FAIL and the message must contain this text
 #     #> warning: text                 the message on stderr must contain this text (and the program succeeds)
 # It is run as:  stringmosaic --sets FILE --list 100000000 --quiet  (plus the options of the example): the file is exactly what is read, with no additions
-# (in 3.0 there are no hidden separators, tails or directions: the file says them). The relative paths of file(...) start next to the sets file: FILE is written in a folder
+# (there are no hidden separators, tails or directions: the file says them). The relative paths of file(...) start next to the sets file: FILE is written in a folder
 # with a copy of the examples/ of the folder of the document (for the guide in docs/ and the files in examples/: the folder that contains examples/), so that
 # 'file examples/word_list.txt' is found as in the documentation; that folder is also the current one. In the documents (.md) the ```sets code blocks that contain '#>' lines are checked.
 import os, sys, re, glob, shlex, subprocess, tempfile, shutil
@@ -68,7 +68,7 @@ def run_example(name, text, cwd):
         args = [TOOL, '--sets', tmp.name, '--list', '100000000', '--quiet'] + d['options']
         r = subprocess.run(args, capture_output=True, text=True, errors='replace', cwd=cwd, timeout=900)
     finally: os.unlink(tmp.name)
-    sane = r.returncode >= 0 and 'ERRORE FATALE' not in r.stderr and 'Sanitizer' not in r.stderr
+    sane = r.returncode >= 0 and 'FATAL ERROR' not in r.stderr and 'Sanitizer' not in r.stderr
     if d['error'] is not None:
         check(name + ': expected error "%s"' % d['error'], sane and r.returncode != 0 and d['error'] in r.stderr, 'rc=%d %s' % (r.returncode, r.stderr[-300:])); return
     lines = [unesc(l) for l in r.stdout.split('\n')[:-1]]; got = set(lines)                  # (an empty line: the empty text, written "" in #> elements: B4b-5)

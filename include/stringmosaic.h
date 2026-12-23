@@ -174,7 +174,7 @@ typedef struct MosaicView {
 } MosaicView;
 
 /* ---- life ---- */
-MosaicCtx *mosaic_new(const MosaicOptions *opt);          /* NULL if out of memory, or if opt was not prepared by mosaic_options_init of this version (the reason goes to opt->message or stderr) */
+MosaicCtx *mosaic_new(const MosaicOptions *opt);          /* NULL if out of memory, or if opt was not prepared by mosaic_options_init of this version (the reason goes to stderr: the fields of opt cannot be trusted) */
 void mosaic_free(MosaicCtx *c);
 /* Reads the file, checks it, plans the memory, builds the picks and the composites, expands the functions, joins the unions read part after part, fixes separators and tails, prepares the pieces.
  * 0 = ok; other = error (the message has already gone to MosaicOptions.message or stderr; the suggested exit code is 2). */

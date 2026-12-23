@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Usage: python3 tests/t_win.py <stringmosaic>
-# Numbers beyond 2^31: on Windows 'long' is 32 bits, on Linux 64. These cases went unnoticed as long as the tests ran only on Linux:
-# here they run both on the Linux build (quick level) and on the exe under wine (win level of run_tests.py).
+# Numbers beyond 2^31: on Windows 'long' is 32 bits, on Linux 64. A test that runs only on Linux does not notice these cases:
+# here they run on every build (the quick tier), so also on the Windows one.
 import os, sys, subprocess, tempfile, re
 TOOL = os.path.abspath(sys.argv[1]); WORK = tempfile.mkdtemp(prefix='win_')
 ok = bad = 0

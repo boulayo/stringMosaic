@@ -1085,7 +1085,7 @@ static int bd_pick_rule(BindCx *B, AstNode *W, int set, PePick *E, StepFns *x) {
     B->set = set + 1;
     for (int i = 0; i < nr; i++) { if (bd_expr(B, rest[i])) return -1; if (nr > 1 && rest[i]->bt != T_B) return bd_fail(B, rest[i]->pos, "'and' expects a condition (true/false), not a number"); }
     if (nr && rest[0]->bt != T_B) return bd_fail(B, rest[0]->pos, "'where' needs a condition (true or false)");
-    if (B->whole && x) return bd_fail(B, rest[0]->pos, "after a function, a condition on the string and one on the objects of the pick (count, sum...) are joined only with 'and'");
+    if (B->whole && x) return bd_fail(B, rest[0]->pos, "after a function, a condition on the string and one on the picked objects are joined only with 'and'");
     E->whole |= B->whole;
     XN *all = NULL;
     for (int v = 0; v < nv && nr; v++) {

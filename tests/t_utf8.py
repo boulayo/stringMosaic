@@ -100,8 +100,8 @@ def run(text):
 def cands(ss): return set(x for x in ss if x)                     # --list prints the empty text as an empty line (B4b-5): the comparisons leave it out
 # a hand-written case for each function
 hand = [
-    ('reverse by characters', '[a] {città} reverse', {'città', 'àttic'}),
-    ('case', '[a] {città} lowercase uppercase', {'città', 'CITTÀ'}),
+    ('reverse by characters', '[a] {café} reverse', {'café', 'éfac'}),
+    ('case', '[a] {café} lowercase uppercase', {'café', 'CAFÉ'}),
     ('cap', '[a] {ÉCOLE, привет} capitalize', {'ÉCOLE', 'École', 'привет', 'Привет'}),
     ('remove 1', '[a] {èé} remove(0, 1)', {'èé', 'è', 'é'}),
     ('swap 1', '[a] {àb} swap(0, 1, 1)', {'àb', 'bà'}),

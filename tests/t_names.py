@@ -57,14 +57,14 @@ same('extract(count(in v) ...) with the class V', '[s] {aei} classes(V = in {a, 
 error('a class defined twice in two cases', '[s] {ab} classes(V = in {a}, v = in {e}) substring(1, 1000) where(count(in V) = 1)', ['class defined twice'])
 
 # ---- names with letters outside ASCII
-same('in CITTÀ finds [Città]', '[Città] {rome}\n\n[w] {rome, milan} where(in CITTÀ)', ['rome'])
-same('cross(CITTÀ, ...) finds [Città]', '[Città] {rome}\n\n[t] cross(CITTÀ, {!})\n', ['rome!'])
-same('[CITTÀ] union {x} finds [Città]', '[Città] {rome}\n\n[t] [CITTÀ] union {x}\n', ['rome', 'x'])
+same('in CAFÉ finds [Café]', '[Café] {rome}\n\n[w] {rome, milan} where(in CAFÉ)', ['rome'])
+same('cross(CAFÉ, ...) finds [Café]', '[Café] {rome}\n\n[t] cross(CAFÉ, {!})\n', ['rome!'])
+same('[CAFÉ] union {x} finds [Café]', '[Café] {rome}\n\n[t] [CAFÉ] union {x}\n', ['rome', 'x'])
 same('Greek: in ΛΌΓΟΣ finds [Λόγος] (σ, ς and Σ are one letter)', '[Λόγος] {α}\n\n[w] {α, β} where(in ΛΌΓΟΣ)', ['α'])
 
 # ---- a name is defined once, in any case
 error('[Names] and [names] are the same set, defined twice', '[Names] {anna}\n\n[names] {luke}\n\n[candidate] cross(Names, names)', ["line 3: the set 'names' is already defined at line 1"])
-error('[Città] and [CITTÀ] are the same set, defined twice', '[Città] {rome}\n\n[CITTÀ] {milan}\n\n[candidate] cross(Città, CITTÀ)', ['already defined at line 1'])
+error('[Café] and [CAFÉ] are the same set, defined twice', '[Café] {rome}\n\n[CAFÉ] {milan}\n\n[candidate] cross(Café, CAFÉ)', ['already defined at line 1'])
 error('[a] and [ A ] are the same set (spaces and case)', '[a] {x}\n\n[A] {y}\n\n[candidate] cross(a, A)', ['already defined at line 1'])
 
 # ---- the elements keep their case
@@ -87,12 +87,12 @@ error('a name of more than 1023 characters in a condition is a name that no set 
 
 # ---- one grammar of the names: a bare name is made of letters (any script), digits and _ everywhere; a hyphen is part of a name only when the whole name is a declared set (it is also the minus);
 #      anything else goes in brackets, without quotes ([bad words])
-same('letters outside ASCII bare: [Città] copied', '[Città] {a, b}\n[x] Città uppercase only\n', ['A', 'B'])
-same('letters outside ASCII bare: in a union, on the right', '[Città] {a, b}\n[y] {q} union Città\n', ['q', 'a', 'b'])
-same('letters outside ASCII bare: in a union, on the left', '[Città] {a, b}\n[y] Città union {q}\n', ['q', 'a', 'b'])
-same('letters outside ASCII bare: a set in parentheses', '[Città] {a, b}\n[x] (Città uppercase only)\n', ['A', 'B'])
+same('letters outside ASCII bare: [Café] copied', '[Café] {a, b}\n[x] Café uppercase only\n', ['A', 'B'])
+same('letters outside ASCII bare: in a union, on the right', '[Café] {a, b}\n[y] {q} union Café\n', ['q', 'a', 'b'])
+same('letters outside ASCII bare: in a union, on the left', '[Café] {a, b}\n[y] Café union {q}\n', ['q', 'a', 'b'])
+same('letters outside ASCII bare: a set in parentheses', '[Café] {a, b}\n[x] (Café uppercase only)\n', ['A', 'B'])
 same('letters outside ASCII bare: a name that starts with one', '[éa] {a, b}\n[x] éa uppercase only\n', ['A', 'B'])
-same('letters outside ASCII bare: the name in another case', '[Città] {a, b}\n[x] CITTÀ uppercase only\n', ['A', 'B'])
+same('letters outside ASCII bare: the name in another case', '[Café] {a, b}\n[x] CAFÉ uppercase only\n', ['A', 'B'])
 LONG1023 = 'n' * 1023
 same('a name of 1023 characters is copied, as the guide says', '[%s] {a, b}\n[x] %s uppercase only\n' % (LONG1023, LONG1023), ['A', 'B'])
 same('a name of 1023 characters in a union', '[%s] {a, b}\n[y] {q} union %s\n' % (LONG1023, LONG1023), ['q', 'a', 'b'])

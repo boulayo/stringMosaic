@@ -15,6 +15,9 @@ def lq(e):                                                          # an element
     return '"%s"' % e.replace('\\', '\\\\').replace('"', '\\"') if not e or e != e.strip(' \t') or re.search(r'[,{}()\[\]"#\\]', e) or re.match(r'\w+\s*\(', e) else e
 def lst_of(els): return '{' + ', '.join(lq(e) for e in els) + '}'
 TOOL = os.path.abspath(sys.argv[1]); SEED = int(sys.argv[2]) if len(sys.argv) > 2 else 1; N = int(sys.argv[3]) if len(sys.argv) > 3 else 400
+TABLES = re.search(r'\(Unicode ([\d.]+)\)', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'mosaic_unicode.h'), encoding='utf-8').readline()).group(1)
+if TABLES != unicodedata.unidata_version:                           # the reference must have the same characters as the tables
+    print('SKIP: the tables of the module are Unicode %s, this Python has Unicode %s' % (TABLES, unicodedata.unidata_version)); sys.exit(0)
 WORK = tempfile.mkdtemp(prefix='unicode_'); rnd = random.Random(SEED)
 ok = bad = 0
 def check(name, cond, note=''):

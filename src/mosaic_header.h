@@ -1,7 +1,7 @@
 /* mosaic_header.h - THE HEADER of a set: the items of its syntax tree (mosaic_ast.h, AK_HEADER: English words, arguments in parentheses, lists in braces) built into what the
  * engine uses (HdrCanon), then given to the set by the reader of the file (mosaic_reader.h, hdr_build).
  *
- *     [names] {anna, marco} uppercase remove(1) swap(0, 2, 1) where len >= 4 and len <= 12 change(1, {0, 1}) replace({a => 4})   # comment
+ *     [names] {anna, peter} uppercase remove(1) swap(0, 2, 1) where len >= 4 and len <= 12 change(1, {0, 1}) replace({a => 4})   # comment
  *
  * bh_items builds a header item by item: the source of the elements (a list, range, dates, cross / permute / union, file, text or pick: one kind per set) with its parts (sep, tail,
  * directions), then the chain of STEPS (Step: one per function or where, in the written order, each with its StepFns, its replace lists and its extract/drop operations). A word of the header is the word of its table (HC_FNS: only, the functions, the sources) wherever it is written, whatever is declared: a set

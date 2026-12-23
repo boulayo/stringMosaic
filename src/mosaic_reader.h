@@ -181,8 +181,8 @@ static int load_sets(MosaicCtx *sx, const char *path) {
     if (bom16((const unsigned char *)f)) { mosaic_msg(sx, "sets (%s): the file is UTF-16\n", path); return -2; }   /* (its zeros are no NUL of a UTF-8 file) */
     if (nul) { mosaic_msg(sx, "sets: line %d: the line has a NUL byte\n", nul); return -2; }
     snprintf(USED_SETS_FILE, sizeof USED_SETS_FILE, "%s", path);
-    plan_init(sx);                                                                     /* the memory cap (and the plan of a saved state): the sets built while the file is read keep to it */
     AstTree *t = tree_read(sx, AST_FILE, f); free(own);
+    plan_init(sx);                                                                     /* the memory cap (and the plan of a saved state, tied to the text just read): the sets built from here on keep to it */
     if (t->nerr) return ast_msg(sx, "sets: ", t, t->epos, LX_SYNTAX);
     for (AstNode *d = t->root->kid; d; d = d->next) if (d->kind == AK_DECL) {
         const char *w; int n = ast_qtrim(d, &w), line = ast_line(t, d->pos); char *nm = hc_dup(w, (size_t)n); int k = nm_find(sx, nm);

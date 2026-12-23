@@ -122,7 +122,7 @@ static void pkh_put(PkHash *h, const char *s, int v) {
 static void pkh_free(PkHash *h) { free(h->k); free(h->v); memset(h, 0, sizeof *h); }
 /* ---- the NAMES chosen by the user (sets, the columns of a cross, classes, the labels of case, the two items of a pair) do not distinguish upper and lower case, like the words
  * of the language (the rule of SQL for identifiers without quotes): [Names] and [names] are one set, in NAMES finds it. Two names are the same when their characters are the same after
- * the simple case mapping of Unicode (Città = CITTÀ, Σ = σ = ς); a byte that is not UTF-8 is compared as it is. Only the ELEMENTS (the strings, the objects of a pool, the values of a
+ * the simple case mapping of Unicode (Café = CAFÉ, Σ = σ = ς); a byte that is not UTF-8 is compared as it is. Only the ELEMENTS (the strings, the objects of a pool, the values of a
  * column) keep their case: they are compared with strcmp. The names are compared while the file is read, never per candidate. */
 static uint32_t name_char(const char **s) {                                      /* the character at *s as the names compare it; *s goes past it */
     const unsigned char *p = (const unsigned char *)*s; int l = u8_clen(p, 4);    /* (4 is safe: u8_clen stops at the terminating zero, which is not a continuation byte) */

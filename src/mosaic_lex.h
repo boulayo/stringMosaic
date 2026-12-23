@@ -21,7 +21,7 @@
 #define LX_SYNTAX "syntax error"
 
 /* ---------------------------------------------------------------------------------------------------- characters */
-/* THE character of a name written bare, everywhere: an ASCII letter, a digit, '_', or a byte >= 0x80 (a letter of another script: Città, Σ). A name with anything else (a space, a
+/* THE character of a name written bare, everywhere: an ASCII letter, a digit, '_', or a byte >= 0x80 (a letter of another script: Café, Σ). A name with anything else (a space, a
  * hyphen, a symbol) is written in brackets: [bad-words], in [bad-words] */
 static inline int name_ch(int c) { unsigned char u = (unsigned char)c; return (u >= 'a' && u <= 'z') || (u >= 'A' && u <= 'Z') || (u >= '0' && u <= '9') || u == '_' || u >= 0x80; }
 static inline int lx_space(int c) { return c == ' ' || c == '\t'; }

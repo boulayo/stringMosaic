@@ -19,11 +19,13 @@ static int build_all(MosaicCtx *sx) {
     return r;
 }
 
-/* the text of a candidate as every program should print it (stringmosaic --list and --dump print it so): u8_line, so a candidate stays on one line. len < 0: up to the NUL */
+/* the text of a candidate as every program should print it (stringmosaic --list and --dump print it so): u8_line, so a candidate stays on one line. len < 0: up to the NUL.
+ * A program calls it also outside the calls of the module, where no context is in use: a long text takes a block of the host's, not one of a context */
 void mosaic_print_text(FILE *f, const char *s, int len) {
-    size_t n = len < 0 ? strlen(s) : (size_t)len; char b[1024], *t = 4 * n <= sizeof b ? b : (char *)xmalloc(4 * n);
+    size_t n = len < 0 ? strlen(s) : (size_t)len; char b[1024], *t = 4 * n <= sizeof b ? b : (char *)mem_host(4 * n);
+    if (!t) { t = b; n = sizeof b / 4; }                                                  /* no memory: the start of the text */
     fwrite(t, 1, u8_line(t, s, n), f);
-    if (t != b) free(t);
+    if (t != b) mem_unhost(t);
 }
 /* Writes to 'out' the content of the sets as the module sees it: for each set name, role, how many elements, and (if dump != 0) the elements, one per line
  * (mosaic_print_text). Used by the command-line tool (stringmosaic --dump) and by diagnostics. */
@@ -31,7 +33,7 @@ void mosaic_dump(MosaicCtx *sx, FILE *out, int dump) { MOSAIC_CUR(sx);
     for (int i = 0; i < NSETS; i++) {
         const StreamSrc *S = NULL; for (int q = 0; q < NSRC; q++) if (SRC[q].set == i) S = &SRC[q];       /* the source this set feeds, if any */
         int listed = S && S->mem;                                      /* its elements are rebuilt from a list or an index (an ordinary member that moved there too) */
-        const char *how = !S || S->ord ? "" : S->gen == SRC_TEXT ? (S->tx_dups ? "  (from text, streamed, with repeated ones)" : "  (from text, streamed)") : S->mem ? "  (generated on the fly)" : "  (from file, streamed)";
+        const char *how = !S ? (i == STREAMSET ? "  (a union, streamed part after part)" : "") : S->ord ? "" : S->gen == SRC_TEXT ? (S->tx_dups ? "  (from text, streamed, with repeated ones)" : "  (from text, streamed)") : S->mem ? "  (generated on the fly)" : "  (from file, streamed)";
         fprintf(out, "[%s]%s%s  elements: %lld%s\n", SETNAME[i], OFF[i] ? " [off]" : "", MERGED_INTO[i] >= 0 ? " [merged into a group]" : "",
                 listed && (!S->ord || S->owned) ? S->nseeds : (long long)NEL[i], how);
         if (listed && (!S->ord || S->owned) && dump) {            /* a set generated on the fly (text, big composite): the elements are rebuilt from the index */

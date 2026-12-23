@@ -79,6 +79,12 @@ r = tool(SETS, '--set', 'WORD', '--count'); check('L17: --set with --count (a na
 r = tool(SETS, '--set', 'nothing', '--list', '10'); check('L17: --set with a name that is no set: the error', r.returncode == 2 and 'there is no set named "nothing"' in r.stderr, (r.returncode, r.stderr[-200:]))
 r = tool('[c] {a, b}\n[w] pick 2 from c\n  sep {-}\n[x] {z}\n\n[candidate] cross(w, x)', '--set', 'w', '--list', '10', '--quiet'); check('L17: --set on a pick: its picks', r.returncode == 0 and sorted(r.stdout.split()) == ['a-b', 'b-a'], (r.stdout, r.stderr[-200:]))
 r = tool('[p] {a, b}\n[q] {c}\n[z] {1}\n[a] cross(p, q)\n[k] cross(a, z)\n', '--dump'); check('--dump: the sets that only another set reads are marked off', re.findall(r'(?m)^\[(\w)\]( \[off\])?', r.stdout)[:4] == [('p', ' [off]'), ('q', ' [off]'), ('z', ''), ('a', '')], r.stdout[:300])
+for opt in (['--dump'], ['--count', '--explain']):
+    r = tool('[n] file(names.txt) capitalize\n[c] {z}\n[w] n union c reverse\n', *opt)
+    check('%s: a union read part after part is said to be streamed, and its elements are not read from a list' % opt[-1], r.returncode == 0 and re.search(r'(?m)^\[w\]  elements: 1  \(a union, streamed part after part\)$|^  w +on the fly / streamed$', r.stdout + r.stderr) and
+          ('\nz\n' in r.stdout or 'candidates: 7\n' in r.stdout), (r.returncode, r.stdout[-300:], r.stderr[-300:]))
+r = tool('[a] {alpha, beta}\n[b] {gamma, delta}\n[u] (a union b) leet(0, 1000)\n', '--explain', '--count', '--ram-budget', '0.000001')
+check('--explain: a union generated on the fly, its memory and the signature of the content', r.returncode == 0 and 'candidates: 24\n' in r.stdout and 'content ' in r.stdout + r.stderr, (r.returncode, r.stdout[-200:], r.stderr[-300:]))
 r = tool('[n] file(names.txt) uppercase\n[x] {z}\n\n[candidate] cross(n, x)', '--set', 'n', '--list', '10', '--quiet'); check('L17: --set on a set read from a file: its lines after its functions', r.returncode == 0 and r.stdout.split() == ['anna', 'ANNA', 'bob', 'BOB'], (r.stdout, r.stderr[-200:]))
 r = tool('[a]! {p, q}\n[c] cross(a, {1})\n', '--set', 'a', '--list', '10', '--quiet'); check('L17: --set on a set switched off and used as an ingredient', r.returncode == 0 and r.stdout.split() == ['p', 'q'], (r.stdout, r.stderr[-200:]))
 r = tool('[a]! pick 2 from {p, q}\n[c] {1}\n', '--set', 'a', '--list', '10', '--quiet'); check('L17: --set on a pick switched off: its picks', r.returncode == 0 and sorted(r.stdout.split()) == ['pq', 'qp'], (r.stdout, r.stderr[-200:]))
@@ -108,7 +114,7 @@ r = subprocess.run([CLI, '--help'], capture_output=True, text=True); names = mai
 rt = subprocess.run([CLI, '--help-tests'], capture_output=True, text=True); test_names = set(re.findall(r'(?<![\w-])--[a-z][\w-]*', rt.stdout))
 check('SM-i: --help names --help-tests and no option of the tests; --help-tests lists them', r.returncode == rt.returncode == 0 and '--help-tests' in names and not (test_names & names - {'--list', '--count', '--dump'})
       and {'--text-mode', '--pick-budget', '--twice', '--contexts'} <= test_names, (sorted(names), sorted(test_names)))
-for doc in ('README.md', 'README.it.md'):
+for doc in ('README.md',):
     got = set(re.findall(r'(?<![\w-])--[a-z][\w-]*', open(os.path.join(MOD, doc), encoding='utf-8').read()))
     check('Y15: %s names every option of --help that is not for the tests, and only options of --help' % doc, r.returncode == 0 and len(main_names) > 12 and main_names <= got <= names,
           (r.returncode, sorted(main_names - got), sorted(got - names)))
