@@ -289,10 +289,10 @@ static int bd_set_items(BindCx *B, int pos, const char *w, int j, AstNode *n, in
     for (int k = 0; k < NEL[j] && !later; k++) L->s[L->n++] = SET[j][k];
     return bd_items(B, n, L, who, pos);
 }
-/* one object of the pool, or (in a text) one text: the object (who) is it (a name of an object keeps its case: AF_CASE) */
+/* one object of the pool, or (in a text) one text: the object (who) is it */
 static void bd_one_item(BindCx *B, AstNode *n, const char *w, int who) {
     BList *L = bd_list_new(B, B->D->strmode ? BLM_TEXTS : BLM_TYPES, 1); L->s[L->n++] = (char *)w;
-    n->bk = BK_ITEMS; n->bt = T_B; n->bw = who; n->bx = L; n->fl |= AF_CASE;
+    n->bk = BK_ITEMS; n->bt = T_B; n->bw = who; n->bx = L;
 }
 /* U: AFTER A COMPARISON (and after 'when') a text is written in quotes and a bare word is a name: w, no name there, is the error; so is the name of a set or of an object where a
  * value goes (membership is written with in) */
@@ -304,7 +304,6 @@ BD_DEEP int bd_name(BindCx *B, AstNode *n, const char *w, int kw) {
     const char *m = BD_SYMMSG[y.kind][B->lvl];
     if (y.kind == SY_CTX && ((BD_CTXOK[B->lvl] >> y.idx) & 1u)) m = NULL;
     if (m) return bd_fail(B, n->pos, m, w);
-    n->fl |= AF_FOLD;
     switch (y.kind) {
     case SY_PV: n->bk = BK_PV; n->bt = T_P; n->bw = y.idx; return 0;
     case SY_COLUMN: if (bd_column_ok(B, n->pos, w, y.idx, y.nk)) return -1; n->bk = BK_TEXT; n->bt = T_S; n->bw = PE_COLW + y.idx; return 0;

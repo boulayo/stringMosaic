@@ -46,14 +46,14 @@ MUT = [
  ('every_function_replaces', C, "    if (!x->only || s->npops) return;", "    if (s->npops) return;", ['t_syntax', 't_functions_random'] + STD),
  ('only_loses_the_element_as_it_is', 'mosaic_functions.h', 'c->tn0 = c->n; c->track = 1;', 'c->tn0 = c->n;', ['t_lenargs'] + STD),
  ('only_swaps_lose_zero_swaps', 'mosaic_functions.h', '        for (int k = 0; k < snap && c->track; k++) exp_add(c, c->v[k]);\n', '', ['t_functions_random', 't_syntax'] + STD),
- ('signature_without_the_sets', 'mosaic_sig.h', 'sg_steps(o, d->kid->kid); sb_add(o, "\\n");', 'sb_add(o, "\\n");', ['t_canon']),
- # ---- R5a-a: the canonical form writes a name as the names compare it, an element in quotes that needs none without them, a where(...) that is a line as the line
- ('r5a_set_name_as_written', 'mosaic_header.h', "a->fl |= AF_FOLD; return hc_dup(x, (size_t)k);", "return hc_dup(x, (size_t)k);", ['t_canon']),
- ('r5a_column_as_written', 'mosaic_bind.h', "    n->fl |= AF_FOLD;\n", "", ['t_canon']),
- ('r5a_quotes_kept', 'mosaic_ast.h', "    return k > 0 ? k : 0;\n}", "    return 0;\n}", ['t_canon', 't_ast']),
- ('signature_order_of_the_where', 'mosaic_sig.h', 'if (n > 1) qsort(', 'if (0) qsort(', ['t_canon']),
- # ('r5a_cross_where_kept' removed: L47-b, the where(...) right after a cross is no longer a line; at the end of its header it is, as r5a_header_where_kept tests)
- # ('r5a_candidate_where_as_a_cross' removed: L47-b, a where(...) at the end of the header is a line under every set that is not a pick: the rule of the cross is gone)
+ # ---- the signatures of a file (mosaic_sig.h) and the grammar (mosaic_ast.h)
+ ('signature_without_the_text', 'mosaic_sig.h', 't = t->next) SGS(t->src);', 't = t->next) (void)0;', ['t_canon']),
+ ('signature_without_the_renders', 'mosaic_sig.h', 'SGS(sx->rnd[r].name); SG(0x102u);', '', ['t_canon']),
+ ('grammar_minus_from_the_right', 'mosaic_ast.h', 'prec == PR_TEST ? PR_ADD : prec + 1); if (!r)', 'prec == PR_TEST ? PR_ADD : prec); if (!r)', ['t_expr']),
+ ('grammar_and_as_or', 'mosaic_ast.h', '{ *prec = PR_AND; return AO_AND; }', '{ *prec = PR_OR; return AO_AND; }', ['t_expr']),
+ ('grammar_power_as_a_product', 'mosaic_ast.h', '*prec = PR_POW; return AO_POW;', '*prec = PR_MUL; return AO_POW;', ['t_expr']),
+ ('grammar_minus_on_a_sum', 'mosaic_ast.h', 'AstNode *a = ap_prefix(P, PR_UNARY); return a ? ap_one(P, AK_NEG', 'AstNode *a = ap_expr(P, PR_ADD); return a ? ap_one(P, AK_NEG', ['t_expr']),
+ ('grammar_not_on_an_and', 'mosaic_ast.h', 'AstNode *a = ap_expr(P, PR_NOT); return a', 'AstNode *a = ap_expr(P, PR_AND); return a', ['t_expr']),
  # L47-b: the where lines of a cross hold after its functions; their conjuncts on the columns are still checked on the pieces (mosaic_combread.h: comb_clauses, comb_apart)
  ('l47b_columns_after_the_functions_lost', 'mosaic_combread.h', 'if (!on && (b & 6)) w->wcol = 1;', '', ['t_syntax']),
  # L47-c: a where(...) after a function of the header names the columns as the where lines do (comb_apart), in a cross and in the candidate (filt_chain)
@@ -69,7 +69,7 @@ MUT = [
  ('e34_the_functions_of_the_candidate_by_their_text', 'mosaic_sets.h', "if (i < 0 || i == sx->cfn - 1) return", "if (i < 0) return", ['t_syntax']),
  ('v3_how_with_the_internal_name', 'mosaic_compose.h', "return si < 0 ? \"?\" : set_lbl(sx, o >= 0 ? o : si);", "return si < 0 ? \"?\" : SETNAME[o >= 0 ? o : si];", ['t_api']),
  ('e33_the_set_alone_stays_off', 'mosaic_reader.h', '        USER_OFF[c] = 0;\n', '', ['t_stringmosaic']),
- # ---- L44: the candidate written as a cross, lowered to the plan of the candidate (mosaic_reader.h: lw_lower; mosaic_sig.h: its canonical form)
+ # ---- L44: the candidate written as a cross, lowered to the plan of the candidate (mosaic_reader.h: lw_lower; mosaic_sig.h)
  ('candidate_optional_component_required', C, 'REQUIRED[j] = r < it->lo;', 'REQUIRED[j] = 1;', ['t_syntax'] + STD),
  ('candidate_tail_ignored', C, 'for (int i = 0; cs && i < cs->nsl + cs->ntl && !rc; i++) {', 'for (int i = 0; cs && i < cs->nsl && !rc; i++) {', ['t_syntax']),
  # L44-g: the functions written after the cross of the candidate (mosaic_compose.h: cm_final); L44 3b: tail and directions both under a cross that is not the candidate

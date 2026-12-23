@@ -24,8 +24,8 @@ extern "C" {
 /* ---- the version: of the header (these macros) and of the library (mosaic_version); the two must be the same. It is also the version of the language of the
  * sets file ---- */
 #define STRINGMOSAIC_VERSION_MAJOR 0
-#define STRINGMOSAIC_VERSION_MINOR 17
-#define STRINGMOSAIC_VERSION_PATCH 1
+#define STRINGMOSAIC_VERSION_MINOR 18
+#define STRINGMOSAIC_VERSION_PATCH 0
 #define STRINGMOSAIC_VERSION "0.18.0"
 const char *mosaic_version(void);                 /* the version of the library, "MAJOR.MINOR.PATCH" */
 

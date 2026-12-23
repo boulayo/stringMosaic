@@ -2,8 +2,7 @@
  * It uses only the public interface (stringmosaic.h; stringmosaic_testing.h for the options of the tests), so it is also the complete example of how a
  * program uses the library.
  *
- *   stringmosaic [OPTIONS] SETS_FILE: the options are in the table OPTS below, which --help and --help-tests print; tests/parse_diff.py compares two builds with
- *   --parse-dump, tests/t_ast.py runs --parse-ast (they need the module compiled with MOSAIC_TESTING, as the Makefile and CMake build the tool).
+ *   stringmosaic [OPTIONS] SETS_FILE: the options are in the table OPTS below, which --help and --help-tests print.
  * Exit code: 0 = ok, 2 = error in the options, in the sets file or in writing the candidates (the message is on stderr), 3 = out of memory or (--twice, --contexts)
  * different results. */
 #include <errno.h>
@@ -58,34 +57,7 @@ static void thread_join(Thread t) { pthread_join(t, NULL); }
 
 /* the messages of the module: the text on stderr (with --quiet, user != NULL: only the errors and the warnings) */
 static void on_message(void *user, const MosaicMessage *m) { if (!user || m->level < MOSAIC_LEVEL_NOTE) fprintf(stderr, "%s\n", m->text); }
-typedef struct { const char *file, *past, *only, *outp; uint64_t ram; int threads, list, count, explain, quiet, dump, count_exact, pdump, several; long double count_limit; uint64_t count_sample, limit; MosaicTestOptions t; } Args;
-/* --parse-dump: the messages are part of the dump (level, line of the sets file, code, text; "message +" continues the message above) */
-static void on_message_dump(void *user, const MosaicMessage *m) {
-    static const char *const LV[] = { "?", "error", "warning", "note", "info" };
-    FILE *f = (FILE *)user;
-    if (m->first) fprintf(f, "message %s line=%d code=%d: %s\n", m->level >= 1 && m->level <= 4 ? LV[m->level] : LV[0], m->line, m->code, m->text);
-    else fprintf(f, "message +: %s\n", m->text);
-}
-/* --parse-ast: the messages (the errors of the parser) are printed in the output, between the blocks */
-static void on_message_out(void *user, const MosaicMessage *m) { FILE *f = (FILE *)user; fprintf(f, "%s\n", m->text); }
-static int run_parse_ast(const Args *a, FILE *out) {
-    FILE *in = fopen(a->past, "rb"); if (!in) { fprintf(stderr, "cannot open %s\n", a->past); return 2; }
-    MosaicOptions o; mosaic_options_init(&o); o.message = on_message_out; o.message_user = out;
-    MosaicCtx *m = mosaic_new(&o); if (!m) { fclose(in); return 3; }
-    int rc = mosaic_parse_ast(m, in, out);
-    mosaic_free(m); fclose(in);
-    return rc ? 1 : 0;
-}
-static int run_parse_dump(const Args *a, FILE *out) {
-    MosaicOptions o; mosaic_options_init(&o);
-    o.sets_path = a->file; o.ram_budget = a->ram ? a->ram : (uint64_t)256 << 20; o.threads = a->threads > 0 ? a->threads : 1; o.message = on_message_dump; o.message_user = out;
-    MosaicCtx *m = mosaic_new(&o); if (!m) return 3;
-    mosaic_set_test_options(m, &a->t);
-    int rc = mosaic_parse_dump(m, out);
-    mosaic_free(m);
-    return rc;
-}
-
+typedef struct { const char *file, *only, *outp; uint64_t ram; int threads, list, count, explain, quiet, dump, count_exact, several; long double count_limit; uint64_t count_sample, limit; MosaicTestOptions t; } Args;
 /* ---- the candidates: one per line (mosaic_print_text) ---- */
 typedef struct { FILE *out; uint64_t done, limit; MosaicComposer *k; } ListState;
 static void on_candidate(void *user, const char *s, int len) {
@@ -110,9 +82,12 @@ static int run(const Args *a, FILE *out, FILE *err) {
         const MosaicView *v = mosaic_view(m);
         if (mosaic_prepare(m, a->quiet)) rc = 2;                               /* a set that is not in memory counted and cut into units; the plan of the assembly */
         else {
-            if (!a->quiet && v->nsets > 0) {                                    /* the summary: one line per set; the memory plan and the assembly with --explain */
+            if (!a->quiet && v->nsets > 0) {                                    /* the summary: one line per set; the memory plan, the assembly and the signatures with --explain */
                 mosaic_print_sets(m, err);
-                if (a->explain) { mosaic_print_memory(m, err); mosaic_print_assembly(m, err); }
+                if (a->explain) {
+                    mosaic_print_memory(m, err); mosaic_print_assembly(m, err);
+                    fprintf(err, "signatures: configuration %016llx, content %016llx\n", (unsigned long long)mosaic_signature(m), (unsigned long long)mosaic_content_signature(m));
+                }
             }
             long double n = mosaic_count_candidates(m); int estimated = v->ncand_estimated || v->stream_varest, cest = estimated, shown = 0, bound = 0; char nm[64];
             if (a->count) {                                                     /* --count: the candidates that come out of the window and the conditions of the candidate (exact or estimated) */
@@ -181,7 +156,7 @@ static const Opt OPTS[] = {
     { "--count-exact", "", "--count composing every candidate, however many (by default only up to --count-limit)" },
     { "--count-limit", "N", "with --count: the most candidates before the conditions that are counted exactly; above, an estimate (default 1e8)" },
     { "--count-sample", "N", "with --count: the candidates the estimate looks at (default 1e6)" },
-    { "--explain", "", "the summary has also the memory plan and the assembly" },
+    { "--explain", "", "the summary has also the memory plan, the assembly and the two signatures of the file" },
     { "--quiet", "", "only the results, the errors and the warnings: no summary of the sets, no notes" },
     { "--dump", "", "instead of the candidates, every set with its role and its elements, one per line" },
     { "--set", "NAME", "one set alone (MosaicOptions.only_set): the candidates are its elements after its functions" },
@@ -195,8 +170,6 @@ static const Opt OPTS[] = {
     { "--pick-budget", "N", NULL }, { "--pick-unit-size", "X", NULL }, { "--pick-stats", "", NULL }, { "--pick-strict", "", NULL }, { "--pick-no-prune", "", NULL },
     { "--pick-no-absorb", "", NULL }, { "--pick-seed", "N", "the knobs of the picks" },
     { "--twice", "", NULL }, { "--contexts", "N", "the whole run of --list, --count or --dump in two contexts one after the other, or in N contexts in N threads at once: the results must be the same (else exit code 3)" },
-    { "--parse-dump", "", "what the readers built from the file and the messages, deterministically (one thread and 256 MB unless given)" },
-    { "--parse-ast", "FILE", "every line START TEXT of FILE read by the parser of the syntax tree: the tree, its canonical text and the round trip, or the error" },
 };
 static void print_help(int tests) {                                          /* tests = 0: the options for who uses the tool (--help); 1: those for the tests (--help-tests) */
     if (!tests) printf("stringmosaic %s - the candidates of a sets file (the language: docs/LANGUAGE.md)\nusage: stringmosaic [OPTIONS] SETS_FILE\n"
@@ -234,8 +207,6 @@ int main(int argc, char **argv) {
         else if (!strcmp(s, "--explain")) a.explain = 1;
         else if (!strcmp(s, "--quiet")) a.quiet = 1;
         else if (!strcmp(s, "--dump")) a.dump = 1;
-        else if (!strcmp(s, "--parse-dump")) a.pdump = 1;
-        else if (!strcmp(s, "--parse-ast")) a.past = v;
         else if (!strcmp(s, "--twice")) twice = 1;
         else if (!strcmp(s, "--contexts")) nctx = (int)num(s, v, MOSAIC_NUM_WHOLE, 0, 64);
         else if (!strcmp(s, "--threads")) a.threads = (int)num(s, v, MOSAIC_NUM_WHOLE, 0, INT_MAX);
@@ -252,10 +223,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(s, "--out")) a.outp = v;
         else if (!strcmp(s, "--ram-budget")) { a.ram = (uint64_t)(num(s, v, MOSAIC_NUM_MB, 0, 1e12L) * 1048576.0L); if (!a.ram) a.ram = 1; }   /* MB, or with k m g */
     }
-    a.t.dump_corpus = getenv("MOSAIC_DUMP_CORPUS");                /* the corpus of the tests of the readers (tests/collect_corpus.py) */
-    if (a.past) return run_parse_ast(&a, stdout);
     if (!a.file) { fprintf(stderr, "no sets file\nusage: stringmosaic [OPTIONS] SETS_FILE   (stringmosaic --help lists the options)\n"); return 2; }
-    if (a.pdump) return run_parse_dump(&a, stdout);
     if ((twice || nctx) && (a.outp || !(a.list || a.count || a.dump))) { fprintf(stderr, "--twice and --contexts compare the output of --list, --count or --dump\n"); return 2; }
     if (a.outp && !a.count) {                                       /* (--count wins over --out, as over --list) */
         FILE *f = utf8_fopen(a.outp); if (!f) { fprintf(stderr, "cannot open %s\n", a.outp); return 2; }

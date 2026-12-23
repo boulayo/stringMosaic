@@ -1,7 +1,6 @@
 # Makefile - StringMosaic BY ITSELF: nothing of a host program is needed, the folder can be copied anywhere, under any name. The sources are taken from the folder of
 # this file; BUILD, when it is not an absolute path, is relative to the folder make runs in (make -C FOLDER: inside the module; make -f FOLDER/Makefile: where you are).
-#   make             the static library  BUILD/libstringmosaic.a  and the command-line tool  BUILD/stringmosaic (the tool is compiled with its own copy of the module,
-#                    with MOSAIC_TESTING: the tools of the tests, --parse-dump and --parse-ast, which the library leaves out)
+#   make             the static library  BUILD/libstringmosaic.a  and the command-line tool  BUILD/stringmosaic (the tool is compiled with its own copy of the module)
 #   make lib | tool  one of the two (a program links the library with -lm -lpthread and includes "stringmosaic.h" with -I of the folder include/)
 #   make SAN=asan    with AddressSanitizer + UBSan (memory errors of the module alone); SAN=tsan with ThreadSanitizer (stringmosaic --contexts N: the contexts share nothing)
 #   make test        the quick tests of the module on the tool (tests/run_tests.py; make test-full: all of them; make SAN=asan test: on the tool built with the sanitizers)
@@ -31,7 +30,7 @@ $(BUILD)/libstringmosaic.a: $(wildcard $(D)include/*.h $(D)src/*.h) $(D)src/stri
 	rm -f $@ && ar rcs $@ $(BUILD)/stringmosaic.o
 $(BUILD)/stringmosaic: $(D)src/stringmosaic_cli.c $(wildcard $(D)include/*.h $(D)src/*.h) $(D)src/stringmosaic.c
 	@mkdir -p $(BUILD)
-	$(CC) $(OPT) $(W) -DMOSAIC_TESTING $(STACK) -o $@ $(D)src/stringmosaic_cli.c $(D)src/stringmosaic.c -lm -lpthread
+	$(CC) $(OPT) $(W) $(STACK) -o $@ $(D)src/stringmosaic_cli.c $(D)src/stringmosaic.c -lm -lpthread
 test test-full: tool
 	CC="$(CC)" $(PYTHON) $(D)tests/run_tests.py $(if $(filter test,$@),quick,full) --tool $(BUILD)/stringmosaic
 clean:

@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 # Usage: python3 tests/t_bind.py <stringmosaic> [--regen]
-# The binder (mosaic_bind.h) and the builder of the headers (mosaic_header.h), steps R3 and R4 of the restoration of the readers: the reader of the conditions since step R4a,
-# the reader of the headers since step R4b. Hand-written sets files, each case accepted with the structures that --parse-dump prints recorded in tests/t_bind.golden (a digest
-# per case: the structures the readers before R4a and R4b built, the decisions aside; --regen writes the file again after a change made on purpose), or refused with the
-# message, at its line and at the column of the place (the '^' under the text of the condition or of the header):
+# The binder of the conditions (mosaic_bind.h) and the builder of the headers (mosaic_header.h). Hand-written sets files: each case is accepted, with the candidates and the summary of its sets recorded in
+# tests/t_bind.golden (a digest per case; --regen writes the file again after a change made on purpose), or refused with the message, at its line and at the column of the place (the '^'
+# under the text of the condition or of the header):
 #   1. every form of a condition: each function of the table (count, count(distinct), sum, max, min, groups, values, run, disjoint, pattern, first, last, adjacent, ascending,
 #      descending, count_pairs; count(...), len(...), bytes(...) of a text), each level (a whole pick, an object, a pair, the joint of sep ... at, a piece, the text of an
 #      element), each kind of text (where, the lines of a cross, the lines of the candidate, the where lines of a pick with per, sep ... at, classes, extract and drop, the numeric
 #      arguments);
-#   2. the decisions (RL1, RL5, RL6, RL9-RL12) and the defects of the readers before R4a (D1, D2, D4, D6, D8);
+#   2. the rules of the names, of the texts in quotes and of the lists (the marks RL, D, N, L before a case);
 #   3. every row of the table of the words of a header (HC_FNS: the roles, only, the functions, the sources), the sets of their own (a set in parentheses, distinct,
-#      a cross next to union, the pool of a pick), the checks of a header (also those that today's reader made after it), the decisions RL1, RL10, RL13, RL16, RL17.
+#      a cross next to union, the pool of a pick), the checks of a header.
 import os, sys, re, glob, tempfile, shutil, subprocess, hashlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -18,21 +17,17 @@ PROG = os.path.abspath(sys.argv[1]); REGEN = '--regen' in sys.argv[2:]; GOLDEN =
 fails = []
 def fail(msg): fails.append(msg)
 WORK = tempfile.mkdtemp(prefix='t_bind_')
-open(os.path.join(WORK, 'words.txt'), 'w', newline='').write('ab\ncd\n')           # the file of file(...) and text(...) (its bytes are in its signature)
+open(os.path.join(WORK, 'words.txt'), 'w', newline='').write('ab\ncd\n')           # the file of file(...) and text(...)
 
 def digest(s): return hashlib.sha1(s.encode('utf-8', 'replace')).hexdigest()[:16]
-def dump_of(text):
-    """--parse-dump of a sets text: the exit code, the dump and the first error message (its lines: the message, then the text of the condition and the '^')"""
+def list_of(text):
+    """the candidates of a sets text: the exit code, the list with the summary of the sets (which ones are used, their role and their elements) and the first error message (its
+    lines: the message, the line of the file and the '^')"""
     path = os.path.join(WORK, 'case.txt'); open(path, 'w', encoding='utf-8', newline='').write(text)
-    r = subprocess.run([PROG, '--parse-dump', 'case.txt'], capture_output=True, text=True, errors='replace', cwd=WORK, timeout=120)   # (by its name: a relative path of file(...) is printed as written)
-    msg = []
-    for l in r.stdout.split('\n'):
-        if l.startswith('message error'): 
-            if msg: break
-            msg.append(l.split(': ', 1)[-1])
-        elif l.startswith('message +: ') and msg: msg.append(l[len('message +: '):])
-        elif msg: break
-    return r.returncode, r.stdout, msg
+    r = subprocess.run([PROG, 'case.txt', '--list', '100000', '--threads', '1'], capture_output=True, text=True, errors='replace', cwd=WORK, timeout=120)
+    msg = r.stderr.split('\n')[:-1]
+    while msg and msg[0].startswith((' ', 'WARNING')): msg.pop(0)
+    return r.returncode, r.stdout + r.stderr, msg[:next((i for i, l in enumerate(msg) if l.strip() == '^'), len(msg)) + 1]
 golden = {}
 if os.path.exists(GOLDEN) and not REGEN:
     for l in open(GOLDEN, encoding='utf-8'):
@@ -41,7 +36,7 @@ newgold = {}
 
 # ---- the cases: (sets text, [(kind, the text of the unit, verdict, detail)])
 #   'same'                       (kind: where, cross_where, union_where, filters, pick_where, sep_at, classes, counts, int, header): the file is accepted and its
-#                                structures are those of tests/t_bind.golden
+#                                candidates and the summary of its sets are those of tests/t_bind.golden
 #   'err', (message, token, n)   refused with the message, at line n, the whole line of the file under it and the '^' under the place where token starts in the text of
 #                                the unit (None: not checked); the text of a header is "[name]" and what follows it
 CARDS = '[value] {A, K, Q}\n[suit] {h, s}\n[hand] pick 3 from cross(value, suit)\n'
@@ -368,11 +363,11 @@ case(hdr('a remove(1,\n  2) uppercase(1)'), ('header', '  2) uppercase(1)', 'err
 
 CONDS = ('where', 'cross_where', 'union_where', 'filters', 'pick_where', 'sep_at', 'classes', 'counts', 'int', 'header')
 def check_cond(text, kind, unit, verdict, detail):
-    rc, out, msg = dump_of(text); key = digest(text)
+    rc, out, msg = list_of(text); key = digest(text)
     if verdict == 'same':
         if rc != 0: fail('%s %r: expected it to be accepted, got %r' % (kind, unit, ' | '.join(msg) or rc)); return
         newgold[key] = digest(out)
-        if not REGEN and golden.get(key) != newgold[key]: fail('%s %r: the structures are not those of %s (%s)' % (kind, unit, os.path.basename(GOLDEN), 'no digest' if key not in golden else 'another digest'))
+        if not REGEN and golden.get(key) != newgold[key]: fail('%s %r: the candidates or the summary of the sets are not those of %s (%s)' % (kind, unit, os.path.basename(GOLDEN), 'no digest' if key not in golden else 'another digest'))
         return
     m, tok, line = detail
     if rc == 0 or not msg: fail('%s %r: expected an error, the file is accepted' % (kind, unit)); return
@@ -392,7 +387,7 @@ for text, exp in C: check_case(text, exp)
 ncases = sum(len(e) for _, e in C)
 if REGEN:
     with open(GOLDEN, 'w', encoding='utf-8') as f:
-        f.write('# tests/t_bind.py: for every hand-written condition or header that is accepted, the digest of its sets text and the digest of what --parse-dump prints for it\n')
+        f.write('# tests/t_bind.py: for every hand-written condition or header that is accepted, the digest of its sets text and the digest of what --list 100000 prints for it (the candidates and the summary of its sets)\n')
         for k in sorted(newgold): f.write('%s %s\n' % (k, newgold[k]))
 
 shutil.rmtree(WORK, ignore_errors=True)

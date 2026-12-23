@@ -26,7 +26,7 @@ def _find(mod, fn, old):                                   # the file of the mod
 
 def _build(d):                                             # the tool stringmosaic of the copy d
     exe = os.path.join(d, 'stringmosaic' + ('.exe' if os.name == 'nt' else ''))
-    c = subprocess.run(['cc', '-O1', '-std=gnu11', '-w', '-DMOSAIC_TESTING', '-I' + os.path.join(d, 'include'), '-o', exe, os.path.join(d, 'src', 'stringmosaic_cli.c'), os.path.join(d, 'src', 'stringmosaic.c'),
+    c = subprocess.run(['cc', '-O1', '-std=gnu11', '-w', '-I' + os.path.join(d, 'include'), '-o', exe, os.path.join(d, 'src', 'stringmosaic_cli.c'), os.path.join(d, 'src', 'stringmosaic.c'),
                         '-lm', '-lpthread'], capture_output=True, text=True)
     return (exe, '') if c.returncode == 0 else (None, (c.stderr.strip().splitlines() or ['?'])[-1][:150])
 

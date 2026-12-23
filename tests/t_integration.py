@@ -18,7 +18,7 @@ W = tempfile.mkdtemp(prefix='integration_')
 def run(cmd, **kw): return subprocess.run(cmd, capture_output=True, text=True, errors='replace', timeout=600, **kw)
 # the tool, the reference: built from the same sources
 tool = os.path.join(W, 'stringmosaic' + EXE)
-c = run([CC, '-O2', '-std=gnu11', '-DMOSAIC_TESTING', '-I', os.path.join(MOD, 'include'), '-o', tool, os.path.join(MOD, 'src', 'stringmosaic_cli.c'), os.path.join(MOD, 'src', 'stringmosaic.c'), '-lm', '-lpthread'] + (['-lshell32'] if os.name == 'nt' else []))
+c = run([CC, '-O2', '-std=gnu11', '-I', os.path.join(MOD, 'include'), '-o', tool, os.path.join(MOD, 'src', 'stringmosaic_cli.c'), os.path.join(MOD, 'src', 'stringmosaic.c'), '-lm', '-lpthread'] + (['-lshell32'] if os.name == 'nt' else []))
 if c.returncode: print('FAIL: the tool does not build:', c.stderr[-800:]); sys.exit(1)
 names = sorted(f[:-2] for f in os.listdir(EX) if f.endswith('.c'))
 check('the examples are there: %s' % ', '.join(names), {'minimal', 'all_strings', 'count', 'units'} <= set(names))

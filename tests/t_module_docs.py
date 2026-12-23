@@ -44,6 +44,7 @@ for doc in (os.path.join('docs', 'INTEGRATION.md'),):
     check('%s: the words of the section on the device that are not functions are fields of MosaicDevicePlan' % doc, got and got <= set(FIELDS['MosaicDevicePlan']), sorted(got - set(FIELDS['MosaicDevicePlan'])))
 # Y11: one version, of the module and of the language: the guide names the version of stringmosaic.h
 V = re.search(r'#define STRINGMOSAIC_VERSION "([\d.]+)"', PUBLIC[0]).group(1)
+check('stringmosaic.h: MAJOR, MINOR and PATCH are the numbers of STRINGMOSAIC_VERSION', V == '.'.join(re.search(r'#define STRINGMOSAIC_VERSION_%s (\d+)' % k, PUBLIC[0]).group(1) for k in ('MAJOR', 'MINOR', 'PATCH')))
 check('docs/LANGUAGE.md names the version of the module, %s' % V, ('as StringMosaic **%s** reads it' % V) in DOCS[os.path.join('docs', 'LANGUAGE.md')])
 PAST = re.compile(r'\b0\.\d+\.\d+\b|\b(?:formerly|previously|deprecated|legacy|changelog|convert_sets|used to be|in the past|is gone)\b|\b(?:older|newer|previous|earlier|old|new) (?:version|syntax|form|language|notation)s?\b'
                   r'|\b(?:has|have|was|were) (?:been )?(?:renamed|replaced by|dropped|introduced)\b|\b(?:since|from|until|before|for) version 0|\b(?:versione|sintassi) (?:precedente|vecchia)\b|\bnon (?:c\'è|esiste) più\b', re.I)

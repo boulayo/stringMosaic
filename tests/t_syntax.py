@@ -422,12 +422,20 @@ same('deaccent: accents, ß, æ, combining accent', '[a] {Città, Élan, straße
 same('deaccent only', '[a] {Città, plain} deaccent only', ['Citta', 'plain'])
 same('deaccent() with empty parentheses', '[a] {nè} deaccent()', ['n\u00e8', 'ne'])
 # ---- sections
+L = '[a] {x, ab, abc, abcd}\n[candidate] cross(a, {-})\n  where %s\n'
+for cond, want in (('len != 3', ['x-', 'abc-', 'abcd-']), ('3 != len', ['x-', 'abc-', 'abcd-']), ('not len = 3', ['x-', 'abc-', 'abcd-']), ('len = 3', ['ab-']), ('4 > len', ['x-', 'ab-']), ('len > 2 and len != 4', ['ab-', 'abcd-']),
+                   ('len in {2, 5}', ['x-', 'abcd-']), ('len in {2, 3}', ['x-', 'ab-']), ('len not in {3, 4}', ['x-', 'abcd-']), ('len < 3 or len > 4', ['x-', 'abcd-']), ('len <= 0', []), ('len - 1 = 2', ['ab-'])):
+    same('a condition on len under the candidate: ' + cond, L % cond, want)
 same('[@length] min = e max =', '[a] {ab, abc, abcd}\n[candidate] cross(a)\n  where len >= 3 and len <= 3\n', ['abc'])
 err('the candidate spaces = true is no longer an entry (spaces is not a word of the language: G6)', '[a] {ab, c}\n[candidate] cross(a)\n  spaces = true\n', 'line 3, column 3: syntax error')
 # ---- [@renders]: chains of functions on the whole candidate, read by the module; --list does not apply them, --count counts them as trials
 same('[@renders] does not change the candidates', '[a] {ab, c}\n[@renders]\nraw\ninterleave(1, " ")\nmd5 uppercase\n', ['ab', 'c'])
 r = run(['--sets', w('r.txt', '[a] {ab}\n[@renders]\nraw\ninterleave(1, " ")\nsha1 reverse left(len / 2)\n'), '--explain', '--count'])
 check('[@renders]: three chains, listed by --explain', r.returncode == 0 and 'renders: raw, interleave(1, " "), sha1 reverse left(len/2)' in r.stderr, r.stderr[-300:])
+r = run(['--sets', w('r1.txt', '[a] {ab}\n[@renders]\nraw, rotate (1) interleave(1, "#"),\n  sha256\nMD5   Uppercase\n'), '--explain', '--count'])
+check('[@renders]: chains with a comma between them, a word in capitals', r.returncode == 0 and 'renders: raw, rotate(1) interleave(1, "#"), sha256, md5 uppercase\n' in r.stderr, r.stderr[-300:])
+err('[@renders] a comma with nothing after it', '[a] {x}\n[@renders]\nraw,\n', 'line 3, column 5: syntax error')
+err('[@renders] a set after a comma', '[a] {x}\n[@renders]\nraw, {b}\n', 'line 3, column 6: syntax error')
 err('[@renders] unknown word', '[a] {x}\n[@renders]\nsha256 bogus\n', 'line 3, column 8: syntax error')
 err('[@renders] a chain written twice', '[a] {x}\n[@renders]\nsha256 uppercase\nsha256 uppercase\n', "written twice")
 err('[@renders] raw with something after it', '[a] {x}\n[@renders]\nraw uppercase\n', "'raw' is a render on its own")

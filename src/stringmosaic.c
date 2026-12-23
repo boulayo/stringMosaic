@@ -65,6 +65,3 @@
 #include "mosaic_device_cl.h"
 #include "mosaic_device.h"
 #include "mosaic_api.h"
-#ifdef MOSAIC_TESTING
-#include "mosaic_pdump.h"                     /* the tools of the tests: only in the tool stringmosaic */
-#endif

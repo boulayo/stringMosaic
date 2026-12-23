@@ -1,41 +1,28 @@
 /* mosaic_ast.h - THE SYNTAX TREE of the sets language: the grammar of docs/LANGUAGE.md § A read by hand, by recursive descent with precedence
- * climbing for the binary operators, on the tokens of mosaic_lex.h; the canonical text of a tree.
+ * climbing for the binary operators, on the tokens of mosaic_lex.h.
  *
  *   tree       AstNode: a syntactic kind (AK_*), an operator (AO_*), the position of its first token, the text of its token and its children. NO name is resolved: a word is a
  *              name (AK_NAME), not a set, a column or a function of the pick; that is the binder's work. All the nodes of a tree and a copy of its text live in one
  *              arena (AstTree), freed in one go (ast_free).
  *   parser     ast_parse(tree, START, text, line): START says what the text is (an expression, the sets file, a list of renders). The errors carry the byte where they are
- *              (ast_msg shows its line of the file, with a '^'); the parser stops at the first one, wherever it is.
- *   canonical  ast_print_node: the text of a tree with the words of the language in lower case (a name that the binder found an object of a pool as written: its case counts; one
- *              that the readers found a name as the names compare it), one space around the binary operators, texts in double quotes (not an element of a list that needs
- *              none) and the parentheses only where the precedence needs them; the signature of the configuration is
- *              computed on it (mosaic_sig.h). Read again it is the same tree, for every text the parser accepts (ast_eq and --parse-ast: mosaic_pdump.h). */
+ *              (ast_msg shows its line of the file, with a '^'); the parser stops at the first one, wherever it is. */
 
 /* ---------------------------------------------------------------------------------------------------- the tree */
 enum {
     AK_NUM, AK_TEXT, AK_NAME, AK_QNAME, AK_BOOL, AK_CALL, AK_LIST, AK_TABLE, AK_RULE, AK_BIN, AK_NOT, AK_NEG, AK_IN, AK_LIKE, AK_MATCHES,
-    AK_CASE, AK_WHEN, AK_ELSE, AK_DISTINCT, AK_WHEREARG, AK_PATEL, AK_ANY, AK_BARE, AK_RAW, AK_NAMED, AK_HEADER, AK_GROUP, AK_OPTQ, AK_UNION,
-    AK_PICK, AK_WHERE, AK_SEP, AK_TAIL, AK_DIRS, AK_DECL, AK_RENDERS, AK_FILE, AK_NKINDS
+    AK_CASE, AK_WHEN, AK_ELSE, AK_DISTINCT, AK_WHEREARG, AK_PATEL, AK_ANY, AK_RAW, AK_NAMED, AK_HEADER, AK_GROUP, AK_OPTQ, AK_UNION,
+    AK_PICK, AK_WHERE, AK_SEP, AK_TAIL, AK_DIRS, AK_DECL, AK_RENDERS, AK_FILE
 };
-static const char *const AK_NAMES[] = { "num", "text", "name", "qname", "bool", "call", "list", "table", "rule", "bin", "not", "neg", "in", "like", "matches",
-    "case", "when", "else", "distinct", "wherearg", "pat", "any", "bare", "raw", "named", "header", "group", "optq", "union",
-    "pick", "where", "sep", "tail", "directions", "decl", "renders", "file" };
-typedef char ast_kind_names_ok[sizeof AK_NAMES / sizeof AK_NAMES[0] == AK_NKINDS ? 1 : -1];
 enum { AO_NONE, AO_OR, AO_AND, AO_EQ, AO_NE, AO_LT, AO_LE, AO_GT, AO_GE, AO_ADD, AO_SUB, AO_MUL, AO_DIV, AO_MOD, AO_POW, AO_IN, AO_LIKE, AO_MATCHES };
-static const char *const AO_TEXT[] = { "", "or", "and", "=", "!=", "<", "<=", ">", ">=", "+", "-", "*", "/", "%", "^", "in", "like", "matches" };
 #define AF_PAREN 1u          /* written in parentheses (only for the rule 'a comparison does not follow another'; not part of the tree) */
 #define AF_IMPLIED 2u        /* in / like / matches without a subject: the subject is implied (the text, the object) */
 #define AF_NOT 4u            /* x not in S, x not like P, x not matches P */
 #define AF_SUBJ 8u           /* case X when ...: the first child is the subject */
 #define AF_REPL 16u          /* pick ... with replacement */
-#define AF_BAREFORM 32u      /* a set of more items as an argument of a call, without its parentheses: distinct(a union b) */
 #define AF_PER 64u           /* where CONDITION per NAME */
 #define AF_AT 128u           /* sep SET at CONDITION */
 #define AF_OFF 256u          /* [name]!: a set switched off */
 #define AF_TRUE 512u         /* the boolean true */
-#define AF_CASE 2048u        /* a name whose case counts: the binder found it an object of a pool (the canonical text writes it as it is, even if it is a word of the language) */
-#define AF_VALUE 4096u       /* a calculation of numbers that the builder of the header read as its value (left(2 + 3) is left(5)): the canonical text writes the value */
-#define AF_FOLD 8192u        /* a name that the readers found a name (of a set, a column, a class...): the canonical text writes it as the names compare it */
 typedef struct AstNode AstNode;
 struct AstNode {
     unsigned char kind, op;  /* AK_*, AO_* */
@@ -54,14 +41,13 @@ struct AstNode {
     int xerr, xpos;          /* an argument that must be a number or a condition and is not one: its text read alone has a syntax error, at this byte (reported in its place) */
 };
 /* the starting symbols: what a text is */
-enum { AST_EXPR, AST_FILE, AST_RENDERS, AST_NSTARTS };
-static const char *const AST_START_NAMES[] = { "expr", "file", "renders" };
+enum { AST_EXPR, AST_FILE, AST_RENDERS };
 typedef struct AstBlk { struct AstBlk *next; size_t used, cap; } AstBlk;    /* a block of the arena (its bytes follow) */
 typedef struct AstTree {
     AstBlk *blk;             /* the arena: the nodes and the text */
     char *src;               /* the text (of a file: its lines joined, lx_lines) */
     LxSeg *seg; int nseg;    /* its lines in the file (nseg 0: a text on its own) */
-    int line, start;         /* the line of a text on its own (0: none) and the starting symbol */
+    int line;                /* the line of a text on its own (0: none) */
     AstNode *root;
     int nerr, epos;          /* the syntax error (the parser stops at the first one) and its byte */
     struct AstTree *next;    /* the trees of the context (sx->trees), which live as long as it */
@@ -223,7 +209,7 @@ static const char *ap_item_end(AstP *P, const char *p, int arrow) {
  * escapes) */
 static AstNode *ap_item_text(AstP *P, const char *a, const char *e) {
     if (lx_item(&a, &e)) return ap_fail(P, a);
-    AstNode *n = ap_new(P, e > a && *a == '"' ? AK_TEXT : AK_BARE, a); n->s = a; n->n = (int)(e - a); return ap_checked(P, n);
+    AstNode *n = ap_new(P, AK_TEXT, a); n->s = a; n->n = (int)(e - a); return ap_checked(P, n);
 }
 /* a LIST in braces: the elements are data, as in the lines of a set: a text in quotes, a bare text (up to the comma, without the spaces at its ends), range(...) or dates(...). The cursor is on
  * the '{'. table = 1: the rules of replace, FROM => TO */
@@ -517,10 +503,10 @@ static AstNode *ap_setx(AstP *P) {
     }
     return ap_ends(P, h, b);
 }
-/* a set as an argument: one operand as it is, otherwise the set in parentheses that it is (AF_BAREFORM: written without them) */
+/* a set as an argument: one operand as it is, otherwise the set in parentheses that it is */
 static AstNode *ap_set_term(AstP *P) {
     AstNode *h = ap_setx(P); if (!h || !h->kid->next) return h ? h->kid : NULL;
-    AstNode *g = ap_one(P, AK_GROUP, P->s0 + h->pos, h); g->fl |= AF_BAREFORM; return ap_ends(P, g, h->tb);
+    AstNode *g = ap_one(P, AK_GROUP, P->s0 + h->pos, h); return ap_ends(P, g, h->tb);
 }
 /* a set written in parentheses */
 static AstNode *ap_group(AstP *P) {
@@ -643,7 +629,7 @@ static AstNode *ap_file(AstP *P) {
 /* THE PARSER: reads text (copied) as START; line: the line of a text on its own. 0 = ok (t->root), -1 = a syntax error (t->nerr, at t->epos) */
 static int ast_parse(AstTree *t, int start, const char *text, int line) {
     memset(t, 0, sizeof *t); size_t len = strlen(text); char *f = (char *)ast_alloc(t, len + 1); memcpy(f, text, len + 1); int open = 0;
-    t->src = f; t->line = line; t->start = start;
+    t->src = f; t->line = line;
     if (start != AST_EXPR) {
         size_t nl = 1; for (const char *p = text; (p = strchr(p, '\n')); p++) nl++;
         t->src = (char *)ast_alloc(t, len + 2); t->seg = (LxSeg *)ast_alloc(t, sizeof *t->seg * nl); t->nseg = lx_lines(f, t->src, t->seg, &open);
@@ -656,78 +642,8 @@ static int ast_parse(AstTree *t, int start, const char *text, int line) {
 /* a text of the context, read as START into a tree that stays until the context is freed */
 static AstTree *tree_read(MosaicCtx *sx, int start, const char *text) { AstTree *t = (AstTree *)xcalloc(1, sizeof *t); ast_parse(t, start, text, 0); t->next = sx->trees; sx->trees = t; return t; }
 
-/* ---------------------------------------------------------------------------------------------------- the canonical text */
+/* ---------------------------------------------------------------------------------------------------- names */
 /* a name in brackets: its text without the brackets and the spaces at its edges (*s, the length) */
 static int ast_qtrim(const AstNode *n, const char **s) { const char *x = ap_ws(n->s + 1), *e = n->s + n->n - 1; while (e > x && lx_space(e[-1])) e--; *s = x; return (int)(e - x); }
-static int ast_prec(const AstNode *n) {
-    switch (n->kind) {
-    case AK_BIN: return n->op == AO_OR ? PR_OR : n->op == AO_AND ? PR_AND : n->op <= AO_GE ? PR_TEST : n->op <= AO_SUB ? PR_ADD : n->op == AO_POW ? PR_POW : PR_MUL;
-    case AK_NOT: return PR_NOT;
-    case AK_IN: case AK_LIKE: case AK_MATCHES: return PR_TEST;
-    case AK_NEG: return PR_UNARY;
-    default: return PR_PRIMARY;
-    }
-}
-/* the word of a call: the word of the language in lower case, another word as written */
-static void ast_word(Sb *o, const char *s, int n) { int k = lx_kw(s, (size_t)n); if (k) sb_add(o, "%s", LX_WORDTAB[k].w); else sb_add(o, "%.*s", n, s); }
 /* a name as the names compare it (Name and name are written the same) */
 static void ast_fold(Sb *o, const char *s, int n) { for (const char *e = s + n, *p = s; s < e; p = s) { uint32_t c = name_char(&s); char b[4]; if (c < 0x110000u) sb_add(o, "%.*s", u8_enc(c, b), b); else sb_add(o, "%c", *p); } }
-/* a text in quotes that is the same element of a list without them ({a} and {"a"}): the length of its text, otherwise 0 */
-static int ast_plain(const AstNode *n) {
-    int k = n->kind == AK_TEXT ? n->n - 2 : 0;
-    for (int i = 1; i <= k; i++) if (!isalnum((unsigned char)n->s[i]) && n->s[i] != '_' && n->s[i] != '-' && n->s[i] != '.' && (unsigned char)n->s[i] < 0x80) return 0;
-    return k > 0 ? k : 0;
-}
-static void ast_print_node(Sb *o, const AstNode *n, int minp);
-static void ast_kids(Sb *o, const AstNode *k, const char *sep) { for (int i = 0; k; k = k->next, i++) { if (i) sb_add(o, "%s", sep); ast_print_node(o, k, 1); } }
-static void ast_print_node(Sb *o, const AstNode *n, int minp) {
-    long long v; if ((n->fl & AF_VALUE) && ast_const(n, &v)) { sb_add(o, v < 0 && minp > PR_ADD ? "(%lld)" : "%lld", v); return; }
-    int p = ast_prec(n), par = p < minp; const AstNode *a = n->kid;
-    if (par) sb_add(o, "(");
-    switch (n->kind) {
-    case AK_NAME: if (n->fl & AF_FOLD) { ast_fold(o, n->s, n->n); break; } if (!(n->fl & AF_CASE)) { ast_word(o, n->s, n->n); break; } /* fall through */   /* a word of the language in lower case, a name as written */
-    case AK_NUM: case AK_BARE: case AK_RAW: case AK_TEXT: sb_add(o, "%.*s", n->n, n->s); break;                  /* a text in quotes as written (the escapes stay escapes) */
-    case AK_QNAME: { const char *x; int k = ast_qtrim(n, &x); sb_add(o, "["); if (n->fl & AF_FOLD) ast_fold(o, x, k); else sb_add(o, "%.*s", k, x); sb_add(o, "]"); break; }
-    case AK_BOOL: sb_add(o, "%s", (n->fl & AF_TRUE) ? "true" : "false"); break;
-    case AK_ANY: sb_add(o, "."); break;
-    case AK_UNION: sb_add(o, "union"); break;
-    case AK_CALL:                                                                                  /* a set as an argument needs no parentheses: cross(a uppercase, b union c?) */
-        ast_word(o, n->s, n->n); sb_add(o, !a && lx_kw(n->s, (size_t)n->n) == LXK_COUNT ? "(*" : "(");
-        for (int i = 0; a && !ast_ispart(a); a = a->next, i++) { const AstNode *g = a->kind == AK_OPTQ ? a->kid : a; sb_add(o, "%s", i ? lx_kw(n->s, (size_t)n->n) == LXK_PATTERN ? " " : ", " : ""); ast_print_node(o, g->kind == AK_GROUP ? g->kid : g, 1); if (g != a) sb_add(o, "?"); }
-        sb_add(o, ")"); for (; a; a = a->next) ast_print_node(o, a, 1); break;
-    case AK_LIST: case AK_TABLE: sb_add(o, "{"); for (int i = 0; a; a = a->next, i++) { int k = ast_plain(a); sb_add(o, i ? ", " : ""); if (k) sb_add(o, "%.*s", k, a->s + 1); else ast_print_node(o, a, 1); } sb_add(o, "}"); break;
-    case AK_RULE: ast_print_node(o, a, 1); sb_add(o, " => "); ast_print_node(o, a->next, 1); break;
-    case AK_BIN: ast_print_node(o, a, p == PR_TEST ? PR_ADD : p); sb_add(o, " %s ", AO_TEXT[n->op]); ast_print_node(o, a->next, p == PR_TEST ? PR_ADD : p + 1); break;
-    case AK_NOT: sb_add(o, "not "); ast_print_node(o, a, PR_NOT); break;
-    case AK_NEG: sb_add(o, "-"); ast_print_node(o, a, PR_UNARY); break;
-    case AK_IN: case AK_LIKE: case AK_MATCHES: {
-        const char *w = n->kind == AK_LIKE ? "like" : n->kind == AK_MATCHES ? "matches" : "in";
-        if (!(n->fl & AF_IMPLIED)) { ast_print_node(o, a, PR_ADD); sb_add(o, " "); a = a->next; }
-        sb_add(o, "%s%s ", (n->fl & AF_NOT) ? "not " : "", w); ast_print_node(o, a, PR_PRIMARY); break;
-    }
-    case AK_CASE:
-        sb_add(o, "case ");
-        if (n->fl & AF_SUBJ) { ast_print_node(o, a, 1); sb_add(o, " "); a = a->next; }
-        for (; a; a = a->next) {
-            if (a->kind == AK_WHEN) { sb_add(o, "when "); ast_print_node(o, a->kid, 1); sb_add(o, " then "); ast_print_node(o, a->kid->next, 1); sb_add(o, " "); }
-            else { sb_add(o, "else "); ast_print_node(o, a->kid, 1); sb_add(o, " "); }
-        }
-        sb_add(o, "end"); break;
-    case AK_DISTINCT: sb_add(o, "distinct "); ast_print_node(o, a, 1); break;
-    case AK_WHEREARG: sb_add(o, "where "); ast_print_node(o, a, 1); break;
-    case AK_PATEL: ast_print_node(o, a, PR_PRIMARY); for (int i = 0; i < n->n; i++) if (!lx_space(n->s[i])) sb_add(o, "%c", n->s[i]); break;
-    case AK_NAMED: ast_word(o, n->s, n->n); sb_add(o, " = "); ast_print_node(o, a, 1); break;
-    case AK_HEADER: ast_kids(o, a, " "); break;
-    case AK_GROUP: sb_add(o, "("); ast_print_node(o, a, 1); sb_add(o, ")"); break;
-    case AK_OPTQ: ast_print_node(o, a, PR_PRIMARY); sb_add(o, "?"); break;
-    case AK_PICK: sb_add(o, "pick "); ast_print_node(o, a, 1); sb_add(o, " from "); ast_print_node(o, a->next, PR_PRIMARY); if (n->fl & AF_REPL) sb_add(o, " with replacement"); for (a = a->next->next; a; a = a->next) ast_print_node(o, a, 1); break;
-    case AK_WHERE: sb_add(o, "where "); ast_print_node(o, a, 1); if (n->fl & AF_PER) { sb_add(o, " per "); ast_print_node(o, a->next, 1); } break;
-    case AK_SEP: case AK_TAIL: sb_add(o, n->kind == AK_SEP ? " sep " : " tail "); ast_print_node(o, a, 1); if (n->fl & AF_AT) { sb_add(o, " at "); ast_print_node(o, a->next, 1); } break;
-    case AK_DIRS: sb_add(o, " directions both"); break;
-    case AK_DECL: { const char *x; int k = ast_qtrim(n, &x); sb_add(o, "[%.*s]%s ", k, x, (n->fl & AF_OFF) ? "!" : ""); ast_print_node(o, a, 1); break; }
-    case AK_RENDERS: sb_add(o, "[@renders] "); ast_kids(o, a, ", "); break;
-    case AK_FILE: ast_kids(o, a, "\n"); break;
-    default: sb_add(o, "?"); break;
-    }
-    if (par) sb_add(o, ")");
-}

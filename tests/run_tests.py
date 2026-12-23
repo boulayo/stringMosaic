@@ -50,7 +50,7 @@ CATALOG = [
     ('t_stringmosaic',   'quick', 'tool', []),
     ('fuzz_text',        'quick', 'tool', []),
     ('t_readers',        'quick', 'tool', []),
-    ('t_ast',            'quick', 'tool', []),
+    ('t_expr',           'quick', 'tool', []),
     ('t_bind',           'quick', 'tool', []),
     ('t_canon',          'quick', 'tool', []),
     ('t_nostate',        'quick', 'none', ['objdump', 'make']),
