@@ -27,11 +27,11 @@ def atom(d):
     if r < 0.62: return rnd.choice([r'\d', r'\w', r'\s', r'\D', r'\W', r'\S'])
     if r < 0.78:
         neg = '^' if rnd.random() < 0.3 else ''
-        items = ''.join(rnd.choice(['a-c', 'b-d', '0-1', 'a', 'd', r'\d', '_', ' ', '-']) if rnd.random() < 0.9 else 'c' for _ in range(rnd.randint(1, 3)))
+        items = ''.join(rnd.choice(['a-c', 'b-d', '0-1', 'a', 'd', r'\d', '_', ' ', '-', r'\u0061-\u0063', r'\u00e8']) if rnd.random() < 0.9 else 'c' for _ in range(rnd.randint(1, 3)))
         if items.endswith('-') : items = items[:-1] + r'\-'
         return '[' + neg + items + ']'
     if d > 0 and r < 0.92: return '(' + alt(d - 1) + ')'
-    return rnd.choice('abcd')
+    return rnd.choice(['a', 'b', 'c', 'd', r'\u0062', r'\u00e8', r'\-'])
 def piece(d):
     a = atom(d); r = rnd.random()
     if r < 0.50: return a
@@ -82,8 +82,15 @@ r = lst(w('s.txt', '[a] %s where(matches "%s")' % (lst_of(sorted(set(BITS))), MA
 check('a pattern with too many states for a table (2^10)', r.returncode == 0 and r.stdout.split('\n')[:-1] == [x for x in sorted(set(BITS)) if re.search(MANY, x)], r.stderr[-200:])
 r = lst(w('s.txt', '[a] {a1, ab}\n[c] cross(a, {-})\n  where a matches "a\\1"\n'))
 check('a back-reference: the message has its place (line 3, the pattern, with the mark)', r.returncode == 2 and 'line 3, column 19: matches "a\\1": back-references are not supported\n    where a matches "a\\1"\n                    ^\n' in r.stderr, r.stderr[-300:])
-r = lst(w('s.txt', '[a] {a0, a1, b} where(matches "a\\0|[\\1]")'))
-check('\\0 and a digit after a backslash in a class are still characters', r.returncode == 0 and r.stdout.split('\n')[:-1] == ['a0', 'a1'], (r.returncode, r.stdout[:80], r.stderr[-200:]))
+# ---- the escapes of a pattern: the classes, those of every text, a sign; the rest is an error
+W = ['perché', 'u6', '日本', 'casa', 'bcasab', 'a.b', 'q', 'K♠', 'a-', '"', '\\']
+for p, want in ((r'\u65e5', ['日本']), (r'\u{65e5}\u672c$', ['日本']), (r'^[\u0800-\uFFFF]+$', ['日本']), (r'[\u{2660}\u{e9}]', ['perché', 'K♠']), (r'\é$', ['perché']), (r'[\é\♠]', ['perché', 'K♠']), (r'\.', ['a.b']), (r'^[\u0061-c]\-$', ['a-']),
+                (r'\"', ['"']), (r'\\', ['\\\\']), (r'(?i)^\u0043ASA$', ['casa']), (r'\u0063{1}asa\u{62}+', ['bcasab']), (r'[^\u{0}-\u{7f}]', None), (r'\t|\n|\r|^\w$', ['q'])):
+    r = lst(w('s.txt', '[a] {%s}\n[k] a where matches "%s"\n' % (', '.join('"%s"' % x.replace('\\', '\\\\').replace('"', '\\"') for x in W), p))); got = r.stdout.split('\n')[:-1]
+    check('escapes: %s' % p, (r.returncode == 0 and sorted(got) == sorted(want)) if want else 'wrong escape \\u' in r.stderr, (r.returncode, got, r.stderr[-200:]))
+for p, c in ((r'\bcasa\b', 'b'), (r'\q', 'q'), (r'\x41', 'x'), (r'\f', 'f'), (r'a\0', '0'), (r'[\1]', '1'), (r'[a-\z]', 'z'), (r'\u12', 'u'), (r'\u{}', 'u'), (r'\u{110000}', 'u'), (r'[\B]', 'B')):
+    r = lst(w('s.txt', '[a] {casa, q, x41, a0}\n[k] a where matches "%s"\n' % p))
+    check('a wrong escape is an error: %s' % p, r.returncode == 2 and 'line 2, column 21: matches "%s": wrong escape \\%s\n' % (p, c) in r.stderr, (r.returncode, r.stdout[:80], r.stderr[-200:]))
 r = lst(w('s.txt', '[a] {x} where(matches "^(?i)A")'))
 check('(?i) not at the start: an error', r.returncode == 2, r.stderr[-200:])
 import shutil; shutil.rmtree(WORK, ignore_errors=True)

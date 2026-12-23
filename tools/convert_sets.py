@@ -12,6 +12,7 @@ What it changes:
   * one number is exact: remove(2) is remove(0, 2), leet is leet(0, 1000); 'all' is a big number, and extract(count(in V) = all) is extract(in V);
   * a '"' attached to a letter is written \\";
   * the labels of case are texts in quotes: then red ... end = red is then "red" ... end = "red";
+  * in a pattern of matches a letter that is no escape goes without its backslash: "\\babc" is "babc" (and is reported);
   * the number of pieces, n, is pieces: pos = n becomes pos = pieces; a component called pieces, len or bytes is written in brackets in a condition: [len] = 2;
   * what pad and interleave add is a text in quotes: pad(6, 0) becomes pad(6, "0");
   * in a pick a column compared by its place in the list (value >= 10) becomes value in {...}, sum(value) the sum of the places.
@@ -90,6 +91,13 @@ class Reader:
             if q >= len(self.t): raise Cannot('open quotes')
             q += 2 if self.t[q] == '\\' else 1
         return self.take(q + 1 - self.p)
+
+    def pattern(self):
+        def one(m):
+            if m[1] in 'fv': return {'f': '\\u000c', 'v': '\\u000b'}[m[1]]
+            if not re.match('[a-zA-Z0]', m[1]) or m[1] in 'nrtdwsDWS': return m[0]
+            self.c.warn("matches: '%s' was the character '%s', and now it is written so" % (m[0], m[1])); return m[1]
+        return re.sub(r'\\(.)', one, self.quoted(), flags=re.S)
 
     def opens(self):
         return self.at('"') and not (self.p and NAME.match(self.t[self.p - 1]))
@@ -246,7 +254,7 @@ class Reader:
             v += self.prefix(); q = self.p; g = self.ws(); w = self.word()
             m = re.compile(r'(?i)(?:not\s+)?(in|like|matches)(?![\w#])').match(self.t, self.p)
             if m:
-                k = m[1].lower(); v += [['s', g, None], ['o', self.take(len(m[0])) + self.ws(), k], ['x', self.closed() if k == 'in' else self.quoted(), None]]
+                k = m[1].lower(); v += [['s', g, None], ['o', self.take(len(m[0])) + self.ws(), k], ['x', self.closed() if k == 'in' else self.pattern() if k == 'matches' else self.quoted(), None]]
                 q = self.p; g = self.ws(); w = self.word()
             m = re.compile(r'<=|>=|!=|==|[=<>+\-*/%^]').match(self.t, self.p)
             if w in ('and', 'or'): op = self.take(len(w))
@@ -262,7 +270,7 @@ class Reader:
         while True:
             m = re.compile(r'(?i)(in|like|matches)(?![\w#])').match(self.t, self.p)
             if m:
-                k = m[1].lower(); return v + [['o', self.take(len(k)) + self.ws(), k], ['x', self.closed() if k == 'in' else self.quoted(), None]]
+                k = m[1].lower(); return v + [['o', self.take(len(k)) + self.ws(), k], ['x', self.closed() if k == 'in' else self.pattern() if k == 'matches' else self.quoted(), None]]
             if self.word() == 'not': v.append(['o', self.take(3), 'not'])
             elif self.at('-') or self.at('+'): v.append(['o', self.take(1), 'sign'])
             else: break
