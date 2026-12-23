@@ -48,6 +48,22 @@ static int oom_in_a(int render) {                                    /* a text o
     }
     return p > 0 && waitpid(p, &st, 0) == p && WIFEXITED(st) ? WEXITSTATUS(st) : -1;
 }
+/* a context used from inside the callbacks of another one: B is made, walked and freed while A builds (a warning) and while A walks; the memory of A stays its own, and mosaic_free takes
+ * back also a composer left open */
+static int inner(void) {
+    Msgs m = { 0 }; Cands c = { "", 0 }; MosaicCtx *b = ctx("[b] {p, q} uppercase\n[candidate] cross(b, b) reverse\n", NULL, &m, NULL);
+    int ok = b && !mosaic_build(b) && !mosaic_prepare(b, 1); if (ok) mosaic_compose_all(mosaic_composer_new(b, on_cand, NULL, &c, 0));
+    mosaic_free(b); return ok && c.n == 28 * 3;                                        /* 16 concatenations and 12 reversed ones */
+}
+static int nested_ok = 1, nested_n;
+static void nest_msg(void *u, const MosaicMessage *m) { (void)u; (void)m; nested_ok &= inner(); nested_n++; }
+static void nest_cand(void *u, const char *s, int len) { nested_ok &= inner(); nested_n++; on_cand(u, s, len); }
+static int nested(void) {
+    MosaicOptions o; mosaic_options_init(&o); o.message = nest_msg; o.sets_text = "[e] {ab} where len > 5\n[a] {x, yy, zzz} uppercase\n[candidate] cross(a, a) reverse only\n"; Cands c = { "", 0 };
+    MosaicCtx *a = mosaic_new(&o); if (!a || mosaic_build(a) || mosaic_prepare(a, 1)) return 0;
+    int n = nested_n; mosaic_compose_all(mosaic_composer_new(a, nest_cand, NULL, &c, 0)); mosaic_free(a);
+    printf("     (%d messages, then: %s)\n", n, c.out); return nested_ok && n > 0 && nested_n > n + 9;
+}
 /* ---- Y6: the lists of candidates, of prefixes and of tasks are lines in a buffer, compared as multisets ---- */
 typedef struct { char s[8192]; size_t n; MosaicComposer *k; MosaicStream *st; int pieces; } Buf;
 static void add(Buf *b, const char *s, int len) { if (b->n + (size_t)len + 2 < sizeof b->s) { memcpy(b->s + b->n, s, (size_t)len); b->n += (size_t)len; b->s[b->n++] = '\n'; b->s[b->n] = 0; } }
@@ -336,6 +352,7 @@ int main(int argc, char **argv) {
       CHECK(mosaic_new(&o) == NULL, "options not prepared by mosaic_options_init are refused"); }
     CHECK(oom_in_a(0) == 40, "out of memory in mosaic_candidate_ok on A, B made after it: the message and on_oom of A");
     CHECK(oom_in_a(1) == 40, "out of memory in mosaic_render on A, B made after it: the message and on_oom of A");
+    CHECK(nested(), "a context made, walked and freed inside the callbacks of another one");
     interface(argc > 1 ? argv[1] : "."); explain_and_renders(); left_out(); no_backbone(); parallel(); on_request(); hashes();
     return bad;
 }

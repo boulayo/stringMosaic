@@ -37,7 +37,7 @@ static int part_resolve(MosaicCtx *sx, int cur) {
         PartOp *op = (PartOp *)xcalloc(1, sizeof *op);
         op->kind = b->kind; op->def = (PartDef *)xcalloc(1, sizeof *d);
         if (d) { for (int c = 0; c < d->ncls; c++) pd_add(op->def, d->name[c], d->cx[c]); if (d->sep) { op->def->sep = xstrdup(d->sep); op->def->seplen = d->seplen; } }
-        if (bd_counts_line(sx, cur, op, &b->u)) { partop_free(op); return -2; }
+        if (bd_counts_line(sx, cur, op, &b->u)) return -2;
         Step *s = STEPS[cur]; for (int q = 0; q < b->stage; q++) s = (Step *)s->next;              /* (the step of extract / drop: the header made it) */
         const PartOp **na = (const PartOp **)xrealloc((void *)s->pops, sizeof(PartOp *) * (size_t)(s->npops + 1));
         na[s->npops++] = op; s->pops = na;
@@ -69,12 +69,12 @@ static void hdr_install(MosaicCtx *sx, HdrCanon *H, int cur, int lineno, char *t
     if (H->file) { SPATH[cur] = H->file; H->file = NULL; }                                                 /* the source of the elements (one per set) */
     if (H->tx) { TEXT_SPEC[cur] = H->tx; H->tx = NULL; }
     if (H->pk_from) { char pn[40]; pk_name(sx, cur, "pick", pn, sizeof pn); PICK_NAME[cur] = xstrdup(pn); }   /* 'pick SIZE from POOL': the pick is named like the set */
-    hc_gen_apply(sx, cur, H->gen, H->ngen);                                                            /* range / dates: the elements are born here */
     HEADER_TEXT[cur] = text;
-    SetIdx ix; si_init(sx, &ix, cur);                                                                 /* [pool] {A, B, B}: the elements written in the header (a repeated one is a copy) */
-    for (int k = 0; k < H->ninl; k++) if (!si_add(sx, &ix, cur, H->inl[k], 1)) set_dup(sx, cur);
-    H->ninl = 0;                                                                                       /* (the elements are the set's now) */
-    si_free(&ix);
+    if (H->ngen || H->ninl) {
+        ExpCtx *t = set_open(sx, cur); for (int g = 0; g < H->ngen; g++) hc_gen_walk(&H->gen[g], hc_gen_add, t); exp_flush(t);                                                                 /* [pool] {A, B, B}: the elements written in the header (a repeated one is a copy) */
+        for (int k = 0; k < H->ninl; k++) if (!exp_add(t, H->inl[k])) set_dup(sx, cur, t->found);
+        set_close(sx, cur, t);
+    }
     if (H->pk_from) { pk_register(sx, (PkSet){ cur, lineno, H->pk_repl, H->pk_from, H->pk_mask, H->sl, H->nsl }); H->pk_from = NULL; H->sl = NULL; H->nsl = 0; }
     hc_free(H);
 }
@@ -182,8 +182,8 @@ static void lw_lower(MosaicCtx *sx, int c) {
 /* reads the sets file (or the text of MosaicOptions.sets_text). 0 = ok, -1 = file missing, -2 = format error (already reported). */
 static int load_sets(MosaicCtx *sx, const char *path) {
     char *own; int nul, c = -1; const char *f = lx_open(sx, path, &own, &nul); if (!f) return -1;
-    if (bom16((const unsigned char *)f)) { mosaic_msg(sx, "sets (%s): the file is UTF-16\n", path); free(own); return -2; }   /* (its zeros are no NUL of a UTF-8 file) */
-    if (nul) { mosaic_msg(sx, "sets: line %d: the line has a NUL byte\n", nul); free(own); return -2; }
+    if (bom16((const unsigned char *)f)) { mosaic_msg(sx, "sets (%s): the file is UTF-16\n", path); return -2; }   /* (its zeros are no NUL of a UTF-8 file) */
+    if (nul) { mosaic_msg(sx, "sets: line %d: the line has a NUL byte\n", nul); return -2; }
     snprintf(USED_SETS_FILE, sizeof USED_SETS_FILE, "%s", path);
     plan_init(sx);                                                                     /* the memory cap (and the plan of a saved state): the sets built while the file is read keep to it */
     pd_corpus_save(sx, path);                                                          /* MosaicTestOptions.dump_corpus: a copy of the text for the tests of the readers (mosaic_pdump.h) */
@@ -221,12 +221,12 @@ static int load_sets_default(MosaicCtx *sx) {
  * in it. 0, or -2 after the message */
 static int file_to_list(MosaicCtx *sx, int j) {
     FILE *f = text_fopen(SPATH[j]); if (!f) { mosaic_msg(sx, MSG_NOTEXT, path_shown(sx, SPATH[j])); ERR = 1; return -2; }
-    char *line = NULL; size_t cap = 0; SetIdx ix; si_init(sx, &ix, j); skip_bom(f); uint64_t room = ram_room(sx), by = 0; long long n = 0;
-    while ((!room || by <= room) && (n = read_line(f, &line, &cap)) >= 0) {
+    char *line = NULL; size_t cap = 0; ExpCtx *t = set_open(sx, j); skip_bom(f); uint64_t room = ram_room(sx); long long n = 0;
+    while ((!room || t->bytes <= room) && (n = read_line(f, &line, &cap)) >= 0) {
         const char *e = file_line_elem(line);
-        if (e && si_add(sx, &ix, j, e, 0)) by += strlen(e) + 49; else if (e) set_dup(sx, j);
+        if (e && !exp_add(t, e)) set_dup(sx, j, t->found);
     }
-    si_free(&ix); free(line); fclose(f);
+    uint64_t by = t->bytes; set_close(sx, j, t); free(line); fclose(f);
     if (n == -2) { mosaic_msg(sx, MSG_NOTEXT, path_shown(sx, SPATH[j])); ERR = 1; return -2; }          /* a NUL byte: no text file */
     if (room && by > room) { char b[32]; mosaic_msg(sx, "sets: '%s': the file %s does not fit in the memory limit (%s)\n", set_lbl(sx, j), path_shown(sx, SPATH[j]), mb_str(RAM_BUDGET, b)); ERR = 1; return -2; }
     RAM_USED += by; free(SPATH[j]); SPATH[j] = NULL; return 0;

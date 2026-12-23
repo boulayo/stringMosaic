@@ -73,9 +73,8 @@ MUT = [
  ('sets_of_the_counts_not_filled', C, "if (op->con[q].x) fx_srefs(sx, op->con[q].x->n, i, 0);", ";"),
  ('sets_of_extract_not_filled', C, "const PartOp *op = s->pops[k]; fx_srefs_parts(sx, op->def, i);", "const PartOp *op = s->pops[k];"),
  ('always_keep_count', C, "s3[k] = s3[k + 1] + (op->kind == PK_DROP && !(u.mem[k] & named));", "s3[k] = s3[k + 1];"),
- ('operation_loses_the_original', 'mosaic_expand.h', 'if (p->fns->only) { if (!c->arena)', 'if (1) { if (!c->arena)'),
- ('operation_with_only_adds', C, "        if (p->fns->only) { if (!c->arena)", "        if (0) { if (!c->arena)"),                               # H5-u: with only the results take the place of the variants
- ('operation_without_only_replaces', C, "        if (p->fns->only) { if (!c->arena)", "        if (1) { if (!c->arena)"),                            # H5-u: without only the element stays (t_classes: the random cases without only)
+ ('operation_with_only_adds', C, "if (p->fns->only) exp_reset(c);", "if (0) exp_reset(c);"),                               # H5-u: with only the results take the place of the variants
+ ('operation_without_only_replaces', C, "if (p->fns->only) exp_reset(c);", "if (1) exp_reset(c);"),                            # H5-u: without only the element stays (t_classes: the random cases without only)
  ('first_step_ignored', C, "for (const Step *s = p; s; s = s->next) exp_do_step(", "for (const Step *s = p ? p->next : NULL; s; s = s->next) exp_do_step("),     # a partition as the first step (B4: the first step is a step like the others)
  # ---- the reader (mosaic_reader.h) and substring (mosaic_functions.h)
  ('pieces_of_the_classes_ignored', C, "for (int c = 0; c < d->ncls; c++) px_elems(d->cx[c], el, &n);", "for (int c = 0; c < 0; c++) px_elems(d->cx[c], el, &n);"),

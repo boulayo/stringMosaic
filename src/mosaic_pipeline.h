@@ -8,7 +8,7 @@ static void exp_do_step(MosaicCtx *sx, ExpCtx *c, const Step *s, char **bb, size
 }
 static void exp_pipeline_impl(MosaicCtx *sx, ExpCtx *c, const Step *p, char *const *seeds, int nseeds) {
     exp_reset(c);
-    if (!c->arena && nseeds > 64) exp_reserve(c, nseeds < (1 << 18) ? (long)nseeds * 4 : (1L << 20));      /* a whole set at once: tables sized up front instead of doubling many times */
+    if (nseeds > 64) exp_reserve(c, nseeds < (1 << 18) ? (long)nseeds * 4 : (1L << 20));      /* a whole set at once: tables sized up front instead of doubling many times */
     char *bb = c->wb; size_t bc = c->wbc;              /* work buffer of the context: grows with the longest element and stays for the next call */
     for (int k = 0; k < nseeds; k++) exp_add(c, seeds[k]);
     for (const Step *s = p; s; s = s->next) exp_do_step(sx, c, s, &bb, &bc);           /* each step on the result of the previous ones, the first on the seeds */

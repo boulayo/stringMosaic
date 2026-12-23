@@ -464,17 +464,12 @@ static void pe_emit_plan(MosaicCtx *sx, const PePlan *P) {
 static void pe_collect(MosaicCtx *sx, const char *s, int len) { (void)len; if (!PE_COLL_OVF && exp_add(&PE_COLL, s) == -1) { PE_COLL_OVF = 1; STOP_INT = 1; } }
 /* ---- the picks of a set kept in memory, collected on all the cores: the plans are cut into units (prefixes of items, as for the stream); the threads enumerate the units into private buffers
  * and the calling thread adds them to PE_COLL strictly in unit order, so the set comes out exactly as from one serial walk (same elements, same order) whatever the number of threads. */
-typedef struct { char **v; unsigned *h; long n, cap; volatile int done; } PeUBuf;
+typedef struct { char *s; size_t n, cap; volatile int done; } PeUBuf;         /* the strings of a unit, each after its hash */
 typedef struct { MosaicCtx *sx; PeUBuf *ub; long nu, window; volatile long next, merged; volatile int stop; } PePar;
-static void pe_ubuf_fn(void *u, const char *s, int len) {                         /* the worker allocates the string: the merge only hands the pointer over */
-    PeUBuf *b = (PeUBuf *)u;
-    if (b->n == b->cap) {
-        long nc = b->cap ? b->cap * 2 : 256; char **nv = (char **)xrealloc(b->v, sizeof(char *) * (size_t)nc); unsigned *nh = nv ? (unsigned *)xrealloc(b->h, sizeof(unsigned) * (size_t)nc) : NULL;
-        if (!nv || !nh) oom();
-        b->v = nv; b->h = nh; b->cap = nc;
-    }
-    char *c = (char *)xmalloc((size_t)len + 1);
-    memcpy(c, s, (size_t)len + 1); b->v[b->n] = c; b->h[b->n++] = exp_hash(s);
+static void pe_ubuf_fn(void *u, const char *s, int len) {
+    PeUBuf *b = (PeUBuf *)u; size_t k = (size_t)len + 1; unsigned h = exp_hash(s);
+    if (b->n + k + sizeof h > b->cap) { b->cap = b->cap ? 2 * b->cap + k : 4096 + k; b->s = (char *)xrealloc(b->s, b->cap); }
+    memcpy(b->s + b->n, &h, sizeof h); memcpy(b->s + b->n + sizeof h, s, k); b->n += sizeof h + k;
 }
 static int pe_par_one(PePar *X) {                                                  /* runs the next unit not yet taken: 0 = there was none */
     long u = __atomic_fetch_add(&X->next, 1, __ATOMIC_RELAXED);
@@ -501,13 +496,12 @@ static void pe_collect_plans(MosaicCtx *sx, PePlan **sub, int ns, long double es
     for (long m = 0; m < X.nu; ) {                                                  /* merge unit m as soon as it is ready; meanwhile this thread works on units too */
         if (!__atomic_load_n(&X.ub[m].done, __ATOMIC_ACQUIRE)) { if (!pe_par_one(&X)) sys_sleep_ms(1); continue; }
         PeUBuf *b = &X.ub[m];
-        for (long k = 0; k < b->n; k++) {
-            int r = PE_COLL_OVF ? 0 : exp_add_x(&PE_COLL, b->v[k], b->h[k], PE_COLL.arena ? NULL : b->v[k]);
-            if (r == -1) { PE_COLL_OVF = 1; X.stop = 1; }
-            if (r != 1 || PE_COLL.arena) free(b->v[k]);                             /* a duplicate (or past the limit): not kept */
+        for (size_t k = 0; k < b->n && !PE_COLL_OVF; ) {
+            unsigned h; memcpy(&h, b->s + k, sizeof h); const char *s = b->s + k + sizeof h; k += sizeof h + strlen(s) + 1;
+            if (exp_add_x(&PE_COLL, s, h) == -1) { PE_COLL_OVF = 1; X.stop = 1; }
         }
         if (STOP | STOP_INT) X.stop = 1;
-        free(b->v); free(b->h); b->v = NULL; b->h = NULL; m++;
+        free(b->s); b->s = NULL; m++;
         __atomic_store_n(&X.merged, m, __ATOMIC_RELEASE);
     }
     for (int t = 0; t < nt; t++) sys_thread_join(&th[t]);
@@ -583,9 +577,8 @@ static int pe_fill_sets(MosaicCtx *sx) {                                      /*
         PE_COLL_OVF = 0; PE_LISTFN = pe_collect;
         { long double est; int guess; int ns = pe_set_plans(sx, i, sub, &est, &guess); pe_collect_plans(sx, sub, ns, est); }
         PE_LISTFN = NULL; int ovf = PE_COLL_OVF; PE_COLL_OVF = 0; if (ovf) STOP_INT = 0;
-        set_clear(sx, i); set_reserve(sx, i, PE_COLL.n);
-        for (int x = 0; x < PE_COLL.n; x++) set_push(sx, i, PE_COLL.v[x]);
-        free(PE_COLL.v); free(PE_COLL.hs); memset(&PE_COLL, 0, sizeof PE_COLL);       /* the strings belong to the set now; the tables are gone (mosaic_release must not free them again) */
+        set_take_arena(sx, i, &PE_COLL);
+        exp_ctx_wipe(&PE_COLL);       /* the strings belong to the set now */
         if (NEL[i] == 0) mosaic_msg(sx, "WARNING: the picks of set '%s' produce no strings: the set stays empty\n", set_lbl(sx, i));
         PE_BRIDGED = 1;
     }

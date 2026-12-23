@@ -61,7 +61,7 @@ static StreamSrc *stream_single(MosaicCtx *sx, int i, int gen, int mem) {
 }
 static void make_lazy(MosaicCtx *sx, int i) {
     StreamSrc *S = src_add(sx, i, SRC_LINES, 1); S->seeds = SET[i]; S->nseeds = NEL[i]; S->owned = 1;
-    SET[i] = NULL; SET_CAP[i] = 0; NEL[i] = 1; STREAM_OPT = !REQUIRED[i]; REQUIRED[i] = 1; STREAMSET = i;   /* like a 'file' set: a sentinel of one piece, the lines come from the stream */
+    SET[i] = NULL; NEL[i] = 1; STREAM_OPT = !REQUIRED[i]; REQUIRED[i] = 1; STREAMSET = i;   /* like a 'file' set: a sentinel of one piece, the lines come from the stream */
     EXPDONE[i] = BUILD_DONE;
 }
 /* text(...): builds the index of every text that is read as a stream. It is called after expand_sets (the variants of the other sets have already taken their RAM): the sorted index
@@ -75,8 +75,8 @@ static int tx_prepare(MosaicCtx *sx) {
         char err[300], a[32], b[32]; uint64_t room = RAM_BUDGET ? ram_room(sx) : 0;
         TxIdx *ix = tx_build(sx, sp, force, room, err, sizeof err);
         if (!ix) { mosaic_msg(sx, "sets: line %d: %s\n", sp->lineno, err); return -2; }
-        if (ix->total == 0) { mosaic_msg(sx, "sets: line %d: '%s': the text produces no substring\n", sp->lineno, set_lbl(sx, i)); tx_free(ix); return -2; }
-        if (ix->total > (uint64_t)LLONG_MAX) { mosaic_msg(sx, "sets: line %d: '%s': the text produces too many substrings (%llu)\n", sp->lineno, set_lbl(sx, i), (unsigned long long)ix->total); tx_free(ix); return -2; }
+        if (ix->total == 0) { mosaic_msg(sx, "sets: line %d: '%s': the text produces no substring\n", sp->lineno, set_lbl(sx, i)); return -2; }
+        if (ix->total > (uint64_t)LLONG_MAX) { mosaic_msg(sx, "sets: line %d: '%s': the text produces too many substrings (%llu)\n", sp->lineno, set_lbl(sx, i), (unsigned long long)ix->total); return -2; }
         TEXT_INDEX[i] = ix; RAM_USED += ix->bytes; TEXT_POSITIONAL[i] = !ix->dedup;
         mosaic_msg_tag(sx, MOSAIC_LEVEL_INFO, 0); mosaic_msg(sx, "text '%s': %d view%s of %d file%s, %s, %llu %ssubstrings of %d..%d characters%s (index %s)\n", set_lbl(sx, i), ix->nviews / (sp->npath ? sp->npath : 1), ix->nviews / (sp->npath ? sp->npath : 1) == 1 ? "" : "s",
                 sp->npath, sp->npath == 1 ? "" : "s", tx_sz(ix->N, a), (unsigned long long)ix->total, ix->dedup ? "distinct " : "", sp->minc, sp->maxc, sp->words ? " (whole words)" : "", tx_sz(ix->bytes, b));

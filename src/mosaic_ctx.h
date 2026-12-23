@@ -1,5 +1,5 @@
 /* mosaic_ctx.h - the CONTEXT of the sets module: all its state. One MosaicCtx = one loaded sets file.
- *   It is zeroed and prepared with mosaic_init(), freed with mosaic_release(). Several contexts in the same process are independent (also in different threads).
+ *   It is zeroed and prepared with mosaic_init(), freed with mosaic_free(). Several contexts in the same process are independent (also in different threads).
  *   Inside the module one writes  SET[i]  (macro of mosaic_state.h = sx->set[i]); the host sees only the public interface (stringmosaic.h) and the view. */
 #ifndef MOSAIC_CTX_H
 #define MOSAIC_CTX_H
@@ -21,6 +21,7 @@ typedef struct {
 } MosaicCompPlan;
 #define CM_SKIP UINT64_MAX                                                  /* a cell of the 'sep ... at' lines of the candidate that gives no candidate of that many pieces */
 typedef struct MosaicCtx {
+    MemList mem;
     /* ---- the host: the options of mosaic_new, the view, the messages, the stop ---- */
     MosaicView view;                                         /* what the host reads (mosaic_view_fill) */
     MosaicMessageFn msg_fn; void *msg_user; Sb msgbuf; int msg_plevel, msg_pcode, msg_level, msg_code, msg_line;   /* the messages: the host's callback (or stderr) and the line being built by partial prints */
@@ -44,10 +45,10 @@ typedef struct MosaicCtx {
     /* ---- the sets in memory (mosaic_sets.h) ---- */
     int nsets, nsetcap;                                      /* how many sets read; the capacity of the arrays per set */
     char **setname, **header_text; int *header_line;         /* the name of each set (from the file), its header as written (for 'as NAME', which makes a copy of it), the line of the header */
-    char ***set; int *nel, *set_cap;                         /* SET[i] = the elements of set i (an array that grows: set_reserve / set_push), how many, the room */
+    char ***set; int *nel;                         /* SET[i] = the elements of set i (an array that grows: set_reserve / set_push), how many, the room */
     char ***arenas; int *narenas;                            /* ARENAS[i]: the arena blocks that hold ALL the elements of set i (a composite built in one piece; NARENAS = 0: every element is its own malloc) */
     char ***trace_in; unsigned char **trace_k;               /* TRACE_IN[i][e] / TRACE_K[i][e]: the string and the hash the element e of set i was computed from (NULL: no trace) */
-    int **copies; int *ncopies; int si_dup;                  /* per set: how many MORE times each element was written (a repeated element of a pool is a copy); si_dup: the element si_add found again (index + 1) */
+    int **copies; int *ncopies;                  /* per set: how many MORE times each element was written (a repeated element of a pool is a copy) */
     int *required, *off; unsigned char *user_off;            /* 1 = the set is in every candidate (the default), 0 = written with '?': the piece can be missing; 'off': the set stays in the file but is NOT used; USER_OFF: 'off' written by the user (PARENT_COMPOSITE switches the ingredients off by itself) */
     unsigned char *expdone, *cbstate, *ready;                /* BUILD_TODO / BUILD_DONE / BUILD_IN_PROGRESS / BUILD_RAW_PART: how far the elements of the set have been built; cbstate: the same for the concatenations of a composite (comb_finish); ready: set_ready done */
     int nanon;                                               /* the sets written in parentheses so far: the next one is <nanon + 1> */
@@ -77,7 +78,7 @@ typedef struct MosaicCtx {
     char **pick_name;                                        /* per set: the elements of the set are produced by a pick ('pick N from POOL') (see pe_fill_sets in mosaic_pickengine.h) */
     PePool *pe_pools; int pe_npools;                         /* the pools (PE_MAXPOOLS): allocated at the first pool read (each one is big) */
     PePick pe_picks[PE_MAXPICKS]; int pe_npicks;
-    PePlan **pe_plans, **pe_dropped; int pe_np, pe_ndropped; /* pe_dropped: the plans proved impossible (kept to be released with the others) */
+    PePlan **pe_plans; int pe_np;
     PeUnit *pe_units; long pe_nu;
     int pe_ncand_est; double pe_ncand_relerr;                /* relative standard error of the estimate of the candidates (0 when it is exact) */
     int pe_bridged, pe_made;
@@ -87,7 +88,6 @@ typedef struct MosaicCtx {
     ExpCtx pe_coll; int pe_coll_ovf;
     PeListFn pe_listfn;
     int pe_notext, pe_where_est; long double pe_stream_est;  /* pe_notext: the walk skips the where lines on the whole string (to measure how many strings pass them); pe_where_est: the estimate of the streamed picks was scaled by that measure; pe_stream_est (stream_gen = SRC_PICKS): the estimated (or exact) candidates */
-    void **xn_all; size_t xn_n, xn_cap; void **ag_all; size_t ag_n, ag_cap;   /* every expression node and aggregate ever made (mosaic_pickengine.h): freed all together by mosaic_release */
     PePool *fxw_d;                                           /* the pool of the conditions on the text (mosaic_pickcond.h) */
     /* ---- the candidate: its lines, [@renders] ---- */
     int *backbone; int mbk;                                  /* the sets of the backbone, in file order */

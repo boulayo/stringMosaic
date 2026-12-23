@@ -48,7 +48,7 @@ void mosaic_dump(MosaicCtx *sx, FILE *out, int dump) { MOSAIC_CUR(sx);
 static const volatile int mosaic_no_stop = 0;                                                    /* the stop flag of a host that gives none (read only) */
 /* Prepares a context: everything zero, then the starting values that are not zero. */
 static void mosaic_init(MosaicCtx *sx) {
-    memset(sx, 0, sizeof *sx);
+    memset(sx, 0, sizeof *sx); mem_init(&sx->mem);
     sys_mutex_init(&sx->msg_lock); sx->stop_host = &mosaic_no_stop;
     STREAMSET = -1; STREAM_GROUP = -1; STREAM_VARMEAN = 1.0L;
     PLAN_FORCE_SET = -1; PE_WANT_ALL = 1;
@@ -71,7 +71,7 @@ MosaicCtx *mosaic_new(const MosaicOptions *o) {
         fprintf(stderr, "%s\n", m);                                                   /* the structure is not this one: its fields cannot be trusted */
         return NULL;
     }
-    MosaicCtx *sx = (MosaicCtx *)malloc(sizeof *sx); if (!sx) return NULL;
+    MosaicCtx *sx = (MosaicCtx *)mem_host(sizeof *sx); if (!sx) return NULL;
     mosaic_init(sx); MOSAIC_CUR(sx); sx->hash = mh_cpu(o && o->cpu_portable);
     if (o) {
         SETS_PATH = o->sets_path; RAM_OPT = o->ram_budget;
@@ -87,11 +87,11 @@ MosaicCtx *mosaic_new(const MosaicOptions *o) {
 }
 void mosaic_set_test_options(MosaicCtx *sx, const MosaicTestOptions *t) {
     if (!sx || !t) return;
-    sx->tx_force = t->text_index_mode;
+    MOSAIC_CUR(sx); sx->tx_force = t->text_index_mode;
     sx->pe_budget_opt = t->pick_budget; sx->pe_unitsize_opt = (long double)t->pick_unit_size; sx->pe_seed_opt = t->pick_seed; PE_STATS = t->pick_stats; PE_STRICT = t->pick_strict; PE_NOPRUNE = t->pick_no_prune; PE_NOABSORB = t->pick_no_absorb;
     free(sx->pd_dir); sx->pd_dir = opt_dup(t->dump_corpus);
 }
-void mosaic_free(MosaicCtx *sx) { if (!sx) return; mosaic_release(sx); if (mosaic_tls_cur == sx) mosaic_tls_cur = NULL; free(sx); }
+void mosaic_free(MosaicCtx *sx) { if (!sx) return; mem_free_all(&sx->mem); sys_mutex_destroy(&sx->msg_lock); mem_unhost(sx); }
 /* build_all, then the separators and the tails (also after a failed build, so that a host that goes on with explicit candidates finds the defaults). */
 int mosaic_build(MosaicCtx *sx) { MOSAIC_CUR(sx);
     int r = build_all(sx);

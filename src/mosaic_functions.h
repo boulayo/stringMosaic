@@ -66,7 +66,7 @@ static void fx_filter(ExpCtx *c, const unsigned char *keep) {                  /
     int k = 0;
     for (int i = 0; i < c->n; i++) {
         if (c->tr_in && i < c->tr_cap) { if (keep[i]) { c->tr_in[k] = c->tr_in[i]; c->tr_k[k] = c->tr_k[i]; if (k != i) { c->tr_in[i] = NULL; c->tr_k[i] = 0; } } else { free(c->tr_in[i]); c->tr_in[i] = NULL; c->tr_k[i] = 0; } }
-        if (keep[i]) c->v[k++] = c->v[i]; else if (!c->arena) free(c->v[i]);
+        if (keep[i]) c->v[k++] = c->v[i];
     }
     c->n = k;
     if (++c->gen == 0) { for (unsigned i = 0; i < c->hsize; i++) c->hs[i].gen = 0; c->gen = 1; }

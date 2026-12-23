@@ -10,7 +10,7 @@
  *   mosaic_device_stream    the tasks of the pieces of a streamed set: the host loads a batch of n pieces onto the card with ids base .. base + n - 1.
  * The assembly is packed for the module's decoder (meta, cnt, mosaic_device.cl), whose layout is the module's. */
 
-struct MosaicDevicePriv { int *setbase; uint32_t *sepid; int max_pieces; };
+struct MosaicDevicePriv { MosaicCtx *sx; int *setbase; uint32_t *sepid; int max_pieces; };
 const char *mosaic_device_source(void) { return MOSAIC_DEVICE_CL_SRC; }
 void mosaic_device_task(uint32_t *t, uint32_t base, const uint32_t *ids, int np, uint32_t sep_id, int first, uint32_t r0, uint32_t n) {
     memset(t, 0, MOSAIC_DEVICE_TASK_WORDS * sizeof *t);
@@ -20,12 +20,12 @@ void mosaic_device_task(uint32_t *t, uint32_t base, const uint32_t *ids, int np,
 
 void mosaic_device_free(MosaicDevicePlan *p) {
     if (!p) return;
-    if (p->priv) { free(p->priv->setbase); free(p->priv->sepid); free(p->priv); }
+    MOSAIC_CUR(p->priv->sx); free(p->priv->setbase); free(p->priv->sepid); free(p->priv);
     free((void *)p->blob); free((void *)p->eoff); free((void *)p->idstr); free((void *)p->meta); free((void *)p->cnt); free((void *)p->completions); free(p);
 }
 #define DV_NO(...) do { snprintf(p->why, sizeof p->why, __VA_ARGS__); return p; } while (0)
 MosaicDevicePlan *mosaic_device_prepare(MosaicCtx *sx, const MosaicDeviceLimits *lim) { MOSAIC_CUR(sx);
-    MosaicDevicePlan *p = (MosaicDevicePlan *)xcalloc(1, sizeof *p); p->priv = (struct MosaicDevicePriv *)xcalloc(1, sizeof *p->priv);
+    MosaicDevicePlan *p = (MosaicDevicePlan *)xcalloc(1, sizeof *p); p->priv = (struct MosaicDevicePriv *)xcalloc(1, sizeof *p->priv); p->priv->sx = sx;
     const MosaicCompPlan *P = &sx->cplan;
     p->priv->max_pieces = lim->max_pieces;
     if (lim->max_pieces > MOSAIC_DEVICE_MAX_PIECES || lim->max_backbone > MOSAIC_DEVICE_MAX_TASK_IDS) DV_NO("the device limits (%d pieces, %d in a task) are beyond the decoder's (%d, %d)", lim->max_pieces, lim->max_backbone, MOSAIC_DEVICE_MAX_PIECES, MOSAIC_DEVICE_MAX_TASK_IDS);

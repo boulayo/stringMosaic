@@ -6,7 +6,6 @@
 #define TRACE_IN (sx->trace_in)
 #define TRACE_K (sx->trace_k)
 #define NEL (sx->nel)
-#define SET_CAP (sx->set_cap)
 #define ARENAS (sx->arenas)
 #define NARENAS (sx->narenas)
 #define SETNAME (sx->setname)

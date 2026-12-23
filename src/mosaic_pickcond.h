@@ -14,17 +14,11 @@ static int pe_find_attr(const PePool *D, const char *n) { for (int a = 0; a < D-
 static int pe_find_val(const PeAttr *A, const char *v) { for (int i = 0; i < A->nv; i++) if (!strcmp(A->val[i], v)) return i; return -1; }         /* a value: an element, its case counts */
 static int pe_find_ctx(const char *w) { int k = lx_kw_exact(w); for (int i = 0; k && i < (int)(sizeof PE_CTXKW / sizeof PE_CTXKW[0]); i++) if (PE_CTXKW[i] == k) return i; return -1; }
 
-/* every expression node and every aggregate is registered in the context: mosaic_release frees them all, whatever became of the tree they belonged to (parse garbage, clones, dropped intermediates) */
-static void *pe_reg(void *p, void ***arr, size_t *n, size_t *cap) {
-    if (!p) oom();
-    if (*n == *cap) { *cap = *cap ? *cap * 2 : 256; *arr = (void **)xrealloc(*arr, *cap * sizeof(void *)); }
-    (*arr)[(*n)++] = p; return p;
-}
-static XN *pe_new(MosaicCtx *sx, int kind, int type) { XN *n = (XN *)pe_reg(xcalloc(1, sizeof *n), &sx->xn_all, &sx->xn_n, &sx->xn_cap); n->kind = kind; n->type = type; return n; }
-static XN *pe_num_node(MosaicCtx *sx, long long v) { XN *n = pe_new(sx, X_NUM, T_N); n->num = v; return n; }
-static XN *pe_bin(MosaicCtx *sx, int kind, int type, XN *a, XN *b) { XN *n = pe_new(sx, kind, type); n->a = a; n->b = b; return n; }
-static XN *pe_neg(MosaicCtx *sx, XN *n, int neg) { if (!neg) return n; XN *w = pe_new(sx, X_NOT, T_B); w->a = n; return w; }               /* not n, when neg */
-static XN *pe_set_node(MosaicCtx *sx, int who) { XN *n = pe_new(sx, X_SET, T_B); n->who = who; n->set = (TSet *)xcalloc(1, sizeof(TSet)); return n; }     /* X_SET: the object is one of a set of types */
+static XN *pe_new(int kind, int type) { XN *n = (XN *)xcalloc(1, sizeof *n); n->kind = kind; n->type = type; return n; }
+static XN *pe_num_node(long long v) { XN *n = pe_new(X_NUM, T_N); n->num = v; return n; }
+static XN *pe_bin(int kind, int type, XN *a, XN *b) { XN *n = pe_new(kind, type); n->a = a; n->b = b; return n; }
+static XN *pe_neg(XN *n, int neg) { if (!neg) return n; XN *w = pe_new(X_NOT, T_B); w->a = n; return w; }               /* not n, when neg */
+static XN *pe_set_node(int who) { XN *n = pe_new(X_SET, T_B); n->who = who; n->set = (TSet *)xcalloc(1, sizeof(TSet)); return n; }     /* X_SET: the object is one of a set of types */
 /* the words of the language and the names of the user do not care about case, the elements (values, objects) do; a name or an element written like a word wins (a value 'N' stays
  * the value, not the count n) */
 /* the item of the pool with this name, -1 if none (the names of the items are distinct) */
@@ -67,12 +61,12 @@ static void pe_strin_fill(XN *x, char *const *s, int n) {                       
     }
     qsort(x->slist, (size_t)x->nslist, sizeof(char *), pe_strcmp_q); qsort(x->list, (size_t)x->nlist, sizeof(long long), pe_cmp_ll);
 }
-static XN *pe_strin_node(MosaicCtx *sx, char *const *list, int n, int who) { XN *x = pe_new(sx, X_STRIN, T_B); x->who = who; pe_strin_fill(x, list, n); return x; }
-static XN *pe_agg_node(MosaicCtx *sx, PeAgg *ag) { XN *n = pe_new(sx, X_AGG, T_N); n->agg = ag; return n; }
-static PeAgg *pe_agg_new(MosaicCtx *sx, int kind) { PeAgg *a = (PeAgg *)pe_reg(xcalloc(1, sizeof *a), &sx->ag_all, &sx->ag_n, &sx->ag_cap); a->kind = kind; return a; }
-static XN *pe_cmp_n(MosaicCtx *sx, XN *a, int op, long long v) { XN *n = pe_bin(sx, X_CMP, T_B, a, pe_num_node(sx, v)); n->op = op; return n; }
-static XN *pe_key_node(MosaicCtx *sx, long long *tab, int who) { XN *n = pe_new(sx, X_KEY, T_N); n->key = tab; n->who = who; return n; }
-static XN *pe_at(MosaicCtx *sx, int who, XN *child) { XN *n = pe_new(sx, X_AT, child->type); n->who = who; n->a = child; return n; }
+static XN *pe_strin_node(char *const *list, int n, int who) { XN *x = pe_new(X_STRIN, T_B); x->who = who; pe_strin_fill(x, list, n); return x; }
+static XN *pe_agg_node(PeAgg *ag) { XN *n = pe_new(X_AGG, T_N); n->agg = ag; return n; }
+static PeAgg *pe_agg_new(int kind) { PeAgg *a = (PeAgg *)xcalloc(1, sizeof *a); a->kind = kind; return a; }
+static XN *pe_cmp_n(XN *a, int op, long long v) { XN *n = pe_bin(X_CMP, T_B, a, pe_num_node(v)); n->op = op; return n; }
+static XN *pe_key_node(long long *tab, int who) { XN *n = pe_new(X_KEY, T_N); n->key = tab; n->who = who; return n; }
+static XN *pe_at(int who, XN *child) { XN *n = pe_new(X_AT, child->type); n->who = who; n->a = child; return n; }
 
 /* ---------------------------------------------------------------------------------------------------- evaluation at object level */
 static long long pe_ctxval(int var, const SlotCtx *c, int t) {

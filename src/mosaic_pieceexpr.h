@@ -76,7 +76,7 @@ static void pe_tcount_fill(XN *x) {                                             
         for (int c = 1; c < 128; c++) { char ch[2] = { (char)c, 0 }; x->key[c] = pe_xtext(NULL, t, ch, 0, NULL, 0) != 0; }
     }
 }
-static XN *pe_tcount_make(MosaicCtx *sx, XN *t, const PartDef *d, int who) { XN *x = pe_new(sx, X_TCOUNT, T_N); x->tsx = t; x->pd = d; x->who = who; pe_tcount_fill(x); return x; }
+static XN *pe_tcount_make(XN *t, const PartDef *d, int who) { XN *x = pe_new(X_TCOUNT, T_N); x->tsx = t; x->pd = d; x->who = who; pe_tcount_fill(x); return x; }
 static long long pe_tcount(const XN *n, const char *text) {
     long long c = 0; const char *p = text; const XN *t = (const XN *)n->tsx;
     if (n->num) {                                                                            /* dynamic: the pieces, then each one with its position */

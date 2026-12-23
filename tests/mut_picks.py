@@ -22,7 +22,7 @@ MUT = [
  ('objonly', "if (same) { ag->objonly = 1;", "if (1) { ag->objonly = 1;"),
  ('satmass', "if (inU[t] && ag->tf[t]) mass += pe_ecop(P, t);", "if (inU[t] && ag->tf[t]) mass += 1;"),
  ('absorb_le', "(op == OP_LE && k == 0)", "(op == OP_LE && k <= 1)"),
- ('fold_and', "if (b->kind == X_NUM) return b->num ? a : pe_num_node(sx, 0); XN *c = pe_clone(sx, n); c->a = a; c->b = b; return c; }\n    case X_OR", "if (b->kind == X_NUM) return a; XN *c = pe_clone(sx, n); c->a = a; c->b = b; return c; }\n    case X_OR"),
+ ('fold_and', "if (b->kind == X_NUM) return b->num ? a : pe_num_node(0); XN *c = pe_clone(n); c->a = a; c->b = b; return c; }\n    case X_OR", "if (b->kind == X_NUM) return a; XN *c = pe_clone(n); c->a = a; c->b = b; return c; }\n    case X_OR"),
  # --- prunings added later: monotone chain, reachable sums, pattern (test t_picks_random.py: pattern(...) is in its hand-written cases)
  ('chain_asc', "if (ch->strict ? k[mid] > prev : k[mid] >= prev) hi = mid;", "if (k[mid] > prev) hi = mid;"),
  ('chain_desc', "if (ch->strict ? k[mid] < prev : k[mid] <= prev) lo = mid + 1;", "if (k[mid] < prev) lo = mid + 1;"),

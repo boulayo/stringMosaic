@@ -138,7 +138,7 @@ MosaicComposer *mosaic_composer_new(MosaicCtx *sx, MosaicCandFn cand, MosaicSkip
 }
 void mosaic_composer_free(MosaicComposer *k) {
     if (!k) return;
-    own_free(k->jb); own_free(k->jb2); own_free(k->sb); mosaic_stream_close(k->st); own_free(k->cv); own_free(k->po); comb_arr_free(&k->pa); exp_ctx_free(k->fx); own_free(k);
+    MOSAIC_CUR(k->sx); own_free(k->jb); own_free(k->jb2); own_free(k->sb); mosaic_stream_close(k->st); own_free(k->cv); own_free(k->po); comb_arr_free(&k->pa); exp_ctx_free(k->fx); own_free(k);
 }
 void mosaic_composer_hook(MosaicComposer *k, MosaicPrefixFn hook) { k->hook = hook; }
 void mosaic_composer_stop(MosaicComposer *k) { if (k) k->stop = 1; }

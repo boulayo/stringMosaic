@@ -76,7 +76,7 @@ uint64_t mosaic_content_signature(MosaicCtx *sx) { MOSAIC_CUR(sx);
     uint64_t h = 1469598103934665603ULL;
     for (int i = 0; i < NSETS; i++) {
         if (SET[i]) for (int e = 0; e < NEL[i]; e++) h = sg_hash(h, SET[i][e], strlen(SET[i][e]));
-        for (int e = 0; COPIES[i] && e < NCOPIES[i]; e++) SG(COPIES[i][e]);                 /* the copies of an element written again (the objects of a pool) */
+        for (int e = 0; COPIES[i] && e < NEL[i]; e++) SG(e < NCOPIES[i] ? COPIES[i][e] : 0);                 /* the copies of an element written again (the objects of a pool) */
         SG(0xFFu);
     }
     for (int q = 0; q < NSRC; q++) {
@@ -94,7 +94,7 @@ uint64_t mosaic_content_signature(MosaicCtx *sx) { MOSAIC_CUR(sx);
 /* the memory plan as text: the host keeps it where it wants and gives it back in MosaicOptions.saved_plan; plan_read_saved reads it */
 char *mosaic_plan_save(MosaicCtx *sx) { MOSAIC_CUR(sx);
     int ntext = 0; for (int i = 0; i < NSETS; i++) if (TEXT_INDEX[i]) ntext++;
-    size_t cap = 64 + (size_t)ntext * 32, n = 0; char *buf = (char *)malloc(cap); if (!buf) return NULL;
+    size_t cap = 64 + (size_t)ntext * 32, n = 0; char *buf = (char *)mem_host(cap); if (!buf) return NULL;
     if (STREAM_MEM) n += (size_t)snprintf(buf + n, cap - n, "PLAN LAZY %d %llx\n", STREAMSET, plan_src_hash(sx)); else n += (size_t)snprintf(buf + n, cap - n, "PLAN RAM %llx\n", plan_src_hash(sx));
     int ord = 0;                                                                                  /* the mode of the index of each text (sorted / positional), numbered as tx_prepare reads them back: in the order of the sets */
     for (int i = 0; i < NSETS; i++) if (TEXT_INDEX[i]) { n += (size_t)snprintf(buf + n, cap - n, "TEXT %d %d\n", ord, TEXT_POSITIONAL[i] ? 2 : 1); ord++; }

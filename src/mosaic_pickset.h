@@ -166,7 +166,7 @@ static int pk_text_ok(MosaicCtx *sx, int set, const char *s) {
 /* the columns of the pool D: those of the cross pj (the first one the slowest), its template, and the strings that its where leaves out. 1 when an object stays, 0 when none does, or -2 */
 static int pk_pool_cross(MosaicCtx *sx, PePool *D, int pj, const PkAttr *at, int nat, const char *tpl) {
     const CombSpec *cs = COMPOSITE[pj]; int *ix = (int *)xcalloc((size_t)nat, sizeof(int)); const char **cols = (const char **)xcalloc((size_t)cs->nit + 3, sizeof(char *)); Sb nm = { NULL, 0, 0 }; long kept = 0;
-    for (int a = nat - 1; a >= 0; a--) if (pe_pool_attr(sx, D, at[a].name, at[a].val, at[a].nv, HEADER_LINE[pj])) { free(ix); free((void *)cols); return -2; }
+    for (int a = nat - 1; a >= 0; a--) if (pe_pool_attr(sx, D, at[a].name, at[a].val, at[a].nv, HEADER_LINE[pj])) return -2;
     pe_pool_tpl(D, tpl); fx_srefs_where(sx, cs->wstep, pj); fx_srefs_where(sx, cs->wcols, pj);
     for (int k = 0; k < cs->nit; k++) cols[k] = cs->it[k].lit ? cs->it[k].lit : cs->it[k].ninl == 1 ? cs->it[k].inl[0] : NULL;
     do {
