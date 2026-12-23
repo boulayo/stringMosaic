@@ -232,17 +232,17 @@ static int file_to_list(MosaicCtx *sx, int j) {
 }
 /* a set j that another one uses (a component, a list of values): a 'file' set that is not the one read part after part is read into memory now. 0, or -2 after the message */
 static int file_use(MosaicCtx *sx, int j) { return j >= 0 && SPATH[j] && !USER_OFF[j] && j != STREAMSET && UNION_GROUP[j] < 0 ? file_to_list(sx, j) : 0; }
-/* THE BYTES that the set s reads part after part, if no set but up (the union s is a part of) uses it: a 'file' or a 'text' set, or a union with such parts (also in the unions
+/* THE BYTES that the set s reads part after part, if no other set uses it (a part of a union, depth > 0: checked with its union): a 'file' or a 'text' set, or a union with such parts (also in the unions
  * written in parentheses inside it, which are read with it); -1: none. A text counts as more bytes than any file. mem: the files are read into memory instead */
-static long long stream_bytes(MosaicCtx *sx, int s, int up, int mem, int depth) {
+static long long stream_bytes(MosaicCtx *sx, int s, int mem, int depth) {
     if (s < 0 || OFF[s] || depth > 6) return -1;
     const CombSpec *cs = COMPOSITE[s] && COMPOSITE[s]->uni && (!depth || union_nested(sx, s)) ? COMPOSITE[s] : NULL;
-    if ((!cs && !SPATH[s] && !TEXT_SPEC[s]) || set_user(sx, s, &up, up >= 0)) return -1;
+    if ((!cs && !SPATH[s] && !TEXT_SPEC[s]) || (!depth && set_user(sx, s, NULL, 0))) return -1;
     if (TEXT_SPEC[s]) return LLONG_MAX / 8;
     if (SPATH[s]) { if (mem) return file_to_list(sx, s); FILE *f = sys_fopen(SPATH[s], "rb"); long long z = 0; if (f) { MOSAIC_FSEEK(f, 0, SEEK_END); z = MOSAIC_FTELL(f); fclose(f); } return z; }
     long long n = -1;
     for (int k = 0; k < cs->nit; k++) { int j = set_find(sx, cs->it[k].tok); if (j >= 0 && set_user(sx, j, &s, 1)) return -1; }      /* a part that another set uses too: the union is made in memory */
-    for (int k = 0; k < cs->nit; k++) { long long z = stream_bytes(sx, set_find(sx, cs->it[k].tok), s, mem, depth + 1); if (z >= 0) n = (n < 0 ? 0 : n) + z; }
+    for (int k = 0; k < cs->nit; k++) { long long z = stream_bytes(sx, set_find(sx, cs->it[k].tok), mem, depth + 1); if (z >= 0) n = (n < 0 ? 0 : n) + z; }
     return n;
 }
 /* structure checks after reading, and THE STREAMED SET. The pieces of the candidates that read a file or a text are slots of the backbone: a lone set, or a union (its
@@ -252,9 +252,9 @@ static long long stream_bytes(MosaicCtx *sx, int s, int up, int mem, int depth) 
 static int check_sets(MosaicCtx *sx) {
     if (NSETS == 0) { mosaic_msg(sx, "sets: the file contains no sets\n"); return -2; }
     int win = -1; long long best = -1;
-    for (int i = 0; i < NSETS; i++) { long long z = ISFLOATING[i] ? -1 : stream_bytes(sx, i, -1, 0, 0); if (z > best) { best = z; win = i; } }
-    for (int i = 0; i < NSETS; i++) if (i != win && stream_bytes(sx, i, -1, 0, 0) >= 0) stream_bytes(sx, i, -1, 1, 0);      /* the other slots into memory */
-    for (int i = 0; i < NSETS && !ERR; i++) if (COMPOSITE[i] && stream_bytes(sx, i, -1, 0, 0) >= 0 && union_to_group(sx, i, COMPOSITE[i])) return -2;   /* a union still streamed */
+    for (int i = 0; i < NSETS; i++) { long long z = ISFLOATING[i] ? -1 : stream_bytes(sx, i, 0, 0); if (z > best) { best = z; win = i; } }
+    for (int i = 0; i < NSETS; i++) if (i != win && stream_bytes(sx, i, 0, 0) >= 0) stream_bytes(sx, i, 1, 0);      /* the other slots into memory */
+    for (int i = 0; i < NSETS && !ERR; i++) if (COMPOSITE[i] && stream_bytes(sx, i, 0, 0) >= 0 && union_to_group(sx, i, COMPOSITE[i])) return -2;   /* a union still streamed */
     if (ERR) return -2;
     int slot = -1;
     for (int i = 0; i < NSETS; i++) {
