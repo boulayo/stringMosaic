@@ -258,8 +258,8 @@ switched off is an error, as a file without sets.
   a word of the language), and `\#` is a `#`.
 * **Arguments with a name** are written `name = value` and go after those without a name: only `text(…)` has them (`text(lyrics.txt, max = 8)`, § 2.5;
   `range` and `dates` take their step and their format in their place, § 2.3), and the arguments of `classes(…)` are all named (§ 3.7). A name a function does not have is a
-  syntax error, at the name (`rotate(step = 2)`). A text **argument** (`interleave`, `pad`, `range`,
-  `dates`, `units`) is read as an element of a list: `interleave(1, don't)` and `interleave(1, a#b)` are written as `{don't}` and `{a#b}`.
+  syntax error, at the name (`rotate(step = 2)`). The text of `interleave` and `pad` is in quotes, `interleave(1, "-")`: without them it is a set, whose elements are tried
+  one by one (§ 3.3). A text argument of `range`, `dates` and `units` is read as an element of a list.
 * **Names.** A **bare** name is made of letters of any script (`Città`, `Σ`), digits and `_`, and a `#` attached to them is part of it (`reverse#x`, below). A name with any
   other character, a space or a hyphen included, is written in brackets everywhere, where it is declared and where it is cited: `[bad words]`, `in [bad words]`, `pick 2 from [bad-words]`, `[my set] union
   other`. A hyphen without brackets is always the minus, and quotes are always a text: `in "bad words"` is an error. A name in brackets **begins with a letter**;
@@ -267,13 +267,13 @@ switched off is an error, as a file without sets.
 * **A name is defined once** and does **not** distinguish upper and lower case, also outside ASCII: `[Città]` is cited as `città` or `CITTÀ`, and `[a]` and `[A]` in one
   file are an error; the messages show a name as its set writes it. The same holds for every name you choose: the sets, the columns of a `cross`, the classes, the two
   items of a pair.
-* **The words of the language** (keywords, functions, properties) do not distinguish case either, also inside the conditions (`LEN > 3 AND LIKE "x%"`). Seventeen of them are
+* **The words of the language** (keywords, functions, properties) do not distinguish case either, also inside the conditions (`LEN > 3 AND LIKE "x%"`). Nineteen of them are
   **reserved** in the conditions, as in SQL: `and`, `or`, `not`, `in`, `like`, `matches`, `case`, `when`, `then`, `else`, `end`, `where`, `distinct`, `union`, `true`,
-  `false` and `pieces` (the number of pieces: § 5.2, § 6.7). A name of yours spelled like one of them is written in brackets in a condition: `[like] = 1`,
-  `count([not] = "x")`. The functions of the conditions (`count`, `sum`, `min`, `max`, `groups`, `values`, `run`, `pattern`, `ascending`, `descending`, `disjoint`,
-  `adjacent`, `abs`, `sqrt`…) are the function only when a `(` follows, also after spaces (`count (in vowels)`); otherwise they are a name: a column called `count` is
-  compared with `count = 1`. Any other name of yours written like a word of the language wins, in a condition (§ 4.4), and so does an object of a pool. In a pick the
-  positions of an object (`pos`, `idx`, `seg`…, § 6.7) win over a column called so, which is written in brackets: `[pos] = 1`.
+  `false`, and three numbers: `len` and `bytes` (the length of the text, § 4.3) and `pieces` (the number of pieces: § 5.2, § 6.7). A name of yours spelled like one of
+  them is written in brackets in a condition: `[like] = 1`, `[len] = 22`, `count([not] = "x")`. The functions of the conditions (`count`, `sum`, `min`, `max`, `groups`,
+  `values`, `run`, `pattern`, `ascending`, `descending`, `disjoint`, `adjacent`, `abs`, `sqrt`…) are the function only when a `(` follows, also after spaces
+  (`count (in vowels)`); otherwise they are a name: a column called `count` is compared with `count = 1`. The positions (`pos`, `idx`, `seg`…, § 6.7) are the position
+  where there is one, in a pick, and there a column called so is written in brackets: `[pos] = 1`. Any other word is a name, in a condition.
 * **Only the elements keep their case**: the strings of a set, the objects of a pool and the values of a column are compared as they are written (`in {Abc}` does not match
   `abc`; `like`, `matches`, `value = "K"` too).
 
@@ -435,7 +435,7 @@ escapes (quotes are needed only if the path contains a comma or a parenthesis).
 **Several files.** Only one set is read as a stream: the last set of the file, or, when it is a `cross`, one of its components: the one with a `text` set (§ 2.5), if there is one; otherwise, of the components in their place
 (not `floating(…)`) that read a file (a `file` set, or a union of them, § 2.6), the one with **the most bytes** (the first of them, when two are as big). Every other `file` set is read **into memory**, as a list written in the file: the components that read fewer bytes or are floating, and the `file` sets
 that an ingredient uses, as a component of its `cross` or `permute` (§ 5), the pool of a pick (§ 6.3), the set of
-`sep NAME`, `change(K, NAME)` or `insert(K, NAME)`, a set named in a condition (§ 3.5). In memory a file is a list: a line written twice is one element (two copies, for a pool), the functions are applied
+`sep NAME`, `change(K, NAME)`, `insert(K, NAME)`, `interleave(K, NAME)` or `pad(N, NAME)`, a set named in a condition (§ 3.5). In memory a file is a list: a line written twice is one element (two copies, for a pool), the functions are applied
 to all its lines together (§ 3.1), and its lines count in the memory limit (§ 9.2): a file that does not fit is an error, `sets: 'name': the file names.txt does not fit in the memory
 limit (N MB)`. A `file` set switched off (`!`) is not opened. Here the years (10 bytes) are streamed and the names (8 bytes) are in memory, with their functions:
 
@@ -720,8 +720,8 @@ mapping of Unicode (one character becomes one character: `ß` stays `ß`, `İ` b
 | `leet` | the leet letters `a→4 e→3 i→1 o→0 s→5 t→7` (uppercase included), all replaced: `replace({a => 4, A => 4, e => 3, E => 3, i => 1, I => 1, o => 0, O => 0, s => 5, S => 5, t => 7, T => 7})` |
 | `leet(K)`, `leet(min, max)` | K letters (from min to max) replaced: `replace(K, …)`, `replace(min, max, …)` with the same table; `leet(0, 1000)` gives every combination |
 | `md5`, `sha1`, `sha256`, `sha512` | the lowercase hexadecimal digest of the element (32, 40, 64, 128 characters); the digest of the **whole candidate** is a render (§ 8) |
-| `interleave(K, TEXT)` | TEXT after every K characters, never at the end: `interleave(1, " ")` turns `abc` into `a b c` |
-| `pad(N, CHAR)` | the element filled with CHAR (exactly one character) up to \|N\| characters: on the **right** if N > 0, on the **left** if N < 0; an element that is long enough stays as it is |
+| `interleave(K, "TEXT")`, `interleave(K, SET)` | the text after every K characters, never at the end: `interleave(1, " ")` turns `abc` into `a b c`; with a set, one string for each of its elements |
+| `pad(N, "CHAR")`, `pad(N, SET)` | the element filled with a character (exactly one), or with each of the characters of a set, up to \|N\| characters: on the **right** if N > 0, on the **left** if N < 0; an element that is long enough stays as it is |
 | `remove(K)`, `remove(min, max)` | the strings with K characters (from min to max) **removed**, from any position |
 | `swap(K)`, `swap(min, max)`, `swap(min, max, maxdistance)` | K swaps (from min to max) of two **arbitrary** characters, or of two characters at a distance of at most `maxdistance` (`swap(1, 1, 1)` swaps two **adjacent** ones: the typical typing mistake); the count of a string is the minimum number of swaps that produces it |
 | `change(K, SET)`, `change(min, max, SET)` | K characters (from min to max) replaced with one element of the set |
@@ -814,8 +814,21 @@ With `only` the element is replaced by its digest; with `uppercase` or `reverse`
 #> elements: ab-cd-e
 ```
 
+The set of `interleave` and `pad`, as that of `change` and `insert`, is one operand (§ 2.1): a list, a name, a set in parentheses.
+
 ```sets
-[a] {7, ab} pad(-5, 0) only
+[sign] {-, +}
+[a] {casa} interleave(1, sign) only
+#> elements: c-a-s-a | c+a+s+a
+```
+
+```sets
+[a] {casa} pad(6, {0, x}) only
+#> elements: casa00 | casaxx
+```
+
+```sets
+[a] {7, ab} pad(-5, "0") only
 #> elements: 00007 | 000ab
 ```
 
@@ -925,7 +938,7 @@ step of `range` (`range(1, 1 + 2, 1 + 1)`), the counts of `extract` and `drop` (
 be a number.
 
 ```sets
-[a] {ab, abcd} pad(len + 2, x) only
+[a] {ab, abcd} pad(len + 2, "x") only
 #> elements: abxx | abcdxx
 ```
 
@@ -1324,7 +1337,7 @@ The numbers of the functions (§ 3.4) and the counts of `extract` and `drop` (§
 | comparisons | `= != < <= > >=` (the equality is written `=`: `==` is a syntax error) |
 | membership | `in {a, b, c}`, `in {range(2, 5)}`, `not in {…}`, `in NAME` (a declared set), `in vowels` (a predefined set, § 4.3), `in cross({A}, {h})`; a set of more words goes in parentheses (§ 2.1): `in (a union {x})`, `in (a uppercase)`; after a number the same sets, whose elements are numbers: `len in {1, 3}` |
 | logic | `and`, `or`, `not` |
-| choice | `case X when V then R … else R end`, `case when C then R … else R end` (the SQL forms) |
+| choice | `case X when V then R … else R end`, `case when C then R … else R end` (the SQL forms); R is a number, a text in quotes or a condition (1 if it is true, 0 if it is false) |
 | brackets | `( )` |
 
 **In a comparison** (`=`, `!=`, `<`…) a text is written in quotes, a number as it is, and a bare word is a name: after `cross(first, second)` `first = "moon"` compares the column
@@ -1479,8 +1492,8 @@ column has is not an error.
 
 A condition about one column is checked as soon as that part is chosen (on the elements of that component, before the concatenations are built: nothing useless is
 generated and the estimate of the count is exact); one about several columns (`name != surname`, `len(name) + len(year) > 6`) as soon as they are all chosen. One condition
-can mix a column with the whole string (`len`, `count(…)`, a `like` without a name): `year > 1990 or len > 10` is checked on the whole string. Your names win over the words
-of the language: a component may be called `len`, and then the bare word `len` is that column.
+can mix a column with the whole string (`len`, `count(…)`, a `like` without a name): `year > 1990 or len > 10` is checked on the whole string. `len` is always the length: a
+component called `len` is the column `[len]`, and its length is `len([len])` (§ 1.4).
 
 ```sets
 [name] {anna, bo}
@@ -2073,7 +2086,7 @@ A `where` after a pick is a condition (§ 4.2) on the **objects picked** or on t
   * the **position**: `pos` (1 = the first object; the last one is `pos = pieces`, from the end `pieces - pos + 1`), `pieces`, and with segments `seg`, `spos`, `sn` and `nseg`
     (the table below); `idx` is the place of the object in the pool (1, 2, …);
   * **`case`**, to give each object a number, `sum(case value when "A" then 11 when "K" then 4 when "Q" then 3 when "J" then 2 else 0 end) <= 40` (the points of the cards; `else value` gives
-    the number written on the card), or a text in quotes: `count(distinct case suit when {♥, ♦} then "red" else "black" end) = 1` (all the cards of one colour); also `case when CONDITION then … end`.
+    the number written on the card; a condition gives 1 if it is true and 0 if it is false), or a text in quotes: `count(distinct case suit when {♥, ♦} then "red" else "black" end) = 1` (all the cards of one colour); also `case when CONDITION then … end`.
     The text is compared as the value of a column is: `count(case suit when {♥, ♦} then "red" else "black" end = "red") = 2` (two red cards), `… end != "black"`, `… end in {red, black}`. It has no
     order (`<`, `>`) and cannot be summed or used in a calculation; a text that writes a number is that number. `true` and `false` are the numbers 1 and 0:
     `sum(case when value = "A" then true else false end) = 1` (exactly one ace).
@@ -2292,8 +2305,9 @@ condition; `count(P)` with one argument counts the objects).
 * **C** speaks of the two objects: a property of an object is written `PROPERTY(NAME)`, as `len(name)` is the length of a column of a cross: `value(a)`, `suit(b)` (the
   columns), `pos(a)`, `seg(b)`, `idx(a)` (its positions), `len(a)` (the length of its text); the object itself is its name: `a = b` is true when the two are **the same object**
   (the same card twice: only `with replacement` or with copies in the pool, § 6.3), `a = "As"` when `a` is the ace of spades (the object is a text: in quotes), `a in {As, Kc}`.
-  `PROPERTY(NAME)` with the name of the pair is always the property, also when the column is called like a function (`count`, `sum`, `abs`, `len`…): with a column `count`,
-  `count(a)` is its value (the function `count` needs a condition, `count(P)`); `len(a)` is the length of the text when no column is called `len`.
+  `PROPERTY(NAME)` with the name of the pair is always the property, also when the column is called like a function (`count`, `sum`, `abs`…): with a column `count`,
+  `count(a)` is its value (the function `count` needs a condition, `count(P)`). A column called like a position or a length, or with a space in its name, is written in
+  brackets: `[pos](a)`, `[len](a)`, `[my suit](a)`.
 
 ```sets
 [count] {A, K}
@@ -2848,13 +2862,13 @@ separator or the tail; each `where`, or each part of it joined with `and` at the
 
 A **render** is a chain of functions applied to the **whole candidate** (after the separators and the tail), one render per line of the `[@renders]` section. The
 program that uses the module tries every candidate once per render. A chain is made of the functions that give one
-string, `uppercase` `lowercase` `capitalize` `swapcase` `reverse` `deaccent` `trim` `mirror` `double` `rotate(K)` `pad(N, CHAR)` `interleave(K, TEXT)` `left(n)` `right(n)`
+string, `uppercase` `lowercase` `capitalize` `swapcase` `reverse` `deaccent` `trim` `mirror` `double` `rotate(K)` `pad(N, "CHAR")` `interleave(K, "TEXT")` `left(n)` `right(n)`
 `repeat(n)` `replace({…})` `leet` `md5` `sha1` `sha256` `sha512`, or of the word `raw` alone: nothing, the candidate as it is. The functions are those of the sets (§ 3.3), with the same meaning
 and the same code, but in a chain each function **replaces** the string, as `only`
 does in a set, so a chain is applied step by step: `sha256 left(32)` (or `sha256 left(len / 2)`) is the first 32 of the 64 hexadecimal digits, `sha256 uppercase` the uppercase
 hexadecimal digest. A function that gives several strings (`rotate(1, 3)`, `left(1, 3)`, `swapcase(1)`,
 `remove(1)`, `replace(1, {a => b})`...) is an error that says so (`'remove(1)' gives several strings, and here a function gives one`), and so are `only` and `where`. The numbers can be calculations on the
-string and have their natural values, as in a set (§ 3.4). A set named in a render (`pad(count(in v) + 3, 0)`) is read as a set, as in the conditions.
+string and have their natural values, as in a set (§ 3.4). A set named in a render (`pad(count(in v) + 3, "0")`) is read as a set, as in the conditions.
 
 ```
 [@renders]
@@ -2889,7 +2903,7 @@ Below, `v` is only read by `pad`: `ab` has one letter of `v`, so it is tried as 
 
 [@renders]
 raw
-pad(count(in v) + 4, 0)
+pad(count(in v) + 4, "0")
 
 #> elements: ab
 ```
@@ -3287,8 +3301,8 @@ SYMBOL    = '==' | '!=' | '<=' | '>=' | '=>' | any other single character ;  (* 
 
 The escapes of a text (§ 1.4) are decoded wherever a text is; the pattern of `matches` (§ 4.3) and the paths (§ 2.4) are taken as written.
 
-**The words of the language** are found in any case (`CASE` = `case`). The reserved ones have a place in the grammar and are never a value (§ 1.4); every other word of the
-language is that word only where a rule writes it, and a name elsewhere: the next token decides, never the declared names (`count(x)` is a call, `count = 1` compares the name
+**The words of the language** are found in any case (`CASE` = `case`). The reserved ones have a place in the grammar and are never a value (§ 1.4); `len`, `bytes` and
+`pieces`, reserved too, are read as a name and always are that number; every other word of the language is that word only where a rule writes it, and a name elsewhere: the next token decides, never the declared names (`count(x)` is a call, `count = 1` compares the name
 `count`).
 
 ```ebnf
@@ -3317,7 +3331,7 @@ unary     = ( '-' | '+' ) unary | primary ;                       (* +1 is 1: e.
 primary   = NUMBER | TEXT | "true" | "false" | name | call | "range" args | list | '(' expr ')' | case ;  (* e.g. (len - 4) / 2 *)
 case      = "case" [ expr ] when { when } [ "else" expr ] "end" ;  (* e.g. case value when "A" then 11 when "K" then 4 else 3 end *)
 when      = "when" expr "then" expr ;                             (* e.g. when "K" then 4 *)
-call      = WORD '(' [ arg { ',' arg } ] ')'                      (* a space before '(' is allowed: e.g. groups(value, 2) *)
+call      = name '(' [ arg { ',' arg } ] ')'                      (* a space before '(' is allowed: e.g. groups(value, 2) *)
           | "count" '(' '*' ')' ;                                 (* count() is an error: e.g. count(*) in {0, 2} per value *)
 arg       = ( "distinct" | "where" ) expr | expr ;                (* e.g. count(distinct suit) *)
 pattern   = "pattern" '(' { element [ ',' ] } ')' ;               (* e.g. pattern(B+ R*) *)
@@ -3327,7 +3341,7 @@ repeat    = '?' | '*' | '+' | '{' NUMBER [ ',' [ NUMBER ] ] '}' ;  (* e.g. R* *)
 
 One rule for every function of the conditions; which function takes which arguments is decided when the file is read (`disjoint(P, Q, Q)`: one object for each condition;
 the numeric functions `abs` and `sqrt` take a number at the level of the call, as the operand of an operator). `pattern` has
-arguments of its own, and `range(…)` is read as the source is (§ A.4: `range(01, 31, 2)`, `range(a, z)`, `range(!, ~)`).
+arguments of its own, a name in brackets with an argument is a column of an object of a pair (`[len](a)`, § 6.8), and `range(…)` is read as the source is (§ A.4: `range(01, 31, 2)`, `range(a, z)`, `range(!, ~)`).
 
 ### A.3 Sets
 
@@ -3366,9 +3380,9 @@ raw       = { char } ;                                            (* a path or a
 ```
 
 They are read as the word of the call says, never by a name of the file: a component of `cross` and `permute` (also inside `floating(…)`) is a `component`; the set of `change` and `insert` and the argument
-of `distinct` a `set`; the paths of `file` and `text` and the dates of `dates` are `raw`; the rules
+of `distinct` a `set`; what `interleave` and `pad` add a text in quotes or a `set`; the paths of `file` and `text` and the dates of `dates` are `raw`; the rules
 of `replace` a `table`; the classes of `classes(…)` are all named (`classes(V = in vowels, N = not in V)`) and their value is a condition; the inside of `extract(…)` and `drop(…)` is a condition; the others are an expression
-when the whole argument is one, otherwise its text as an element of a list (`pad(5, -)`, `interleave(1, don't)`). `NAME = value` is read in every call except `extract` and `drop` (`extract(pos = 1)`), and a name that the
+when the whole argument is one, otherwise its text as an element of a list (`units(-)`). `NAME = value` is read in every call except `extract` and `drop` (`extract(pos = 1)`), and a name that the
 word does not have is a syntax error at the name (`rotate(step = 2)`, § 1.4).
 
 ### A.5 The file
@@ -3379,5 +3393,5 @@ A set ends where the next `[name]` begins. Only in `[@renders]` the end of a lin
 file      = { declaration | renders } ;                           (* the candidates are those of the last set: e.g. [name] {diana, paul} *)
 declaration = '[' name ']' [ '!' ] set ;                          (* '!': switched off: e.g. [extra]! cross(base, {QQQ}) *)
 renders   = '[' '@' "renders" ']' { chain } ;                     (* e.g. [@renders] *)
-chain     = step { step } ;                                       (* the functions that give one string, or raw (§ 8): e.g. pad(count(in v) + 4, 0) *)
+chain     = step { step } ;                                       (* the functions that give one string, or raw (§ 8): e.g. pad(count(in v) + 4, "0") *)
 ```

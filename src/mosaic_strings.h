@@ -38,7 +38,7 @@ static ExpCtx *exp_ctx_new_arena(size_t arena) {
 static ExpCtx *exp_ctx_new(void) { return exp_ctx_new_arena(EXP_LINE_ARENA); }
 static void exp_ctx_free(ExpCtx *c);
 /* frees the tables of an expansion context and zeroes it (without freeing the structure: it is also needed for the embedded ones, like GEXP) */
-static void exp_ctx_wipe(ExpCtx *c) { if (c->tr_in) { exp_trace_clear(c, c->tr_cap); free(c->tr_in); free(c->tr_k); c->tr_in = NULL; c->tr_k = NULL; c->tr_cap = 0; } exp_ctx_free((ExpCtx *)c->tmp); exp_ctx_free((ExpCtx *)c->post); for (int i = 0; i < c->nxa; i++) free(c->xa[i]); for (int i = 0; i < 16; i++) free(c->pq[i]); free(c->xa); free(c->v); free(c->hs); free(c->arena0); free(c->wb); free(c->ib); free(c->kb); memset(c, 0, sizeof *c); }
+static void exp_ctx_wipe(ExpCtx *c) { if (c->tr_in) { exp_trace_clear(c, c->tr_cap); free(c->tr_in); free(c->tr_k); c->tr_in = NULL; c->tr_k = NULL; c->tr_cap = 0; } exp_ctx_free((ExpCtx *)c->tmp); exp_ctx_free((ExpCtx *)c->post); for (int i = 0; i < c->nxa; i++) free(c->xa[i]); for (int i = 0; i < 16; i++) free(c->pq[i]); free(c->xa); free(c->copies); free(c->v); free(c->hs); free(c->arena0); free(c->wb); free(c->ib); free(c->kb); memset(c, 0, sizeof *c); }
 static void exp_ctx_free(ExpCtx *c) { if (!c) return; exp_ctx_wipe(c); free(c); }
 static void exp_grow_hash(ExpCtx *c) {             /* table half full: doubles and reinserts the current variants */
     if (c->hsize >= (1u << 31)) exp_oom();             /* (more than a billion variants in one table) */
@@ -52,9 +52,15 @@ static void exp_reserve(ExpCtx *c, long n) {           /* room for about n varia
     if (n > c->cap) { char **nv = (char **)realloc(c->v, sizeof(char *) * (size_t)n); if (!nv) exp_oom(); c->v = nv; c->cap = (int)n; }
     while ((size_t)n * 2 > (size_t)c->hsize) exp_grow_hash(c);
 }
+/* the string k came again n times more: it stays one, and the table remembers it (the copies of a pool: [urn] {B, B, R}) */
+static void exp_copy(ExpCtx *c, int k, int n) {
+    if (!n) return;
+    if (c->ncopies <= k) { int nn = 2 * (k + 1); c->copies = (int *)xrealloc(c->copies, sizeof(int) * (size_t)nn); memset(c->copies + c->ncopies, 0, sizeof(int) * (size_t)(nn - c->ncopies)); c->ncopies = nn; }
+    c->copies[k] = c->copies[k] + n < 1000000 ? c->copies[k] + n : 1000000;
+}
 static int exp_add_x(ExpCtx *c, const char *s, unsigned hh) {       /* hh = exp_hash(s). 1 = new, 0 = already present. It grows as long as there is memory (if it runs out, a clear error) */
     unsigned slot = hh & (unsigned)c->hmask;
-    while (c->hs[slot].gen == (unsigned)c->gen) { const ExpSlot *e = &c->hs[slot]; if (e->hash == hh && !strcmp(c->v[e->idx], s)) { if (c->track && e->idx < c->tn0) c->pm[e->idx] = 1; c->found = e->idx; return 0; } slot = (slot + 1) & (unsigned)c->hmask; }
+    while (c->hs[slot].gen == (unsigned)c->gen) { const ExpSlot *e = &c->hs[slot]; if (e->hash == hh && !strcmp(c->v[e->idx], s)) { if (c->track && e->idx < c->tn0) c->pm[e->idx] = 1; if (c->count) exp_copy(c, e->idx, 1); return 0; } slot = (slot + 1) & (unsigned)c->hmask; }
     size_t len = strlen(s) + 1;
     if (c->blimit && c->bytes + len + 48 > c->blimit) { c->ovf = 1; c->bytes = c->blimit + 1; return -1; }          /* the memory cap */
     if (c->n >= c->cap) { if (c->cap > INT_MAX / 2) exp_oom(); int nc = c->cap * 2; char **nv = (char **)realloc(c->v, sizeof(char *) * (size_t)nc); if (!nv) exp_oom(); c->v = nv; c->cap = nc; }

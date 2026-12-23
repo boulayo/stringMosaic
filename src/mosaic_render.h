@@ -37,7 +37,7 @@ static int ch_fn(HB *H, AstNode *nd, const HcFn *f0, MosaicRenderStep *s, const 
     int rc = hc_word(H, &o, f0, nd); StepFns *x = rc ? NULL : (StepFns *)o.last->fns;
     int op = !x || x->mn != x->mx || !ut_same(&x->lx[LX_MIN], &x->lx[LX_MAX]) ? 0 : x->kw == LXK_LEFT ? MOSAIC_RS_LEFT : x->kw == LXK_RIGHT ? MOSAIC_RS_RIGHT : x->kw == LXK_REPEAT ? MOSAIC_RS_REPEAT : x->kw == LXK_ROTATE ? MOSAIC_RS_ROTATE : 0;
     if (op) { s->op = op; s->a = (int)x->mn; slot = LX_MIN; }                                         /* (one number) */
-    else if (x && x->one.op) { *s = x->one; x->one.text = NULL; x->one.code = NULL; slot = LX_ONE; }
+    else if (x && x->one.op && !x->cref) { *s = x->one; x->one.text = NULL; x->one.code = NULL; slot = LX_ONE; }
     else if (x) { H->epos = nd->pos; rc = hc_err(sx, H->line, "'%.*s' gives several strings, and here a function gives one", nd->te - nd->tb, H->t->src + nd->tb); }
     if (!rc && slot >= 0 && x->lx[slot].n) {                                                         /* a calculation on the string: the same reader of the conditions as for the sets */
         if (!(s->code = bd_numx_line(sx, &x->lx[slot], -1, pre, what))) rc = -2;

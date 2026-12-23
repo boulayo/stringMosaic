@@ -42,14 +42,10 @@ static void set_take_arena(MosaicCtx *sx, int i, ExpCtx *c) {
     ARENAS[i][0] = c->arena0; for (int b = 0; b < c->nxa; b++) ARENAS[i][b + 1] = c->xa[b];
     c->arena0 = c->arena = NULL; c->acap0 = c->acap = c->alen = 0; c->nxa = 0;
 }
-/* a table with the elements of set i, to add others to them; then they are the elements of the set */
-static ExpCtx *set_open(MosaicCtx *sx, int i) { ExpCtx *c = (ExpCtx *)xcalloc(1, sizeof *c); exp_reset(c); for (int k = 0; k < NEL[i]; k++) exp_add(c, SET[i][k]); return c; }
-static void set_close(MosaicCtx *sx, int i, ExpCtx *c) { set_take_arena(sx, i, c); exp_ctx_free(c); }
-/* an element written again in a set (the line, or the list of the header): it stays one element, and the set remembers that it was written once more (the copies of a pool: [urn] {B, B, R}) */
-static void set_dup(MosaicCtx *sx, int i, int k) {
-    if (NCOPIES[i] <= k) { int nn = 2 * (k + 1); COPIES[i] = (int *)xrealloc(COPIES[i], sizeof(int) * (size_t)nn); memset(COPIES[i] + NCOPIES[i], 0, sizeof(int) * (size_t)(nn - NCOPIES[i])); NCOPIES[i] = nn; }
-    if (COPIES[i][k] < 1000000) COPIES[i][k]++;
-}
+/* a table for the elements of a set, which counts the ones that come again; then they are the elements of set i */
+static ExpCtx *set_table(void) { ExpCtx *c = (ExpCtx *)xcalloc(1, sizeof *c); exp_reset(c); c->count = 1; return c; }
+static void set_close(MosaicCtx *sx, int i, ExpCtx *c) { exp_flush(c); free(COPIES[i]); COPIES[i] = c->copies; NCOPIES[i] = c->ncopies; c->copies = NULL; set_take_arena(sx, i, c); exp_ctx_free(c); }
+static int set_copies(MosaicCtx *sx, int i, int k) { return k < NCOPIES[i] ? COPIES[i][k] : 0; }              /* how many times more the element k of set i is written */
 /* new set slot with all the options zeroed (also used by the pools, which are expanded with the same pipeline as the sets); no cap on the number of sets */
 static void slot_init(MosaicCtx *sx, int cur) {
     REQUIRED[cur] = 1; free(SPATH[cur]); SPATH[cur] = NULL; TEXT_SPEC[cur] = NULL; TEXT_INDEX[cur] = NULL; TEXT_POSITIONAL[cur] = 0;
@@ -85,7 +81,7 @@ static int hc_find_set(MosaicCtx *sx, const char *name) {
     for (size_t p = 0; p < sizeof SET_PREDEF / sizeof SET_PREDEF[0]; p++) {
         if (!name_eq(SET_PREDEF[p].name, name)) continue;
         int j = new_set_slot(sx, SET_PREDEF[p].name); HEADER_TEXT[j] = xstrdup(""); OFF[j] = 1;       /* (it never enters the candidates on its own) */
-        ExpCtx *t = set_open(sx, j);
+        ExpCtx *t = set_table();
         for (uint32_t c = SET_PREDEF[p].lo; c <= SET_PREDEF[p].hi; c++) {
             unsigned k = uni_class(c); char b[5];
             if ((k & SET_PREDEF[p].want) == SET_PREDEF[p].want && !(k & SET_PREDEF[p].no)) { b[u8_enc(c, b)] = 0; exp_add(t, b); }

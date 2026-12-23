@@ -57,7 +57,7 @@ uint64_t mosaic_content_signature(MosaicCtx *sx) { MOSAIC_CUR(sx);
     uint64_t h = 1469598103934665603ULL;
     for (int i = 0; i < NSETS; i++) {
         if (SET[i]) for (int e = 0; e < NEL[i]; e++) h = sg_hash(h, SET[i][e], strlen(SET[i][e]));
-        for (int e = 0; COPIES[i] && e < NEL[i]; e++) SG(e < NCOPIES[i] ? COPIES[i][e] : 0);                 /* the copies of an element written again (the objects of a pool) */
+        for (int e = 0; COPIES[i] && e < NEL[i]; e++) SG(set_copies(sx, i, e));                 /* the copies of an element written again (the objects of a pool) */
         SG(0xFFu);
     }
     for (int q = 0; q < NSRC; q++) {

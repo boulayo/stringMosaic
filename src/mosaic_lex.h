@@ -32,30 +32,29 @@ static const char *hc_ws(const char *p) { while (*p == ' ' || *p == '\t') p++; r
 /* ---------------------------------------------------------------------------------------------------- the words of the language
  * One entry per word, X(ID, "word", flags), in ALPHABETICAL ORDER (lx_kw searches the table by halves, as PostgreSQL does with its kwlist.h; tests/t_readers.py checks the
  * order). The flags say the category and which readers know the word (a word without flags is a word of the header, of the sections or of the lines of a pick):
- *   LW_RES   reserved in the conditions (the words of their structure, and pieces, a number): never a name there, [like] is the name (the others can be a name
+ *   LW_RES   reserved in the conditions (the words of their structure, and the numbers len, bytes and pieces): never a name there, [like] is the name (the others can be a name
  *            too: a function is the function only when a '(' follows it, count == 1 is the column count; and a name written like a word wins)
  *   LW_COND  a word of the conditions: written in capitals it is still the word (CASE = case), unless a name of the user is written so
- *   LW_AGG   a function of the whole pick (count(...), sum(...), ...)      LW_SPROP a number of the text of an object (len, bytes)
+ *   LW_AGG   a function of the whole pick (count(...), sum(...), ...)
  *   LW_SQ    a predicate on the text (like, matches)                     (the positions of an object: PE_CTXKW)
  */
 #define LW_RES 0x1u
 #define LW_COND 0x2u
 #define LW_AGG 0x4u
-#define LW_SPROP 0x10u
 #define LW_SQ 0x40u
 #define LW_C (LW_COND)
 #define LW_R (LW_COND | LW_RES)
 #define LX_WORDS(X) \
     X(ABS, "abs", LW_C) X(ADJACENT, "adjacent", LW_C | LW_AGG) X(AND, "and", LW_R) \
     X(ASCENDING, "ascending", LW_C | LW_AGG) X(AT, "at", 0) X(BOTH, "both", 0) \
-    X(BYTES, "bytes", LW_C | LW_SPROP) X(CAPITALIZE, "capitalize", 0) X(CASE, "case", LW_R) X(CHANGE, "change", 0) X(CIRCULAR, "circular", LW_C) X(CLASSES, "classes", 0) \
+    X(BYTES, "bytes", LW_R) X(CAPITALIZE, "capitalize", 0) X(CASE, "case", LW_R) X(CHANGE, "change", 0) X(CIRCULAR, "circular", LW_C) X(CLASSES, "classes", 0) \
     X(COUNT, "count", LW_C | LW_AGG) X(CROSS, "cross", 0) \
     X(DATES, "dates", 0) X(DEACCENT, "deaccent", 0) X(DESCENDING, "descending", LW_C | LW_AGG) \
     X(DIRECTIONS, "directions", 0) X(DISJOINT, "disjoint", LW_C | LW_AGG) X(DISTINCT, "distinct", LW_R) X(DOUBLE, "double", 0) X(DROP, "drop", 0) \
     X(ELSE, "else", LW_R) X(END, "end", LW_R) X(EXACT, "exact", 0) X(EXTRACT, "extract", 0) X(FALSE, "false", LW_R) X(FILE, "file", 0) \
     X(FIRST, "first", LW_C | LW_AGG) X(FLOATING, "floating", 0) X(FLOW, "flow", 0) X(FLOW_ACCENTS, "flow_accents", 0) \
     X(FROM, "from", 0) X(GROUPS, "groups", LW_C | LW_AGG) X(IDX, "idx", LW_C) X(IN, "in", LW_R) \
-    X(INSERT, "insert", 0) X(INTERLEAVE, "interleave", 0) X(LAST, "last", LW_C | LW_AGG) X(LEET, "leet", 0) X(LEFT, "left", 0) X(LEN, "len", LW_C | LW_SPROP) \
+    X(INSERT, "insert", 0) X(INTERLEAVE, "interleave", 0) X(LAST, "last", LW_C | LW_AGG) X(LEET, "leet", 0) X(LEFT, "left", 0) X(LEN, "len", LW_R) \
     X(LIKE, "like", LW_R | LW_SQ) X(LOWERCASE, "lowercase", 0) X(MATCHES, "matches", LW_R | LW_SQ) \
     X(MAX, "max", LW_C | LW_AGG) X(MAX_WORDS, "max_words", 0) X(MD5, "md5", 0) X(MIN, "min", LW_C | LW_AGG) X(MIRROR, "mirror", 0) \
     X(NOT, "not", LW_R) X(NSEG, "nseg", LW_C) X(ONLY, "only", 0) \

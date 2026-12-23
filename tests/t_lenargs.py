@@ -48,16 +48,16 @@ def vs_const(name, dyn, const, tail='', words=WORDS):
         if r2.returncode != 0: check(name + ': the plain number runs', False, r2.stderr[-300:]); return
         want.update(g2)
     check(name, r.returncode == 0 and got == sorted(want), (r.stderr[-300:], sorted(set(got) ^ want)[:8]))
-vs_const('pad(len + 2, x)', 'pad(len + 2, x)', lambda L: 'pad(%d, x)' % (L + 2))
-vs_const('pad(-(len + 1), 0) only', 'pad(-(len + 1), 0)', lambda L: 'pad(%d, 0)' % -(L + 1), ' only')
-vs_const('pad(len * 2 - 3, y): short ones stay as they are', 'pad(len * 2 - 3, y)', lambda L: 'pad(%d, y)' % (L * 2 - 3))
+vs_const('pad(len + 2, "x")', 'pad(len + 2, "x")', lambda L: 'pad(%d, "x")' % (L + 2))
+vs_const('pad(-(len + 1), "0") only', 'pad(-(len + 1), "0")', lambda L: 'pad(%d, "0")' % -(L + 1), ' only')
+vs_const('pad(len * 2 - 3, "y"): short ones stay as they are', 'pad(len * 2 - 3, "y")', lambda L: 'pad(%d, "y")' % (L * 2 - 3))
 vs_const('rotate(len / 2)', 'rotate(len / 2)', lambda L: 'rotate(%d)' % (L // 2))
 vs_const('rotate(-len / 2) only', 'rotate(-len / 2)', lambda L: 'rotate(%d)' % -(L // 2), ' only')
 vs_const('rotate(len % 3 - 1)', 'rotate(len % 3 - 1)', lambda L: 'rotate(%d)' % (L % 3 - 1))
 vs_const('repeat(len)', 'repeat(len)', lambda L: 'repeat(%d)' % L)
 vs_const('repeat(2, len) only', 'repeat(2, len)', lambda L: 'repeat(2, %d)' % L if L >= 2 else None, ' only')
 vs_const('repeat(len / 2 + 1, 3)', 'repeat(len / 2 + 1, 3)', lambda L: 'repeat(%d, 3)' % (L // 2 + 1) if L // 2 + 1 <= 3 else None)
-vs_const('interleave(len / 2, -)', 'interleave(len / 2, "-")', lambda L: 'interleave(%d, "-")' % (L // 2))
+vs_const('interleave(len / 2, "-")', 'interleave(len / 2, "-")', lambda L: 'interleave(%d, "-")' % (L // 2))
 vs_const('remove(len - 1)', 'remove(len - 1)', lambda L: 'remove(%d)' % (L - 1))
 vs_const('remove(1, len / 2) only', 'remove(1, len / 2)', lambda L: 'remove(1, %d)' % (L // 2) if L // 2 >= 1 else None, ' only')
 vs_const('remove(len / 2, len)', 'remove(len / 2, len)', lambda L: 'remove(%d, %d)' % (L // 2, L), '')
@@ -88,8 +88,8 @@ vs_const('H5-u: left(1, len - 1)', 'left(1, len - 1)', lambda L: 'left(1, %d)' %
 def digits(s): return sum(c.isdigit() and c.isascii() for c in s)
 def vowels(s): return sum(c in 'aeiouAEIOU' for c in s)
 DW = ['ab12', 'x9', '007', 'abc', 'q1w2e3']
-r, got = lst('[a] %s pad(count(in digits) + 2, 0) only' % body(DW).strip())
-check('pad(count(in digits) + 2, 0)', r.returncode == 0 and got == sorted(set((x + '0' * max(digits(x) + 2 - len(x), 0)) for x in DW)), (r.stderr[-200:], got))
+r, got = lst('[a] %s pad(count(in digits) + 2, "0") only' % body(DW).strip())
+check('pad(count(in digits) + 2, "0")', r.returncode == 0 and got == sorted(set((x + '0' * max(digits(x) + 2 - len(x), 0)) for x in DW)), (r.stderr[-200:], got))
 r, got = lst('[a] %s left(len - count(in digits)) only' % body(DW).strip())
 check('left(len - count(in digits)): 0 is the empty text (B4b-6)', r.returncode == 0 and got == sorted(set(x[:len(x) - digits(x)] for x in DW)), (r.stderr[-200:], got))
 r, got = lst('[a] %s right(count(in {a, e, i, o, u}) + 1) only' % body(['diana', 'sky', 'queue', 'a']).strip())
@@ -98,8 +98,8 @@ r, got = lst('[a] %s left(bytes / 2) only' % body(['èè', 'ab', 'abcd', 'èabc'
 check('left(bytes / 2): bytes, not characters', r.returncode == 0 and got == sorted({'èè'[:2], 'a', 'ab', 'èa'}), (r.stderr[-200:], got))
 r, got = lst('[a] %s rotate(count(in vowels)) only' % body(['diana', 'sky']).strip())
 check('rotate(count(in vowels)) only: the one with no value stays as it is, as in [@renders]', r.returncode == 0 and got == ['nadia', 'sky'], got)
-for fn, words, want in (('rotate(len / 2) only', ['a', 'abcd'], ['a', 'cdab']), ('interleave(len - 3, -) only', ['a', 'abcd'], ['a', 'a-b-c-d']),
-                        ('pad(len - 2, x) only', ['ab', 'abcd'], ['ab', 'abcd'])):     # a number computed outside the field: the element as it is, also with only
+for fn, words, want in (('rotate(len / 2) only', ['a', 'abcd'], ['a', 'cdab']), ('interleave(len - 3, "-") only', ['a', 'abcd'], ['a', 'a-b-c-d']),
+                        ('pad(len - 2, "x") only', ['ab', 'abcd'], ['ab', 'abcd'])):     # a number computed outside the field: the element as it is, also with only
     r, got = lst('[a] %s %s' % (body(words).strip(), fn)); check('%s: outside the field, the element as it is' % fn, r.returncode == 0 and got == want, (r.stderr[-200:], got))
 # a number of changes below 1 is no change, also with only; repeat(0) is the empty text, repeat(1) the element; a negative number is 0 where it has no meaning of its own (SL5)
 for fn, words, want in (('remove(len - 3) only', ['ab', 'abcd'], ['ab', 'abc', 'abd', 'acd', 'bcd']), ('remove(0, len - 3) only', ['ab', 'abcd'], ['ab', 'abcd', 'abc', 'abd', 'acd', 'bcd']),
@@ -114,14 +114,14 @@ for fn, words, want in (('remove(len - 3) only', ['ab', 'abcd'], ['ab', 'abc', '
 # ---------------------------------------------------------------- the position in the chain: len is that of the string at that point
 r, got = lst('[a] {abcde} left(len - 1) only left(len - 1) only')
 check('len after the functions written before: left(len - 1) twice', r.returncode == 0 and got == ['abc'], got)
-r, got = lst('[a] {ab} uppercase pad(len + 1, x) only')
+r, got = lst('[a] {ab} uppercase pad(len + 1, "x") only')
 check('len of the variants of the previous steps', r.returncode == 0 and got == sorted(['abx', 'ABx']), got)
 
 # ---------------------------------------------------------------- constants: a calculation without the element is a number (also at the limits), a number outside the field is an error
-r, got = lst('[a] {ab} pad(1 + 2, x) only');  check('a calculation of numbers is a number', got == ['abx'], got)
-r, got = lst('[a] {ab} pad(5/2 + 1, x) only');  check('/ rounds down', got == ['abx'], got)
+r, got = lst('[a] {ab} pad(1 + 2, "x") only');  check('a calculation of numbers is a number', got == ['abx'], got)
+r, got = lst('[a] {ab} pad(5/2 + 1, "x") only');  check('/ rounds down', got == ['abx'], got)
 r, got = lst('[a] {abcd} rotate(7 % 4) only');  check('% ', got == ['dabc'], got)
-for name, txt, frag in (('a condition is not a number', '[a] {ab} pad(len > 2, x)', 'not a condition'), ('a name that is not a property', '[a] {ab} left(foo)', "unknown name 'foo'"),
+for name, txt, frag in (('a condition is not a number', '[a] {ab} pad(len > 2, "x")', 'not a condition'), ('a name that is not a property', '[a] {ab} left(foo)', "unknown name 'foo'"),
                         ('remove(len > 1)', '[a] {ab} remove(len > 1)', 'not a condition')):
     r = cnt(txt); check('error: ' + name, r.returncode == 2 and frag in r.stderr, r.stderr[-300:])
 r = cnt('[a] {ab, abc} left(len / 0) only'); check('a division by 0 gives 0 as in the conditions: the empty text (B4b-6)', r.returncode == 0 and 'candidates: 1\n' in r.stdout, r.stdout + r.stderr)
@@ -158,7 +158,7 @@ r = cnt('[a] {ab} left(1, 2, 3)'); check('left with three arguments', r.returnco
 # ---------------------------------------------------------------- the quantity of the candidates: --count and --list agree (memory and streamed set)
 big = ''.join('%s\n' % x for x in WORDS)
 wl = w('words.txt', big)
-for fn in ('pad(len + 2, x)', 'remove(len / 2)', 'swap(1, 1, len - 1)', 'left(len / 2)', 'change(len / 3, {x})', 'rotate(len / 2) only', 'swapcase(len - 2)', 'leet(1, len / 2) only'):
+for fn in ('pad(len + 2, "x")', 'remove(len / 2)', 'swap(1, 1, len - 1)', 'left(len / 2)', 'change(len / 3, {x})', 'rotate(len / 2) only', 'swapcase(len - 2)', 'leet(1, len / 2) only'):
     r1, g1 = lst('[a] %s %s' % (body(WORDS).strip(), fn))
     r2 = cnt('[a] %s %s' % (body(WORDS).strip(), fn))
     r3 = cnt('[a] file(%s) %s\n' % (wl, fn))

@@ -23,10 +23,9 @@ typedef struct HdrCanon {
     int stfn;                         /* stfn: the current step already has a function */
     PBr *pbr; int npbr;               /* the lists in braces of the partitions (classes, units, extract, drop), with the step they belong to */
     CombSpec *cmb;                    /* cross(...) / permute(...) / a union b */
-    HcGen *gen; int ngen;             /* range / dates: the element generators */
     TxSpec *tx;                       /* text(...): the text source */
     char *file;                       /* file(PATH) */
-    char **inl; int ninl;             /* the elements written in braces in the header: [pool] {A, B} */
+    ExpCtx *el;                       /* the elements written in the header: [pool] {A, B}, range, dates */
     char *pk_from; int pk_repl;       /* 'pick SIZE from POOL [with replacement]' (mosaic_pickset.h) */
     unsigned __int128 pk_mask;        /* the sizes of the pick (the bit of each) */
     SepLine *sl; int nsl;             /* the 'sep' of the pick */
@@ -74,8 +73,8 @@ static const HcFn HC_FNS[] = {
     { LXK_SUBSTRING,  HF_PAREN | HF_STEP, { HA_CNT, HA_CNT }, 1, 2, 0, 0, NULL },
     { LXK_LEFT,       HF_PAREN | HF_STEP, { HA_CNT, HA_CNT }, 1, 2, 0, 0, NULL },
     { LXK_RIGHT,      HF_PAREN | HF_STEP, { HA_CNT, HA_CNT }, 1, 2, 0, 0, NULL },
-    { LXK_INTERLEAVE, HF_PAREN | HF_STEP, { HA_INT, HA_TEXT }, 2, 2, 0, 0, NULL },
-    { LXK_PAD,        HF_PAREN | HF_STEP, { HA_INT, HA_TEXT }, 2, 2, 0, 0, NULL },
+    { LXK_INTERLEAVE, HF_PAREN | HF_STEP, { HA_INT, HA_TEXTS }, 2, 2, 0, 0, NULL },
+    { LXK_PAD,        HF_PAREN | HF_STEP, { HA_INT, HA_TEXTS }, 2, 2, 0, 0, NULL },
     { LXK_REMOVE,     HF_PAREN | HF_STEP, { HA_CNT, HA_CNT }, 1, 2, 0, 0, NULL },
     { LXK_SWAP,       HF_PAREN | HF_STEP, { HA_CNT, HA_CNT, HA_INT }, 1, 3, 0, 0, NULL },
     { LXK_CHANGE,     HF_PAREN | HF_STEP | HF_ANCHOR, { HA_CNT, HA_CNT, HA_SET }, 2, 3, 0, 0, NULL },
@@ -181,8 +180,8 @@ out:
     free(ta); free(tb); return rc;
 }
 /* ---- the tree of the header: the text of a node as written, the arguments of a call, the elements of a list */
-typedef struct { char ***it; int *k, *cap; } HcItemsAcc;
-static void hc_items_push(void *u, const char *el) { HcItemsAcc *a = (HcItemsAcc *)u; if (*a->k == *a->cap) { *a->cap = *a->cap ? *a->cap * 2 : 16; *a->it = (char **)xrealloc(*a->it, sizeof(char *) * (size_t)*a->cap); } (*a->it)[(*a->k)++] = xstrdup(el); }
+typedef struct { char **it; int n, cap; } HcItems;
+static void hc_items_push(void *u, const char *el) { HcItems *a = (HcItems *)u; if (a->n == a->cap) { a->cap *= 2; a->it = (char **)xrealloc(a->it, sizeof(char *) * (size_t)a->cap); } a->it[a->n++] = xstrdup(el); }
 static char *hb_span(const AstTree *t, int a, int e) { const char *s = t->src; while (a < e && lx_space(s[a])) a++; while (e > a && lx_space(s[e - 1])) e--; return hc_dup(s + a, (size_t)(e - a)); }
 /* the arguments of a call of the tree t (a word without parentheses has none): the text of each as written (a), the name of a named one (nm, in lower case) and its node (nd) */
 static void hb_args(const AstTree *t, const AstNode *call, HcArgs *g) {
@@ -206,11 +205,8 @@ static void comb_spec_free(CombSpec *cs) {
 static void hc_free(HdrCanon *o) {
     steps_free(o->steps); free(o->file);
     free(o->pbr);
-    for (int i = 0; i < o->ngen; i++) { for (int k = 0; k < o->gen[i].nfmt; k++) free(o->gen[i].fmt[k]); free(o->gen[i].fmt); }
-    free(o->gen);
     tx_spec_free(o->tx);
-    for (int i = 0; i < o->ninl; i++) free(o->inl[i]);
-    free(o->inl); free(o->pk_from); sep_lines_free(o->sl, o->nsl);
+    exp_ctx_free(o->el); free(o->pk_from); sep_lines_free(o->sl, o->nsl);
     comb_spec_free(o->cmb);
     memset(o, 0, sizeof *o);
 }
@@ -277,30 +273,32 @@ static void hc_gen_walk(const HcGen *g, void (*fn)(void *u, const char *el), voi
 }
 static int hc_gen(HB *H, int kw, const HcArgs *g, HcGen *gg);
 /* THE READER OF THE LISTS (the header, the conditions, the sep lines, the size of a pick): the elements of the list in braces L of the tree t, or of the one element L (a text, a
- * word, a number, range(...), dates(...)), as texts: decoded, and for range(...) and dates(...) the elements they stand for. fname: the list, for
- * the messages. *items (hc_items_free) and *n; 0, or -2 after the message, *epos the place of the element */
-static int ls_items(MosaicCtx *sx, AstTree *t, const AstNode *L, const char *fname, char ***items, int *n, int *epos) {
-    int list = L->kind == AK_LIST, cap = 1, k = 0, rc = 0, line = ast_line(t, L->pos); *epos = L->pos;
-    for (const AstNode *e = list ? L->kid : L; e; e = list ? e->next : NULL) cap++;
-    char **it = (char **)xmalloc(sizeof(char *) * (size_t)cap);
+ * word, a number, range(...), dates(...)), as texts, one by one to fn: decoded, and for range(...) and dates(...) the elements they stand for. fname: the list, for
+ * the messages. 0, or -2 after the message, *epos the place of the element */
+static int ls_walk(MosaicCtx *sx, AstTree *t, const AstNode *L, const char *fname, void (*fn)(void *u, const char *el), void *u, int *epos) {
+    int list = L->kind == AK_LIST, rc = 0, line = ast_line(t, L->pos), bad; char *b = NULL; size_t cap = 0; *epos = L->pos;
     for (const AstNode *e = list ? L->kid : L; e && !rc; e = list ? e->next : NULL) {
         *epos = e->pos;
         if (e->kind == AK_CALL) {                                                                  /* range(...), dates(...) */
             HcArgs g; hb_args(t, e, &g); HcGen gg; HB H; memset(&H, 0, sizeof H); H.sx = sx; H.t = t; H.line = line; int kw = lx_kw(e->s, (size_t)e->n);
             const HcFn *f = hc_row(kw); rc = g.n < f->nmin || g.n > f->nmax ? hc_err(sx, line, HC_NARGS, LX_WORDTAB[kw].w) : hc_gen(&H, kw, &g, &gg); hc_args_free(&g);
-            if (!rc) { HcItemsAcc acc = { &it, &k, &cap }; hc_gen_walk(&gg, hc_items_push, &acc); hc_items_free(gg.fmt, gg.nfmt); }
+            if (!rc) { hc_gen_walk(&gg, fn, u); hc_items_free(gg.fmt, gg.nfmt); }
             continue;
         }
-        if (k == cap) { cap *= 2; it = (char **)xrealloc(it, sizeof(char *) * (size_t)cap); }
-        int bad; it[k] = (char *)xmalloc((size_t)e->n + 1); lx_decode(e->s, e->s + e->n, it[k], &bad);       /* (as ast_entry, without a copy in the tree) */
-        if (!hc_utf8_ok(it[k])) { free(it[k]); rc = hc_err(sx, line, "'%s': an element in braces is not valid UTF-8", fname); continue; }
-        k++;
+        if ((size_t)e->n >= cap) { cap = (size_t)e->n * 2 + 32; b = (char *)xrealloc(b, cap); }
+        lx_decode(e->s, e->s + e->n, b, &bad);                                                     /* (as ast_entry, without a copy in the tree) */
+        if (hc_utf8_ok(b)) fn(u, b); else rc = hc_err(sx, line, "'%s': an element in braces is not valid UTF-8", fname);
     }
-    if (rc) return -2;
-    *items = it; *n = k; return 0;
+    free(b); return rc ? -2 : 0;
 }
-/* adds to the set cur the elements of the generators (without duplicates) */
-static void hc_gen_add(void *u, const char *el) { exp_add_pf((ExpCtx *)u, el, strlen(el)); }
+/* the same elements in an array: *items (hc_items_free) and *n */
+static int ls_items(MosaicCtx *sx, AstTree *t, const AstNode *L, const char *fname, char ***items, int *n, int *epos) {
+    HcItems a = { (char **)xmalloc(sizeof(char *)), 0, 1 }; int rc = ls_walk(sx, t, L, fname, hc_items_push, &a, epos);
+    if (rc) hc_items_free(a.it, a.n); else { *items = a.it; *n = a.n; }
+    return rc;
+}
+/* an element of the set being read, into its table */
+static void hc_el_add(void *u, const char *el) { exp_add_pf((ExpCtx *)u, el, strlen(el)); }
 /* the path of file(...) / text(...): LITERAL (no escapes: Windows paths have backslashes), quoted or bare. Copy; NULL = error */
 static char *hc_path(MosaicCtx *sx, const char *raw, int lineno, const char *fname) {
     size_t n = strlen(raw); char *r;
@@ -520,7 +518,10 @@ static int hc_word(HB *H, HdrCanon *o, const HcFn *f, AstNode *nd) {
     for (int i = 0; i < n; i++) if (hc_kind(f, i, n) == HA_CNT) ncnt++;
     if (f->fl & HF_STEP) x = hc_fn(o);
     if (ncnt) { x->kw = kw == LXK_LEET ? LXK_REPLACE : kw; x->dist = INT_MAX; H->epos = g.nd[0]->pos; if (hc_interval(H, &g, ncnt, x)) goto out; }
-    for (int i = ncnt; i < n; i++) { int k = hc_kind(f, i, n); if (k == HA_INT) v[i] = hc_int(H, &g, i); else if (k == HA_TEXT) t[i] = hc_plain(g.a[i], strlen(g.a[i])); }
+    for (int i = ncnt; i < n; i++) {
+        int k = hc_kind(f, i, n); if (k == HA_TEXTS && g.nd[i]->kind == AK_TEXT) k = HA_TEXT;
+        if (k == HA_INT) v[i] = hc_int(H, &g, i); else if (k == HA_TEXT) t[i] = hc_plain(g.a[i], strlen(g.a[i])); else if (k == HA_TEXTS && !(x->cref = hc_setname(H, g.nd[i]))) goto out;
+    }
     H->epos = nd->pos;
     rc = 0;
     switch (kw) {                                                               /* what the word fills, after its interval */
@@ -530,11 +531,11 @@ static int hc_word(HB *H, HdrCanon *o, const HcFn *f, AstNode *nd) {
         hc_table(o, x, LEET, 24); break;
     }
     case LXK_INTERLEAVE:                                                        /* interleave(K, TEXT): TEXT after every K characters (the number first) */
-        if (!*t[1]) rc = hc_err(sx, lineno, "'interleave': the text is empty"); else { hc_one(x, MOSAIC_RS_INTERLEAVE, &v[0], t[1]); t[1] = NULL; }
+        if (t[1] && !*t[1]) rc = hc_err(sx, lineno, "'interleave': the text is empty"); else { hc_one(x, MOSAIC_RS_INTERLEAVE, &v[0], t[1]); t[1] = NULL; }
         break;
     case LXK_PAD: {                                                             /* pad(N, CHAR): up to |N| characters with CHAR; N > 0 on the right, N < 0 on the left */
-        int bnd[8], cl = (int)strlen(t[1]);
-        if (cl == 0 || cl > 4 || u8_bounds(t[1], cl, bnd) != 1) rc = hc_err(sx, lineno, "pad(N, CHAR): CHAR must be exactly one character");
+        int cl = t[1] ? (int)strlen(t[1]) : 0;
+        if (t[1] && (cl == 0 || u8_clen((const unsigned char *)t[1], cl) != cl)) rc = hc_err(sx, lineno, "pad(N, CHAR): CHAR must be exactly one character");
         else if (labs(v[0].v) > FN_MAXPAD) rc = hc_err(sx, lineno, "'pad': at most %d", FN_MAXPAD);
         else { hc_one(x, MOSAIC_RS_PAD, &v[0], t[1]); t[1] = NULL; }
         break;
@@ -548,10 +549,8 @@ static int hc_word(HB *H, HdrCanon *o, const HcFn *f, AstNode *nd) {
         if (!rc) rc = hc_parts(H, nd, &o->cmb->sl, &o->cmb->nsl, &o->cmb->tl, &o->cmb->ntl, &o->cmb->dir);
         break;
     case LXK_RANGE: case LXK_DATES: {                                           /* the element generators: range(FROM, TO[, STEP]), dates(FROM, TO, FORMAT[, STEP]) */
-        HcGen gg; memset(&gg, 0, sizeof gg);
-        if (hc_gen(H, kw, &g, &gg)) { rc = -2; break; }
-        o->gen = (HcGen *)xrealloc(o->gen, sizeof(HcGen) * (size_t)(o->ngen + 1)); o->gen[o->ngen++] = gg;
-        break;
+        HcGen gg; if (hc_gen(H, kw, &g, &gg)) { rc = -2; break; }
+        hc_gen_walk(&gg, hc_el_add, o->el = set_table()); hc_items_free(gg.fmt, gg.nfmt); break;
     }
     case LXK_FILE: if (!(o->file = hc_path(sx, g.a[0], lineno, w))) rc = -2; break;
     case LXK_TEXT: rc = hc_textsrc(H, o, &g); break;
@@ -629,7 +628,7 @@ static int bh_set(HB *H, AstNode *n) {
  * or any other set a copy (a union of one); several are a union, each operand a part. 0 or -2 */
 static int hc_source(HB *H, HdrCanon *o, AstNode *first, AstNode *stop) {
     int kw = first->kind == AK_CALL ? lx_kw(first->s, (size_t)first->n) : 0, rc = 0; o->pf = 0;
-    if (first->next == stop && first->kind == AK_LIST) return ls_items(H->sx, H->t, first, "the list of the elements", &o->inl, &o->ninl, &H->epos);
+    if (first->next == stop && first->kind == AK_LIST) return ls_walk(H->sx, H->t, first, "the list of the elements", hc_el_add, o->el = set_table(), &H->epos);
     if (first->next == stop && first->kind == AK_PICK) return hc_pick(H, o, first);
     if (first->next == stop && kw && kw != LXK_DISTINCT) return hc_word(H, o, hc_row(kw), first);
     for (AstNode *x = first; !rc; x = x->next->next) { H->epos = x->pos; rc = hc_part(H, o, x); if (x->next == stop) break; }

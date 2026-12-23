@@ -158,7 +158,7 @@ static int bd_nkids(const AstNode *n) { int c = 0; for (const AstNode *k = n->ki
 static const char *bd_at(const BindCx *B, int pos) { return B->t->src + pos; }
 /* the text of a name: a word or a number as written, [name] without its brackets */
 static const char *bd_text(BindCx *B, const AstNode *n) {
-    if (n->kind == AK_QNAME) { const char *x; int k = ast_qtrim(n, &x); return bd_dup(B, x, (size_t)k); }
+    if (n->kind == AK_QNAME || n->kind == AK_QCALL) { const char *x; int k = ast_qtrim(n, &x); return bd_dup(B, x, (size_t)k); }
     return bd_dup(B, n->s, (size_t)n->n);
 }
 static int bd_isword(const AstNode *n) { return n->kind == AK_NAME || n->kind == AK_NUM || n->kind == AK_BOOL; }     /* one word as written (a name, a number, true) */
@@ -175,6 +175,7 @@ static int bd_kw(const BindCx *B, const char *w) {
     if (!up || (LX_WORDTAB[k].flags & LW_RES)) return k;
     return (LX_WORDTAB[k].flags & LW_COND) && !bd_username(B, w) ? k : 0;
 }
+static int bd_nkw(BindCx *B, const AstNode *n) { return n->kind == AK_QNAME || n->kind == AK_QCALL ? 0 : bd_kw(B, bd_text(B, n)); }      /* (a name in brackets is never a word) */
 static int bd_ctxvar(int kw) { for (int i = 0; kw && i < (int)(sizeof PE_CTXKW / sizeof PE_CTXKW[0]); i++) if (PE_CTXKW[i] == kw) return i; return -1; }
 static int bd_sprop(int kw) { return kw == LXK_LEN ? SP_LEN : kw == LXK_BYTES ? SP_BYTES : -1; }
 static int bd_numeric(const AstNode *n) { return n->bt != T_P; }     /* a boolean is 1 or 0, a column the number it writes (bd_lower_num) */
@@ -218,7 +219,7 @@ static int bd_cite(BindCx *B, int pos, const char *w, int j) {
  * the words sep and tail are its separator and its tail */
 static int bd_column(const BindCx *B, const char *w, int kw, int *nk) {
     const CombSpec *cs = B->colcs; int k0 = -1; *nk = 0;
-    if (!cs || !B->D || !B->D->strmode || B->lvl == LVL_PIECE || kw == LXK_PIECES) return -1;
+    if (!cs || !B->D || !B->D->strmode || B->lvl == LVL_PIECE || (LX_WORDTAB[kw].flags & LW_RES)) return -1;
     if (cs->colsep && (kw == LXK_SEP || kw == LXK_TAIL)) { *nk = 1; return cs->colsep - 1 + (kw == LXK_TAIL); }
     for (int k = 0; k < cs->nit; k++) if (cs->it[k].tok && name_eq(cs->it[k].tok, w)) { if (k0 < 0) k0 = k; (*nk)++; }
     return k0;
@@ -263,17 +264,16 @@ static int bd_codes(BindCx *B, const AstNode *L, int texts, BList **out) {
 /* ---------------------------------------------------------------------------------------------------- names */
 typedef struct { int kind, idx, nk; } BSym;
 /* WHAT A NAME IS, in one order: an object of the pair, a column of the cross (the column wins over a position), a position, a column of the cross of the set named after its functions
- * (an error), a column of the pool, len and bytes (an object of the pool with that name wins), an object of the pool, a class of the pieces or a declared set */
+ * (an error), len and bytes, a column of the pool, an object of the pool, a class of the pieces or a declared set */
 static int bd_class(const BindCx *B, const char *w) { for (int i = 0; B->pd && i < B->pd->ncls; i++) if (name_eq(B->pd->name[i], w)) return i; return -1; }
 static BSym bd_lookup(BindCx *B, const char *w, int kw) {
     BSym y = { SY_NONE, -1, 0 }; MosaicCtx *sx = B->sx; const PePool *D = B->D;
     for (int i = 0; i < 2; i++) if (B->pv[i] && name_eq(B->pv[i], w)) { y.kind = SY_PV; y.idx = i + 1; return y; }
     if (B->lvl != LVL_GAP && (y.idx = bd_column(B, w, kw, &y.nk)) >= 0) { y.kind = SY_COLUMN; return y; }
     if ((y.idx = bd_ctxvar(kw)) >= 0) { y.kind = SY_CTX; return y; }
+    if ((y.idx = bd_sprop(kw)) >= 0) { y.kind = SY_SPROP; return y; }
     if ((y.idx = pe_find_attr(D, w)) >= 0) { y.kind = SY_ATTR; return y; }
-    int item = pe_item_find(D, w);
-    if ((y.idx = bd_sprop(kw)) >= 0 && item < 0) { y.kind = SY_SPROP; return y; }
-    if (item >= 0) { y.kind = SY_ITEM; y.idx = item; return y; }
+    if ((y.idx = pe_item_find(D, w)) >= 0) { y.kind = SY_ITEM; return y; }
     if ((y.idx = bd_class(B, w)) >= 0 || (y.idx = hc_find_set(sx, w)) >= 0) { y.kind = SY_SET; return y; }
     y.idx = -1; return y;
 }
@@ -444,7 +444,7 @@ BD_DEEP int bd_pred(BindCx *B, AstNode *n) {
     if (bd_level(B, n->pos, like ? LC_LIKE : LC_MATCHES)) return -1;
     int who = 0;
     if (l) {
-        int nk, k = (l->kind == AK_NAME || l->kind == AK_QNAME) ? bd_column(B, bd_text(B, l), l->kind == AK_NAME ? bd_kw(B, bd_text(B, l)) : 0, &nk) : -1;
+        int nk, k = (l->kind == AK_NAME || l->kind == AK_QNAME) ? bd_column(B, bd_text(B, l), bd_nkw(B, l), &nk) : -1;
         if (k < 0) return bd_syntax(B, (int)(n->s - B->t->src));
         if (bd_column_ok(B, l->pos, bd_text(B, l), k, nk)) return -1;
         who = PE_COLW + k;
@@ -472,15 +472,13 @@ BD_DEEP int bd_pred(BindCx *B, AstNode *n) {
 static int bd_case_result(BindCx *B, AstNode *r) {
     if (r->kind == AK_TEXT) { r->bk = BK_NUM; r->bt = T_N; r->bv = bd_casetext(B, ast_entry(B->t, r)); r->bf |= BF_CASETEXT; return 0; }
     if (bd_expr(B, r)) return -1;
-    if (!bd_numeric(r) || ap_is_test(r) || r->kind == AK_NOT || (r->kind == AK_BIN && (r->op == AO_AND || r->op == AO_OR)))
-        return bd_fail(B, r->pos, "case: the result after 'then' / 'else' is a number or a text in quotes");
+    if (!bd_numeric(r)) return bd_fail(B, r->pos, "case: the result after 'then' / 'else' is a number or a text in quotes");
     return 0;
 }
 /* CASE [subject] when ... then ... [else ...] end: a number or a text for each object */
 BD_DEEP int bd_case(BindCx *B, AstNode *n) {
     AstNode *s = (n->fl & AF_SUBJ) ? n->kid : NULL; int nw = 0;
     if (s) {
-        if (ap_is_test(s) || s->kind == AK_NOT || (s->kind == AK_BIN && (s->op == AO_AND || s->op == AO_OR))) return bd_syntax(B, s->pos);
         if (bd_expr(B, s)) return -1;
     }
     for (AstNode *k = s ? s->next : n->kid; k; k = k->next) {
@@ -490,7 +488,6 @@ BD_DEEP int bd_case(BindCx *B, AstNode *n) {
         if (!s) { if (bd_bool(B, c, "'when'")) return -1; bd_in(n, c); }
         else {                                                                                    /* case value when "A" ..., when {A, K}: the subject is (one of) what is written */
             if (!bd_numeric(s) || (s->bf & BF_CASETEXT)) return bd_fail(B, s->pos, "case: the subject is a column or a number");
-            if (ap_is_test(c) || c->kind == AK_NOT || (c->kind == AK_BIN && (c->op == AO_AND || c->op == AO_OR))) return bd_syntax(B, c->pos);
             if (c->kind == AK_LIST ? bd_member_of(B, k, s, c, c->pos) : bd_compare(B, k, s, c, OP_EQ, c->pos)) return -1;
             bd_in(n, k);
         }
@@ -503,19 +500,19 @@ BD_DEEP int bd_case(BindCx *B, AstNode *n) {
 }
 /* value(a), pos(a): a column, a position or a property of one of the two objects of a pair (pv: which one) */
 BD_DEEP int bd_member(BindCx *B, AstNode *n, int pv) {
-    const char *m = bd_dup(B, n->s, (size_t)n->n);
-    int kw = bd_kw(B, m), cv = bd_ctxvar(kw), at = pe_find_attr(B->D, m), sp = bd_sprop(kw);
+    const char *m = bd_text(B, n);
+    int kw = bd_nkw(B, n), cv = bd_ctxvar(kw), at = pe_find_attr(B->D, m), sp = bd_sprop(kw);
     n->bw = pv;
     if (cv >= 0) { n->bk = BK_CTX; n->bt = T_N; n->bv = cv; n->bf |= BF_CTX | (cv == CV_N ? BF_N : cv == CV_IDX ? BF_IDX : BF_POS); }
-    else if (at >= 0) { n->bk = BK_TEXT; n->bt = T_S; n->bv = at + 1; }
     else if (sp >= 0) { n->bk = BK_SPROP; n->bt = T_N; n->bv = sp; }
+    else if (at >= 0) { n->bk = BK_TEXT; n->bt = T_S; n->bv = at + 1; }
     else return bd_fail(B, n->pos, "'%s' is not a column nor a position variable", m);
     return 0;
 }
 /* in a rule of a pick, len, bytes, like, matches and 'in SET' without a column are about the whole string: the node n is a condition on a text, already lowered (BK_CLS), and its
  * value is known when the string is whole (pe_xpick) */
 static int bd_text_node(const BindCx *B, const AstNode *n) {
-    if (n->kind == AK_NAME) { char w[8]; if (n->n >= (int)sizeof w) return 0; memcpy(w, n->s, (size_t)n->n); w[n->n] = 0; return bd_sprop(bd_kw(B, w)) >= 0 && pe_item_find(B->D, w) < 0 && pe_find_attr(B->D, w) < 0; }
+    if (n->kind == AK_NAME) { char w[8]; if (n->n >= (int)sizeof w) return 0; memcpy(w, n->s, (size_t)n->n); w[n->n] = 0; return bd_sprop(bd_kw(B, w)) >= 0; }
     return (n->kind == AK_IN || n->kind == AK_LIKE || n->kind == AK_MATCHES) && (n->fl & AF_IMPLIED);
 }
 static int bd_whole(BindCx *B, AstNode *n) {
@@ -542,7 +539,7 @@ static int bd_expr(BindCx *B, AstNode *n) {
     case AK_LIST: return bd_syntax(B, n->pos);
     case AK_NAME: { const char *w = bd_text(B, n); return bd_name(B, n, w, bd_kw(B, w)); }
     case AK_QNAME: return bd_name(B, n, bd_text(B, n), 0);
-    case AK_CALL: return bd_call(B, n);
+    case AK_CALL: case AK_QCALL: return bd_call(B, n);
     case AK_BIN:
         if (n->op == AO_AND || n->op == AO_OR) {
             const char *w = n->op == AO_AND ? "'and'" : "'or'";
@@ -659,7 +656,7 @@ static int bd_clash(BindCx *B, const char *w, char *what, size_t cap) {
 /* a sort key: idx, a column or a text property */
 static int bd_key(BindCx *B, AstNode *k, const char *who, int nk) {
     if (nk >= 3) return bd_fail(B, k->pos, "%s: at most 3 keys", who);
-    const char *w = bd_text(B, k); int kw = k->kind == AK_QNAME ? 0 : bd_kw(B, w), at = bd_ctxvar(kw) >= 0 ? -1 : pe_find_attr(B->D, w), sp = bd_sprop(kw);
+    const char *w = bd_text(B, k); int kw = bd_nkw(B, k), sp = bd_sprop(kw), at = bd_ctxvar(kw) >= 0 || sp >= 0 ? -1 : pe_find_attr(B->D, w);
     if (bd_ctxvar(kw) == CV_IDX) { k->bk = BK_CTX; k->bt = T_N; k->bv = CV_IDX; }
     else if (at >= 0) { k->bk = BK_TEXT; k->bt = T_S; k->bv = at + 1; }
     else if (sp >= 0) { k->bk = BK_SPROP; k->bt = T_N; k->bv = sp; }
@@ -729,7 +726,7 @@ BD_DEEP int bd_numfn(BindCx *B, AstNode *n, int x, const char *fn) {
 }
 /* A CALL: the row of the table for its word and its level (or why it is not a function here), then its arguments: how many (the table), each by its kind, the options */
 BD_DEEP int bd_call(BindCx *B, AstNode *n) {
-    const char *w = bd_dup(B, n->s, (size_t)n->n); int kw = bd_kw(B, w), lvl = B->lvl, pv = 0;
+    const char *w = bd_text(B, n); int kw = bd_nkw(B, n), lvl = B->lvl, pv = 0;
     for (int i = 0; i < 2 && lvl == LVL_PAIR && bd_nkids(n) == 1 && n->kid->kind == AK_NAME; i++) if (B->pv[i] && name_eq(B->pv[i], bd_text(B, n->kid))) pv = i + 1;
     if (pv) return bd_member(B, n, pv);                                                        /* value(a), pos(a), count(a) in a pair: the column, also named like a function */
     if (numfn(kw) >= 0) return bd_numfn(B, n, numfn(kw), LX_WORDTAB[kw].w);
@@ -752,7 +749,7 @@ BD_DEEP int bd_call(BindCx *B, AstNode *n) {
     BCall *c = (BCall *)ast_alloc(B->t, sizeof *c); memset(c, 0, sizeof *c); c->f = f;
     n->bk = BK_CALL; n->bt = (unsigned char)f->type; n->bx = c;
     if (f->rf & BR_COLS) {                                                                     /* len(COLUMN), bytes(COLUMN): the length of a column */
-        AstNode *a = n->kid; int nk = 0, k = bd_nkids(n) == 1 && (a->kind == AK_NAME || a->kind == AK_QNAME) ? bd_column(B, bd_text(B, a), a->kind == AK_NAME ? bd_kw(B, bd_text(B, a)) : 0, &nk) : -1;
+        AstNode *a = n->kid; int nk = 0, k = bd_nkids(n) == 1 && (a->kind == AK_NAME || a->kind == AK_QNAME) ? bd_column(B, bd_text(B, a), bd_nkw(B, a), &nk) : -1;
         if (k < 0) return bd_fail(B, n->pos, "%s(...) takes a column of the cross", fn);
         if (bd_column_ok(B, a->pos, bd_text(B, a), k, nk)) return -1;
         n->bk = BK_SPROP; n->bt = T_N; n->bv = bd_sprop(kw); n->bw = PE_COLW + k; return 0;

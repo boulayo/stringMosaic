@@ -9,7 +9,7 @@
 
 /* ---------------------------------------------------------------------------------------------------- the tree */
 enum {
-    AK_NUM, AK_TEXT, AK_NAME, AK_QNAME, AK_BOOL, AK_CALL, AK_LIST, AK_TABLE, AK_RULE, AK_BIN, AK_NOT, AK_NEG, AK_IN, AK_LIKE, AK_MATCHES,
+    AK_NUM, AK_TEXT, AK_NAME, AK_QNAME, AK_BOOL, AK_CALL, AK_QCALL, AK_LIST, AK_TABLE, AK_RULE, AK_BIN, AK_NOT, AK_NEG, AK_IN, AK_LIKE, AK_MATCHES,
     AK_CASE, AK_WHEN, AK_ELSE, AK_DISTINCT, AK_WHEREARG, AK_PATEL, AK_ANY, AK_RAW, AK_NAMED, AK_HEADER, AK_GROUP, AK_OPTQ, AK_UNION,
     AK_PICK, AK_WHERE, AK_SEP, AK_TAIL, AK_DIRS, AK_DECL, AK_RENDERS, AK_FILE
 };
@@ -169,9 +169,9 @@ static int ap_at(AstP *P) { return (int)(ap_peek(P)->s - P->s0); }              
 static const char *ap_ws(const char *p) { while (lx_space(*p)) p++; return p; }
 
 /* THE WORDS OF THE HEADER are one table (HC_FNS, mosaic_header.h), which the parser reads too: the kinds of the arguments of a call (an integer or a calculation on the
- * element, one end of an interval (K or min, max), a text, a set (the characters of change and insert, distinct), the table of replace, a path, an end of range, a date, a condition
+ * element, one end of an interval (K or min, max), a text, a text in quotes or a set of texts (pad, interleave), a set (the characters of change and insert, distinct), the table of replace, a path, an end of range, a date, a condition
  * or a definition, a component) and what a word is */
-enum { HA_INT = 1, HA_CNT, HA_TEXT, HA_SET, HA_TABLE, HA_PATH, HA_VALUE, HA_DATE, HA_BODY, HA_COMP };
+enum { HA_INT = 1, HA_CNT, HA_TEXT, HA_TEXTS, HA_SET, HA_TABLE, HA_PATH, HA_VALUE, HA_DATE, HA_BODY, HA_COMP };
 static int hc_argkind(int kw, int i, int last);    /* the kind of the argument i of a call of the word kw (last: it is its last argument); 0: no kind (an expression or a text) */
 static AstNode *ap_expr(AstP *P, int minp);
 static AstNode *ap_prefix(AstP *P, int minp);
@@ -318,7 +318,10 @@ static AstNode *ap_primary(AstP *P) {
     switch (t.kind) {
     case LX_NUM: ap_next(P); return ap_tok(P, AK_NUM, &t);
     case LX_TEXT: ap_next(P); return ap_checked(P, ap_tok(P, AK_TEXT, &t));
-    case LX_NAME: return ap_qname(P);
+    case LX_NAME: {                                                                          /* [name], and [name](a): a column of an object of a pair, whatever its name */
+        AstNode *q = ap_qname(P); if (!q || !lx_sym(ap_peek(P), '(')) return q;
+        q->kind = AK_QCALL; return ap_args(P, q, ap_arg);
+    }
     case LX_BAD: case LX_END: case LX_ESC: return ap_fail(P, t.s);
     case LX_SYM:
         if (lx_sym(&t, '(')) {
@@ -333,7 +336,7 @@ static AstNode *ap_primary(AstP *P) {
     switch (t.kw) {                                                                          /* the words that have a place in the grammar */
     case LXK_TRUE: case LXK_FALSE: { ap_next(P); AstNode *n = ap_tok(P, AK_BOOL, &t); if (t.kw == LXK_TRUE) n->fl |= AF_TRUE; return n; }
     case LXK_CASE: return ap_case(P);
-    case LXK_PIECES: break;                                                                  /* a number */
+    case LXK_LEN: case LXK_BYTES: case LXK_PIECES: break;                                    /* numbers */
     default:                                                                                 /* a reserved word is never a value ([like] is the name); the others (count, pos...) are names where a value goes, a call when '(' follows */
         if (LX_WORDTAB[t.kw].flags & LW_RES) return ap_fail(P, t.s);
     }
@@ -582,7 +585,7 @@ static AstNode *ap_hcall(AstP *P, AstNode *call) {
         else if (k == HA_COMP) a = ap_component(P);
         else if (k == HA_PATH || k == HA_DATE) a = ap_raw(P);
         else if (k == HA_TABLE && lx_sym(ap_peek(P), '{')) a = ap_braces(P, 1);
-        else if (k == HA_SET) a = ap_set_term(P);                                                  /* the last argument of change / insert, distinct(...): change(1, s union {y}) */
+        else if (k == HA_SET || (k == HA_TEXTS && ap_peek(P)->kind != LX_TEXT)) a = ap_set_term(P);       /* the last argument of change / insert, distinct(...): change(1, s union {y}) */
         else a = ap_harg(P, (k >= HA_INT && k <= HA_CNT) || k == HA_BODY);
         if (!a) return NULL;
         named |= isn; *tail = a; tail = &a->next;

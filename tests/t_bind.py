@@ -201,7 +201,7 @@ case('%s classes(V = in {a, e}) extract(count(V) = 2)\n' % CLS, ('counts', 'coun
 case('%s classes(V = in {a, e}) where(count(V) = 2)\n' % CLS, ('where', 'count(V) = 2', 'err', ("'V' is not a value", 'V', 1)))
 case('[w] {abcd, ef} left(len - count(not vowels))\n', ('int', 'len - count(not vowels)', 'err', ("'vowels' is not a value", 'vowels', 1)))
 # the numeric arguments of the functions
-for fn, arg in [('rotate', 'len / 2'), ('left', 'len - 1'), ('right', 'count(in vowels) + 1'), ('substring', '1, len - 2'), ('pad', '(len + 2), x'), ('repeat', '2, 1 + len')]:
+for fn, arg in [('rotate', 'len / 2'), ('left', 'len - 1'), ('right', 'count(in vowels) + 1'), ('substring', '1, len - 2'), ('pad', '(len + 2), "x"'), ('repeat', '2, 1 + len')]:
     case('[w] {abcd, ef} %s(%s)\n' % (fn, arg), ('int', arg.split(', ')[-1] if fn in ('substring', 'repeat') else arg.split(', ')[0], S))
 case('[w] {abcd, ef} rotate(pos)\n', ('int', 'pos', 'err', ('a number on the text of the element can use only its properties and predicates', 'pos', 1)))
 case('[w] {abcd, ef} rotate(len > 2)\n', ('int', 'len > 2', 'err', ('a number is needed here, not a condition', '>', 1)))
@@ -293,7 +293,7 @@ def hdr(h, base=SETS, under=''): return base + '[h] %s\n%s' % (h, under)
 H = lambda h, *e: case(hdr(h), ('header', '[h] ' + h) + e)
 for h in ['a uppercase only', 'a lowercase capitalize mirror double deaccent', 'a sha256 md5 sha1 sha512 uppercase()',
           'a swapcase leet', 'a swapcase(1) leet(1, 2)', 'a leet(0, 1000) swapcase(0, 1000)', 'a rotate(1) rotate(0) rotate(0, 1000) rotate(len / 2) rotate (-2) rotate(+1)', 'a repeat(2) repeat(2, 3) repeat(2, len)',
-          'a substring(2) substring(1, 3) left(2, 1000) left(0) right(1) left(len - 1)', 'a interleave(2, "-") interleave(len, *)', 'a pad(5, 0) pad(-3, x) pad(len + 2, "#")',
+          'a substring(2) substring(1, 3) left(2, 1000) left(0) right(1) left(len - 1)', 'a interleave(2, "-") interleave(len, "*")', 'a pad(5, "0") pad(-3, "x") pad(len + 2, "#")',
           'a remove(1) remove(0) remove(0, 2) remove(0, 1000) remove(1, len) remove(99999999999)', 'a swap(1) swap(1, 2) swap(1, 2, 3) swap(1, 2, len)', 'a change(1, {0, 1}) change(1, 2, c) insert(1, {z, w}) insert(1, 2, c)',
           '{p, q} change(1, (c union {e}))', 'a replace({x => 1}) replace(1, {x => }) replace(0, 1000, {x => z, y => w}) replace(1, 2, {"x" => "a b"})',
           'a classes(V = in {x}, O = pos % 2 = 1) units("-") extract(count(in V) = 1) drop(count(in O) >= 1)',
@@ -325,8 +325,8 @@ for h, msg, tok in [('a only', "'only' must come right after a function", 'only'
                     ('a substring(1, 2, 3)', "'substring': wrong number of arguments", 'substring'),
                     ('a right(3, 2)', "'right': expected min <= max (found 3, 2)", '3'),
                     ('a left(1, 2, 3)', "'left': wrong number of arguments", 'left'), ('a interleave(1, "")', "'interleave': the text is empty", 'interleave'),
-                    ('a pad(5, ab)', 'pad(N, CHAR): CHAR must be exactly one character', 'pad'),
-                    ('a pad(5000, 0)', "'pad': at most 4096", 'pad'),
+                    ('a pad(5, "ab")', 'pad(N, CHAR): CHAR must be exactly one character', 'pad'),
+                    ('a pad(5000, "0")', "'pad': at most 4096", 'pad'),
                     ('a remove(3, 1)', "'remove': expected min <= max (found 3, 1)", '3'), ('a remove(1, 2, 3)', "'remove': wrong number of arguments", 'remove'),
                     ('a swap(1, 2, 3, 4)', "'swap': wrong number of arguments", 'swap'), ('a change(1)', 'line 4, column 14: syntax error', '1'),
                     ('a change(1, {ab})', "'change': each element of the list must be ONE character (found \"ab\")", 'ab}'), ('a insert(9, {z})', "'insert': at most 8", '9'),

@@ -41,20 +41,18 @@ static int set_values(MosaicCtx *sx, int owner, int j, const char *w, int line, 
     if (NEL[j] == 0 && built < 2) { mosaic_msg(sx, "sets: line %d: %s: '%s' has no elements\n", line, use, set_lbl(sx, j)); return -2; }
     return 0;
 }
-/* change(K, NAME): the characters are the elements of the set NAME (one per character), already expanded with its functions; NAME is an ingredient: it does not enter the candidates on its own */
-static char *fx_change_chars(MosaicCtx *sx, int i, const StepFns *x) {                       /* the characters of change(K, NAME) in set i: NAME is expanded with its functions and becomes an ingredient */
-    StepFns *xw = (StepFns *)x; int j = set_find(sx, x->cref); char use[160];
-    snprintf(use, sizeof use, "%s(..., %s) in '%s'", LX_WORDTAB[x->kw].w, j >= 0 ? set_lbl(sx, j) : x->cref, set_lbl(sx, i)); xw->cdone = 1;
-    if (set_values(sx, i, j, x->cref, HEADER_LINE[i], use, 1)) { ERR = 1; return xstrdup(""); }
-    size_t cap = 1; for (int e = 0; e < NEL[j]; e++) cap += strlen(SET[j][e]);
-    char *cs = (char *)xmalloc(cap); int nc = 0;
-    for (int e = 0; e < NEL[j]; e++) {
+/* change, insert, pad and interleave with the set NAME, in set i: NAME is expanded with its functions and is an ingredient (it does not enter the candidates on its own). pad and interleave
+ * read its elements (cdone: its number, from 1), change and insert their characters, one after the other in cset */
+static void fx_set(MosaicCtx *sx, int i, StepFns *x) {
+    int j = set_find(sx, x->cref), op = x->one.op; char use[160]; Sb cs = { NULL, 0, 0 };
+    snprintf(use, sizeof use, "%s(..., %s) in '%s'", LX_WORDTAB[op == MOSAIC_RS_PAD ? LXK_PAD : op ? LXK_INTERLEAVE : x->kw].w, j >= 0 ? set_lbl(sx, j) : x->cref, set_lbl(sx, i)); x->cdone = j < 0 ? 1 : j + 1;
+    if (set_values(sx, i, j, x->cref, HEADER_LINE[i], use, 1)) { ERR = 1; return; }
+    for (int e = 0; e < NEL[j] && op != MOSAIC_RS_INTERLEAVE; e++) {
         int l = (int)strlen(SET[j][e]);
-        if (l == 0 || u8_clen((const unsigned char *)SET[j][e], l) != l) { mosaic_msg(sx, "sets: line %d: %s: every element of '%s' must be ONE character (found \"%s\")\n", HEADER_LINE[i], use, set_lbl(sx, j), SET[j][e]); ERR = 1; cs[0] = 0; return cs; }
-        int dup = 0; for (int q = 0; q < nc && !dup; ) { int ql = u8_clen((const unsigned char *)cs + q, nc - q); if (ql == l && !memcmp(cs + q, SET[j][e], (size_t)l)) dup = 1; q += ql; }
-        if (!dup) { memcpy(cs + nc, SET[j][e], (size_t)l); nc += l; }
+        if (l == 0 || u8_clen((const unsigned char *)SET[j][e], l) != l) { mosaic_msg(sx, "sets: line %d: %s: every element of '%s' must be ONE character (found \"%s\")\n", HEADER_LINE[i], use, set_lbl(sx, j), SET[j][e]); ERR = 1; return; }
+        if (!op) sb_add(&cs, "%s", SET[j][e]);
     }
-    cs[nc] = 0; return cs;
+    x->cset = cs.s;
 }
 /* A SET NAMED IN A CONDITION (in NAME, count(in NAME), classes, the conditions of a pick) is worth its elements after its functions, as everywhere: it is built when the set
  * whose condition it is (owner, -1: none) is built, in progress meanwhile (a cycle if j uses it); a 'file' set is read into memory. NULL, or what is wrong with j ("": the
@@ -108,7 +106,7 @@ static void fx_srefs_steps(MosaicCtx *sx, int i) {
 static void fx_resolve_change(MosaicCtx *sx, int i) {
     fx_srefs_steps(sx, i);
     for (const Step *s = STEPS[i]; s; s = s->next) {                                      /* change(K, NAME) / insert(K, NAME): the characters come from the set NAME */
-        StepFns *x = (StepFns *)s->fns; if (x->cref && !x->cdone) x->cset = fx_change_chars(sx, i, x);
+        StepFns *x = (StepFns *)s->fns; if (x->cref && !x->cdone) fx_set(sx, i, x);
     }
 }
 /* where(... idx ...) as the first step of set i: applied to the elements as they are listed (idx = their place, from 1), before any function; the other steps leave it alone (fx_keep) */

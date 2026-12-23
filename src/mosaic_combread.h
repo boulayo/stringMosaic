@@ -22,7 +22,7 @@ static int union_to_group_in(MosaicCtx *sx, int u, CombSpec *cs, int lead, int d
         CItem *it = &cs->it[k]; int j = -1;
         if (it->tok) j = set_find(sx, it->tok);
         else {                                                                                  /* a list in braces: a hidden member */
-            j = new_set_slot(sx, "<inline>"); HEADER_LINE[j] = HEADER_LINE[u]; HEADER_TEXT[j] = xstrdup(""); ExpCtx *t = set_open(sx, j);
+            j = new_set_slot(sx, "<inline>"); HEADER_LINE[j] = HEADER_LINE[u]; HEADER_TEXT[j] = xstrdup(""); ExpCtx *t = set_table();
             if (it->lit) exp_add(t, it->lit);
             for (int e = 0; e < it->ninl; e++) exp_add(t, it->inl[e]);
             set_close(sx, j, t);

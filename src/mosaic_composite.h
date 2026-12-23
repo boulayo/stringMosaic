@@ -133,7 +133,7 @@ static void comb_walkcols(XN *n, const CombSpec *cs, XN ***seen, int *ns, int *c
 }
 /* a hidden set with the n elements el (off: only the cross being built uses it) */
 static int comb_hidden(MosaicCtx *sx, char *const *el, int n) {
-    int h = new_set_slot(sx, "<inline>"); OFF[h] = 1; ExpCtx *t = set_open(sx, h);
+    int h = new_set_slot(sx, "<inline>"); OFF[h] = 1; ExpCtx *t = set_table();
     for (int e = 0; e < n; e++) exp_add(t, el[e]);
     set_close(sx, h, t); return h;
 }
@@ -210,7 +210,9 @@ static int union_lazy_ok(MosaicCtx *sx, int x, int *leaf, int *nl, int *tree, in
 static int union_trial(MosaicCtx *sx, int x, const int *leaf, int nl, const int *tree, int nt) {
     ExpCtx **keep = (ExpCtx **)xcalloc((size_t)nl + 1, sizeof(ExpCtx *));
     uint64_t used0 = RAM_USED; int rc = 0;
-    for (int k = 0; k < nl; k++) keep[k] = set_open(sx, leaf[k]);
+    for (int k = 0; k < nl; k++) {
+        keep[k] = set_table(); for (int e = 0; e < NEL[leaf[k]]; e++) exp_add(keep[k], SET[leaf[k]][e]);       /* (without their copies: no other set uses these parts) */
+    }
     sx->lazy_try = 1; sx->lazy_over = 0;
     const CombSpec *cs = COMPOSITE[x];
     for (int k = 0; k < cs->nit && !rc && !sx->lazy_over; k++) {
@@ -238,7 +240,7 @@ static int comb_resolve(MosaicCtx *sx, int i) {
         CItem *it = &cs->it[k]; if (it->lit || it->set >= 0) continue;
         if (it->inl) {
             int hs = new_set_slot(sx, "<inline>"); OFF[hs] = 1;
-            { ExpCtx *t = set_open(sx, hs); for (int e = 0; e < it->ninl; e++) exp_add(t, it->inl[e]); set_close(sx, hs, t); }
+            { ExpCtx *t = set_table(); for (int e = 0; e < it->ninl; e++) exp_add(t, it->inl[e]); set_close(sx, hs, t); }
             it->set = hs; continue;
         }
         int j = set_find(sx, it->tok);                                                              /* (a set called a? is written [a?]: a? is a, optional) */
@@ -280,16 +282,15 @@ static int comb_finish(MosaicCtx *sx, int x) {                                  
         } else expand_warn(sx, j);                                                                   /* the component is expanded with its functions BEFORE being concatenated */
     }
     if (cs->uni) {                                                                                   /* a union b: the variants of a, then those of b; an element that comes again is a copy (it counts for the pools) */
-        NEL[x] = 0; ExpCtx *t = set_open(sx, x);
+        ExpCtx *t = set_table();
         for (int k = 0; k < cs->nit; k++) {
             const CItem *it = &cs->it[k];
             if (it->fl || it->lo != 1 || it->hi != 1) { exp_ctx_free(t); mosaic_msg(sx, "sets: line %d: '%s': the sets of a union are written once each, without floating, '?' or repetitions\n", cs->lineno, set_lbl(sx, x)); return -2; }
             int j = it->set; int n = j >= 0 ? NEL[j] : (it->lit ? 1 : 0);
             for (int e = 0; e < n; e++) {
-                const char *v = j >= 0 ? SET[j][e] : it->lit; int copies = cs->nodup ? 1 : 1 + (j >= 0 && COPIES[j] && e < NCOPIES[j] ? COPIES[j][e] : 0);
+                const char *v = j >= 0 ? SET[j][e] : it->lit;
                 if (cs->wstep && !fx_where_ok(sx, cs->wstep, v)) continue;                         /* the 'where' lines under the union */
-                int at; if (exp_add(t, v)) { at = t->n - 1; copies--; } else at = t->found;
-                for (int c = 0; c < copies; c++) set_dup(sx, x, at);
+                for (int c = j < 0 || cs->nodup ? 0 : set_copies(sx, j, e); c >= 0; c--) exp_add(t, v);
             }
         }
         RAM_USED += t->bytes; set_close(sx, x, t);

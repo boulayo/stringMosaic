@@ -12,7 +12,8 @@ What it changes:
   * one number is exact: remove(2) is remove(0, 2), leet is leet(0, 1000); 'all' is a big number, and extract(count(in V) = all) is extract(in V);
   * a '"' attached to a letter is written \\";
   * the labels of case are texts in quotes: then red ... end = red is then "red" ... end = "red";
-  * the number of pieces, n, is pieces: pos = n becomes pos = pieces; a component called pieces is written [pieces] in a condition;
+  * the number of pieces, n, is pieces: pos = n becomes pos = pieces; a component called pieces, len or bytes is written in brackets in a condition: [len] = 2;
+  * what pad and interleave add is a text in quotes: pad(6, 0) becomes pad(6, "0");
   * in a pick a column compared by its place in the list (value >= 10) becomes value in {...}, sum(value) the sum of the places.
 What it cannot rewrite is reported on the standard error."""
 import re, sys
@@ -169,8 +170,8 @@ class Reader:
 
     def name(self, w):
         """the word w of a condition"""
-        o = self.take(len(w))
-        return 'pieces' if w == 'n' and (self.cols is not None or w not in self.comps) else '[%s]' % o if w == 'pieces' else o
+        o = self.take(len(w)); mine = w == 'pieces' or w in ('len', 'bytes') and (w in self.comps or w in (self.cols or {}))
+        return 'pieces' if w == 'n' and (self.cols is not None or w not in self.comps) else '[%s]' % o if mine else o
 
     def step(self, w):
         if w == 'where':
@@ -186,7 +187,7 @@ class Reader:
 
     def call(self, w):
         o = self.take(len(w)) + self.ws() + self.need('('); a, seps, cols, keep = [], [], {}, self.comps
-        if w in ('extract', 'drop', 'classes'): self.comps = set()
+        if w in STEPS: self.comps = set()
         while True:
             seps.append(self.ws())
             if self.at(')') and not a: break
@@ -223,6 +224,8 @@ class Reader:
             s = self.raw(',)', esc=w not in ('file', 'text'))
             return re.sub(r'(?i)^(\s*max_words\s*=\s*)all(\s*)$', r'\g<1>' + MANY + r'\2', s)
         if w == 'replace' and self.at('{'): return self.braces()
+        if w in ('pad', 'interleave') and i == 1:
+            s = self.raw(',)'); x = s.strip(); return s if not x or x[0] == '"' else s.replace(x, '"%s"' % x, 1)
         if w in ('change', 'insert'):
             r = Reader(self.c, self.t); r.p = self.p; r.raw(',)')
             if r.at(')'): return self.set()[0]
@@ -290,7 +293,7 @@ class Reader:
         if self.after(len(w)) != '(' or w.isdigit():
             o = self.name(w); return ['x', o, ('number' if w.isdigit() else 'name', o.lower().strip('[]'))]
         if w == 'range': return ['x', self.call(w), None]
-        o = self.name(w) + self.ws() + self.take(1) + self.ws(); a, keep = self.p, self.comps
+        o = (self.take(len(w)) if w in ('len', 'bytes') and w not in (self.cols or {}) else self.name(w)) + self.ws() + self.take(1) + self.ws(); a, keep = self.p, self.comps
         if w == 'count' and not (self.word() == 'n' and self.after(1) == ','): self.comps = set()
         while not self.at(')'):
             if w == 'count' and self.at('*'): o += self.take(1) + self.ws(); continue
