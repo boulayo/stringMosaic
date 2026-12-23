@@ -12,9 +12,10 @@
 
 struct MosaicDevicePriv { MosaicCtx *sx; int *setbase; uint32_t *sepid; int max_pieces; };
 const char *mosaic_device_source(void) { return MOSAIC_DEVICE_CL_SRC; }
-void mosaic_device_task(uint32_t *t, uint32_t base, const uint32_t *ids, int np, uint32_t sep_id, int first, uint32_t r0, uint32_t n) {
+void mosaic_device_task(uint32_t *t, uint32_t base, const uint32_t *ids, int np, uint32_t sep_id, int first, int run, uint32_t m, uint32_t r0, uint32_t n) {
     memset(t, 0, MOSAIC_DEVICE_TASK_WORDS * sizeof *t);
     t[MOSAIC_DT_BASE] = base; t[MOSAIC_DT_NP] = (uint32_t)np; t[MOSAIC_DT_SEP] = sep_id; t[MOSAIC_DT_FIRST] = (uint32_t)(first != 0); t[MOSAIC_DT_R0] = r0; t[MOSAIC_DT_N] = n;
+    t[MOSAIC_DT_RUN] = (uint32_t)run; t[MOSAIC_DT_M] = m;
     for (int i = 0; i < np && i < MOSAIC_DEVICE_MAX_TASK_IDS; i++) t[MOSAIC_DT_IDS + i] = ids[i];
 }
 
@@ -89,28 +90,45 @@ MosaicDevicePlan *mosaic_device_prepare(MosaicCtx *sx, const MosaicDeviceLimits 
 #undef DV_NO
 
 /* ---- the tasks ---- */
-/* walks the rest of the backbone: each slot empty (if it may be) or one of its elements, the streamed set one of the n pieces loaded on the card (ids base .. base + n - 1);
- * at the end of the backbone the task goes to fn (1 = stop). The host's stop flag stops it too. */
-static int dv_walk(MosaicCtx *sx, const MosaicDevicePlan *p, const int *B, int t, uint32_t *ids, int np, uint32_t sepid, int first, uint32_t base, uint32_t n, MosaicTaskFn fn, void *user, const int *r) {
-    if (STOP) return 1;
-    if (t == MBK) return fn(user, ids, np, sepid, first);
-    int si = B[t], e0 = t == r[0] ? r[1] : 0, e1 = t == r[0] ? r[2] : NEL[si];          /* r: the slot of a unit cut into pieces and its elements e0..e1-1 */
-    if (si == STREAMSET) { for (uint32_t k = 0; k < n; k++) { ids[np] = base + k; if (dv_walk(sx, p, B, t + 1, ids, np + 1, sepid, first, base, n, fn, user, r)) return 1; } return 0; }
-    if (!REQUIRED[si] && !e0 && dv_walk(sx, p, B, t + 1, ids, np, sepid, first, base, n, fn, user, r)) return 1;
-    for (int e = e0; e < e1; e++) { ids[np] = (uint32_t)(p->priv->setbase[si] + e); if (dv_walk(sx, p, B, t + 1, ids, np + 1, sepid, first, base, n, fn, user, r)) return 1; }
+/* the walk of the rest of the backbone B: ids[0 .. np - 1] the pieces chosen, base and n the pieces of the streamed set loaded on the device, r the slot of a unit cut into pieces and
+ * its elements r[1] .. r[2] - 1. big: the slot with the most pieces, which is not walked here: one task has all of them (m, from ids[run]) and the device goes over them */
+typedef struct { MosaicCtx *sx; const MosaicDevicePlan *p; const int *B, *r; uint32_t *ids, sepid, base, n, m; int first, big, run; MosaicTaskFn fn; void *user; } DvWalk;
+static void dv_slot(const DvWalk *w, int t, int *e0, int *e1) {                      /* the elements of the slot t */
+    int cut = t == w->r[0]; MosaicCtx *sx = w->sx; *e0 = cut ? w->r[1] : 0; *e1 = cut ? w->r[2] : w->B[t] == STREAMSET ? (int)w->n : NEL[w->B[t]];
+}
+static int dv_task(DvWalk *w, int np) {                                              /* a task, in more parts where its candidates are more than an index of 32 bits can count */
+    uint64_t c = w->p->completions[np]; uint32_t top = c ? (uint32_t)(0xFFFFFFFFu / c) : w->m, *id = &w->ids[w->run], id0 = *id; int stop = 0;
+    for (uint32_t a = 0; a < w->m && !stop; a += top) { *id = id0 + a; stop = w->fn(w->user, w->ids, np, w->sepid, w->first, w->run, w->m - a < top ? w->m - a : top); }
+    *id = id0; return stop;
+}
+/* each slot empty (if it may be) or one of its elements; at the end of the backbone the task goes to fn (1 = stop). The host's stop flag stops it too */
+static int dv_walk(DvWalk *w, int t, int np) {
+    MosaicCtx *sx = w->sx; if (STOP) return 1;
+    if (t == MBK) return dv_task(w, np);
+    int si = w->B[t], st = si == STREAMSET, e0, e1; dv_slot(w, t, &e0, &e1);
+    uint32_t id = st ? w->base : (uint32_t)w->p->priv->setbase[si];
+    if (t == w->big) { w->run = 0; w->m = 1; }
+    if (!st && !REQUIRED[si] && !e0 && dv_walk(w, t + 1, np)) return 1;
+    if (t == w->big) { w->ids[np] = id + (uint32_t)e0; w->run = np; w->m = (uint32_t)(e1 - e0); return dv_walk(w, t + 1, np + 1); }
+    for (int e = e0; e < e1; e++) { w->ids[np] = id + (uint32_t)e; if (dv_walk(w, t + 1, np + 1)) return 1; }
     return 0;
+}
+static int dv_start(DvWalk *w, int t0, int np) {                                     /* from the slot t0, with np pieces already chosen */
+    MosaicCtx *sx = w->sx; int most = 0, e0, e1; w->big = -1; w->run = 0; w->m = 1; if (!np) w->ids[0] = 0;
+    for (int t = t0; t < MBK; t++) { dv_slot(w, t, &e0, &e1); if (e1 - e0 > most) { most = e1 - e0; w->big = t; } }
+    return dv_walk(w, t0, np);
 }
 int mosaic_device_unit(MosaicCtx *sx, const MosaicDevicePlan *p, long u, MosaicTaskFn fn, void *user) { MOSAIC_CUR(sx);
     const MosaicCompPlan *P = &sx->cplan; int d, sep, el[MBK + 1], r[3]; cm_unit(sx, u, &d, &sep, el, &r[1], &r[2]); const int *B = P->dir[d]; r[0] = P->ch[d] ? P->pk[d] : -1;
     uint32_t ids[p->priv->max_pieces + 1]; int np = 0, first = (d == 0 && sep == 0);
     for (int t = 0; t < P->pk[d]; t++) if (el[t] >= 0) ids[np++] = (uint32_t)(p->priv->setbase[B[t]] + el[t]);   /* the prefix of the unit: the first slots of the direction, already chosen */
-    return dv_walk(sx, p, B, P->pk[d], ids, np, p->priv->sepid[sep], first, 0, 0, fn, user, r);         /* (the units: no streamed set) */
+    return dv_start(&(DvWalk){ .sx = sx, .p = p, .B = B, .ids = ids, .sepid = p->priv->sepid[sep], .first = first, .fn = fn, .user = user, .r = r }, P->pk[d], np);         /* (the units: no streamed set) */
 }
 int mosaic_device_stream(MosaicCtx *sx, const MosaicDevicePlan *p, uint32_t base, uint32_t n, MosaicTaskFn fn, void *user) { MOSAIC_CUR(sx);
     const MosaicCompPlan *P = &sx->cplan;
     uint32_t ids[p->priv->max_pieces + 1];
     for (int d = 0; d < P->ndir; d++)
         for (int s = 0; s < P->nsep; s++)
-            if (dv_walk(sx, p, P->dir[d], 0, ids, 0, p->priv->sepid[s], d == 0 && s == 0, base, n, fn, user, (const int[3]){ -1, 0, 0 })) return 1;
+            if (dv_start(&(DvWalk){ .sx = sx, .p = p, .B = P->dir[d], .ids = ids, .sepid = p->priv->sepid[s], .base = base, .n = n, .first = d == 0 && s == 0, .fn = fn, .user = user, .r = (const int[3]){ -1, 0, 0 } }, 0, 0)) return 1;
     return 0;
 }

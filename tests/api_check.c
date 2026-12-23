@@ -13,6 +13,9 @@
 #include "stringmosaic.h"
 #include "stringmosaic_device.h"
 #include "stringmosaic_hash.h"
+typedef unsigned int uint; typedef unsigned char uchar;
+#define __global
+#include "../src/mosaic_device.cl"          /* the decoder is C too: here it runs on the CPU */
 
 static int bad = 0;
 #define CHECK(c, what) do { if (!(c)) { printf("FAIL %s\n", what); bad = 1; } else printf("OK   %s\n", what); } while (0)
@@ -93,10 +96,61 @@ static void prefix(void *u, const char *const *p, const int *l, int n, const cha
     if (npfx < 64 && n <= 16) { Prefix *x = &pfx[npfx++]; for (int i = 0; i < n; i++) { x->p[i] = p[i]; x->l[i] = l[i]; } x->n = n; x->first = first; snprintf(x->sep, sizeof x->sep, "%s", s); }
 }
 typedef struct { Buf b; const MosaicDevicePlan *p; uint32_t base, n; int foreign; } Tasks;
-static int task(void *u, const uint32_t *ids, int np, uint32_t sep, int first) {
-    Tasks *t = (Tasks *)u; const char *pc[16]; int mine = !t->n;
-    for (int i = 0; i < np && i < 16; i++) { pc[i] = ids[i] < t->p->nstrings ? t->p->idstr[ids[i]] : "S"; mine |= ids[i] - t->base < t->n; }
-    t->foreign |= !mine; line_of(&t->b, first, t->p->idstr[sep], pc, NULL, np); return 0;
+static int task(void *u, const uint32_t *ids, int np, uint32_t sep, int first, int run, uint32_t m) {      /* one line for each piece the device goes over */
+    Tasks *t = (Tasks *)u; const char *pc[16];
+    for (uint32_t k = 0; k < m; k++) {
+        int mine = !t->n;
+        for (int i = 0; i < np && i < 16; i++) { uint32_t id = ids[i] + (i == run ? k : 0); pc[i] = id < t->p->nstrings ? t->p->idstr[id] : "S"; mine |= id - t->base < t->n; }
+        t->foreign |= !mine; line_of(&t->b, first, t->p->idstr[sep], pc, NULL, np);
+    }
+    return 0;
+}
+/* THE DECODER on the CPU: the candidates that it builds from the tasks of a unit, against those of the composer (how many, and the sum of their hashes: they come in another order) */
+typedef struct { uint64_t n, sum; } Sum;
+static void sum_put(void *u, const char *s, int len) { uint64_t h = 1469598103934665603ULL; for (int i = 0; i < len; i++) h = (h ^ (uint8_t)s[i]) * 1099511628211ULL; ((Sum *)u)->n++; ((Sum *)u)->sum += h ^ h >> 29; }
+typedef struct { const MosaicDevicePlan *p; uint32_t *t, nt, total; } Launch;
+static int dev_runs;                                                                       /* the tasks that go over more than one piece */
+static int launch_task(void *u, const uint32_t *ids, int np, uint32_t sep, int first, int run, uint32_t m) {      /* each task in two parts: the second one starts at r0 > 0 */
+    Launch *l = (Launch *)u; uint32_t n = (uint32_t)l->p->completions[np] * m, half = n - n / 3; if (m > 1) dev_runs++;
+    for (uint32_t r0 = 0, k = half; k; r0 += k, k = r0 < n ? n - r0 : 0) {
+        l->t = (uint32_t *)realloc(l->t, (l->nt + 1) * MOSAIC_DEVICE_TASK_WORDS * 4);
+        mosaic_device_task(l->t + l->nt++ * MOSAIC_DEVICE_TASK_WORDS, l->total, ids, np, sep, first, run, m, r0, k); l->total += k;
+    }
+    return 0;
+}
+static Sum launched(Launch *l, const uint8_t *blob, const uint32_t *eoff) {
+    Sum d = { 0, 0 }; uint8_t s[MOSAIC_DEV_BUF];
+    for (uint32_t g = 0; g < l->total; g++) { uint counted, len = mosaic_dev_build(g, l->t, l->nt, blob, eoff, l->p->meta, l->p->cnt, s, &counted); if (counted == 2) sum_put(&d, (char *)s, (int)len); }
+    l->nt = l->total = 0; return d;
+}
+static int piece_n; static uint8_t *piece_blob; static uint32_t *piece_eoff, piece_at;
+static void piece_load(void *u, const char *pc) {                                          /* a piece of the streamed set, after the strings of the plan: as a program loads it on the device */
+    const MosaicDevicePlan *p = (const MosaicDevicePlan *)u; uint32_t id = p->nstrings + (uint32_t)piece_n++, l = (uint32_t)strlen(pc);
+    piece_eoff = (uint32_t *)realloc(piece_eoff, (id + 1) * 8); piece_blob = (uint8_t *)realloc(piece_blob, piece_at + l); memcpy(piece_blob + piece_at, pc, l);
+    piece_eoff[2 * id] = piece_at; piece_eoff[2 * id + 1] = l; piece_at += l;
+}
+static int decoder(const char *dir, const char *text) {                                    /* 1 = the candidates of every unit */
+    MosaicOptions o; mosaic_options_init(&o); o.sets_text = text; o.base_dir = dir; MosaicCtx *m = mosaic_new(&o); if (!m || mosaic_build(m) || mosaic_prepare(m, 1)) return 0;
+    MosaicDeviceLimits lim = { MOSAIC_DEVICE_MAX_TASK_IDS, MOSAIC_DEVICE_MAX_PIECES, MOSAIC_DEV_BUF }; MosaicDevicePlan *p = mosaic_device_prepare(m, &lim); const MosaicView *v = mosaic_view(m);
+    Sum c = { 0, 0 }, d, all = { 0, 0 }; Launch l = { .p = p }; int ok = !p->why[0]; long nu = v->streaming ? v->stream_nch : v->nunits; MosaicComposer *k = mosaic_composer_new(m, sum_put, NULL, &c, 0);
+    for (long u = 0; u < nu && ok; u++) {
+        mosaic_compose_unit(k, u); if (v->streaming) continue;
+        mosaic_device_unit(m, p, u, launch_task, &l); d = launched(&l, p->blob, p->eoff); ok &= d.n == c.n && d.sum == c.sum; all.n += c.n; c = (Sum){ 0, 0 };
+    }
+    if (v->streaming && ok) {
+        piece_n = 0; piece_at = (uint32_t)p->blobn; piece_blob = (uint8_t *)malloc(p->blobn + 1); memcpy(piece_blob, p->blob, p->blobn); piece_eoff = (uint32_t *)malloc(p->nstrings * 8 + 8);
+        memcpy(piece_eoff, p->eoff, p->nstrings * 8);
+        MosaicStream *st = mosaic_stream_open(m, 1); for (long u = 0; u < nu; u++) mosaic_stream_run(st, u, piece_load, p);
+        mosaic_device_stream(m, p, p->nstrings, (uint32_t)piece_n, launch_task, &l); d = launched(&l, piece_blob, piece_eoff); ok = d.n == c.n && d.sum == c.sum; all = c;
+        mosaic_stream_close(st); free(piece_blob); free(piece_eoff); piece_blob = NULL; piece_eoff = NULL;
+    }
+    ok &= all.n > 0; if (!ok) printf("     the decoder: %llu candidates, %s\n%s", (unsigned long long)all.n, p->why, text);
+    free(l.t); mosaic_composer_free(k); mosaic_device_free(p); mosaic_free(m); return ok;
+}
+typedef struct { const MosaicDevicePlan *p; uint32_t next; long pieces, parts; int ok; } Parts;
+static int part(void *u, const uint32_t *ids, int np, uint32_t sep, int first, int run, uint32_t m) {
+    Parts *a = (Parts *)u; (void)sep; (void)first; a->ok &= (!a->parts || ids[run] == a->next) && m * a->p->completions[np] <= 0xFFFFFFFFu;
+    a->next = ids[run] + m; a->pieces += m; a->parts++; return 0;
 }
 static void piece(void *u, const char *pc) { Buf *b = (Buf *)u; mosaic_compose_piece(b->k, pc, b->pieces); }
 static void piece_stop(void *u, const char *pc) { (void)pc; ((Buf *)u)->pieces++; mosaic_stream_stop(((Buf *)u)->st); }
@@ -125,9 +179,9 @@ static void interface(const char *dir) {
     }
     CHECK(tasks_ok, "mosaic_device_prepare, mosaic_device_unit: the tasks of every unit are the prefixes of mosaic_composer_hook");
     CHECK(cands_ok, "mosaic_compose_prefix: the floating sets around the prefixes of a unit give its candidates");
-    uint32_t t[MOSAIC_DEVICE_TASK_WORDS], ids[2] = { 3, 5 }; mosaic_device_task(t, 100, ids, 2, 7, 1, 2, 9);
+    uint32_t t[MOSAIC_DEVICE_TASK_WORDS], ids[2] = { 3, 5 }; mosaic_device_task(t, 100, ids, 2, 7, 1, 1, 6, 2, 9);
     CHECK(t[MOSAIC_DT_BASE] == 100 && t[MOSAIC_DT_NP] == 2 && t[MOSAIC_DT_SEP] == 7 && t[MOSAIC_DT_FIRST] == 1 && t[MOSAIC_DT_R0] == 2 && t[MOSAIC_DT_N] == 9
-          && t[MOSAIC_DT_IDS] == 3 && t[MOSAIC_DT_IDS + 1] == 5, "mosaic_device_task: the words of a task");
+          && t[MOSAIC_DT_RUN] == 1 && t[MOSAIC_DT_M] == 6 && t[MOSAIC_DT_IDS] == 3 && t[MOSAIC_DT_IDS + 1] == 5, "mosaic_device_task: the words of a task");
     CHECK(strstr(mosaic_device_source(), "mosaic_dev_build") && strstr(mosaic_device_source(), "mosaic_dev_meta_words"), "mosaic_device_source: the decoder, with mosaic_dev_build and mosaic_dev_meta_words");
     mosaic_device_free(p); mosaic_composer_free(k2); mosaic_composer_free(k);
     /* the renders */
@@ -170,6 +224,18 @@ static void interface(const char *dir) {
     CHECK(!p->why[0] && p->stream_cap > 0 && mosaic_device_stream(m, p, p->nstrings, 2, task, &dev) == 0 && dev.b.n && !dev.foreign,
           "mosaic_device_stream: tasks that name the pieces loaded on the device");
     mosaic_device_free(p); mosaic_stream_close(units.st); mosaic_composer_free(k); mosaic_free(m);
+    static const char *const DEV[] = {      /* the set that the device goes over: before another one, optional, last, cut into units, with floating sets around, streamed; and a cross where it has none */
+        "[a] {range(1, 5000)}\n[b] {range(1, 9)}\n[c] {x, yy}\n[k] cross(a, b, c?)\n  sep {\"\", \"-\"}\n", "[a] {range(1, 200)}\n[b] {range(1, 90)}\n[k] cross(a?, b?, a?)\n  sep {\"\", \"-\"}\n  where len <= 5\n",
+        "[a] {range(1, 30)}\n[b] {range(1, 30)}\n[c] {range(100, 999)}\n[k] cross(a, b?, c?)\n  directions both\n", "[a] {range(1, 90000)}\n[b] {p}\n[k] cross(a, b?)\n  tail {\"\", \"!\", \"??\"}\n",
+        "[a] {range(1, 70)}\n[b] {range(1, 60)}\n[c] {p, qq}\n[d] {r, s, t}\n[k] cross(a?, b, c, floating(d))\n  sep {\"\", \"_\"}\n  directions both\n", "[b] {p, q}\n[a] {x, y}\n[c] {1, 2, 3}\n[d] {4}\n[k] cross(a, b?, floating(c?), floating(d))\n  sep {\"\", \".\"}\n",
+        "[a] {x, y}\n[w] file(\"words.txt\")\n[b] {range(1, 9)}\n[k] cross(a?, w, b?)\n  sep {\"\", \"-\"}\n", "[w] file(\"words.txt\") capitalize\n[c] {1, 22}\n[k] cross(w, floating(c))\n  directions both\n" };
+    int dev_ok = 1; for (size_t i = 0; i < sizeof DEV / sizeof *DEV; i++) { dev_runs = 0; dev_ok &= decoder(dir, DEV[i]) && (dev_runs > 0) == (i != 5); }
+    CHECK(dev_ok, "mosaic_device_source on the CPU: the tasks of every unit give the candidates of the composer, the largest set gone over by the device");
+    /* a task whose candidates are more than 32 bits can count comes in parts: one after the other, each within the 32 bits, every piece once */
+    mosaic_options_init(&o); o.sets_text = "[w] file(\"words.txt\")\n[c] {range(1, 3000)}\n[d] {range(1, 3000)}\n[candidate] cross(w, floating(c), floating(d))\n"; o.base_dir = dir;
+    m = mosaic_new(&o); if (!m || mosaic_build(m) || mosaic_prepare(m, 1)) { CHECK(0, "a cross with large floating sets builds"); return; }
+    p = mosaic_device_prepare(m, &lim); Parts pa = { .p = p, .ok = !p->why[0] }; mosaic_device_stream(m, p, p->nstrings, 1000, part, &pa);      /* 1000 pieces of 54 million candidates */
+    CHECK(pa.ok && pa.pieces == 1000 && pa.parts == 13, "mosaic_device_stream: a task of more than 2^32 candidates comes in parts, every piece once"); mosaic_device_free(p); mosaic_free(m);
     /* the signatures: the configuration does not depend on the elements that a file gives, the content does (the elements written in the sets file are in its canonical text) */
     uint64_t sg[3][2];
     for (int i = 0; i < 3; i++) {
