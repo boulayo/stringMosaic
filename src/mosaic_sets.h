@@ -73,11 +73,11 @@ static const struct { const char *name; uint32_t lo, hi; unsigned want, no; } SE
     { "vowels", 'a', 'z', UC_LOWER | UC_VOWEL, 0 }, { "consonants", 'a', 'z', UC_LOWER, UC_VOWEL }, { "letters", 'a', 'z', UC_LOWER, 0 }, { "digits", '0', '9', UC_DIGIT, 0 },
     { "symbols", '!', '~', UC_SYMBOL, 0 }, { "spaces", '\t', ' ', UC_SPACE, 0 }, { "vowelsExt", 1, 0x10FFFF, UC_LOWER | UC_VOWEL, 0 }, { "consonantsExt", 1, 0x10FFFF, UC_LOWER, UC_VOWEL },
     { "lettersExt", 1, 0x10FFFF, UC_LETTER, UC_UPPER }, { "digitsExt", 1, 0x10FFFF, UC_DIGIT, 0 }, { "symbolsExt", 1, 0x10FFFF, UC_SYMBOL, 0 }, { "spacesExt", 1, 0x10FFFF, UC_SPACE, 0 } };
-/* the citations: set j named in a condition or used as a list of values by the set by (-1: the candidate or a chain); j cited by a set outside in[0, nin) that is not
- * switched off (a set switched off is never built: what it cites is not used) */
+/* the citations: set j named in a condition or used as a list of values by the set by (-1: the candidate or a chain); j cited by a set outside in[0, nin) (a set
+ * switched off cites none: its conditions are not read) */
 static int int_in(const int *v, int n, int x) { for (int q = 0; q < n; q++) if (v[q] == x) return 1; return 0; }
 static void cite_add(MosaicCtx *sx, int j, int by) { sx->cite = (int *)xrealloc(sx->cite, sizeof(int) * (size_t)(2 * sx->ncite + 2)); sx->cite[2 * sx->ncite] = j; sx->cite[2 * sx->ncite++ + 1] = by; }
-static int cite_by(const MosaicCtx *sx, int j, const int *in, int nin) { for (int c = 0; c < sx->ncite; c++) { int by = sx->cite[2 * c + 1]; if (sx->cite[2 * c] == j && !int_in(in, nin, by) && (by < 0 || !USER_OFF[by])) return 1; } return 0; }
+static int cite_by(const MosaicCtx *sx, int j, const int *in, int nin) { for (int c = 0; c < sx->ncite; c++) { int by = sx->cite[2 * c + 1]; if (sx->cite[2 * c] == j && !int_in(in, nin, by)) return 1; } return 0; }
 /* THE SET A NAME IS (in any case): one of the file (read with its header), otherwise a predefined set, made now; -1 none. The names are looked up when the whole file is read,
  * so a set of the file with the same name replaces a predefined one, and a predefined set that no name cites does nothing */
 static int hc_find_set(MosaicCtx *sx, const char *name) {

@@ -35,10 +35,11 @@ examples or `api_check.c` with the compiler (`$CC`, or `cc`).
 | `t_count_filters` | `--count` after the length window and the conditions of the candidate (exact, estimated beyond `--count-limit`, `--count-exact`), the note of `--list` |
 | `t_estimate` | the estimate of the number of candidates of a pick, against exact counts |
 | `t_filters_pieces` | the conditions of the candidate on its pieces (the name of a component is the piece it gave to the candidate): random configurations against a Python model that composes and filters, the errors, `--count` |
-| `t_names` | the names chosen by the user (sets, columns, classes, labels) in any case, also outside ASCII; a name defined twice in two cases; the elements keep their case |
+| `t_names` | the names chosen by the user (sets, columns, classes) in any case, also outside ASCII; a name defined twice in two cases; the elements keep their case |
 | `t_pickset` | the picks (`pick N from POOL`, copies, `with replacement`, `where`, `sep`, `sep … at`, `ascending`, `cross` pools, `per`) against a Python model |
 | `t_pushdown` | a `where` right after `substring(…)` or a `cross` used during the generation |
 | `fuzz_picks` | random pick files that must work or give a clean error |
+| `fuzz_cross` | random crosses (optional, repeated and floating components, sep, `sep … at`, tail, directions, functions, where lines on the columns, sep, tail, n and the text), each as the candidate, as a set that another set uses and as that set generated on the fly: the same strings three ways |
 | `t_stringmosaic` | the tool: the examples of the guide with `--dump` and in 4 contexts at once (`--contexts`: with the tool built `tsan`, no race; built `asan`, the memory of the module), `--set`, `--dump`, `--help`; `--out` (with `--threads 1` the lines of `--list` in their order, with more threads the same lines, on every block of the guide, a streamed set, a full disk) |
 | `fuzz_text` | `text(…)` on random texts against `ref_text.py`, in its three modes (`--text-mode`) |
 | `t_readers` | the readers of the sets file as a table form × place: how a thing is written (a list with `range`, a set in parentheses, a quoted name…) and where (`in`, `sep`, `change`, an argument…); it also checks that the word table of the lexicon (`mosaic_lex.h`) is in alphabetical order |
@@ -58,7 +59,6 @@ examples or `api_check.c` with the compiler (`$CC`, or `cc`).
 | `t_utf8`, `t_bridge`, `t_replace` | UTF-8 elements, the bridge picks → sets, `replace` |
 | `t_partitions` | the classes of the pieces of an element (`classes`, `units`, `extract`, `drop`, `substring … where`), by hand and against a Python reference, in memory and streamed |
 | `t_picks_random`, `t_pick_words`, `fuzz_pickrules` | thousands of random pools and rules against a brute-force reference; pools of words with functions |
-| `fuzz_cross` | random crosses (optional, repeated and floating components, sep, `sep … at`, tail, directions, functions, where lines on the columns, sep, tail, n and the text), each as the candidate, as a set that another set uses and as that set generated on the fly: the same strings three ways |
 | `t_picks_doc` | every pick example of the guide (§ 6) |
 
 ## The tools for who changes the language

@@ -642,5 +642,9 @@ check('cross beyond 2e9 concatenations: on the fly even with a huge --ram-budget
 txt = ''.join('[%s] {' % n + ', '.join('%s%d' % (n, i) for i in range(10)) + '}\n' for n in 'ab') + '[t] cross(a, b)\n  sep {"", -, _}\n[top] cross(t)\n'
 r = run(['--sets', w('s.txt', txt), '--count', '--ram-budget', '0.000001']); check('the estimate of a cross with sep: 10*10*(2 separators + none) = 300', 'about 300 concatenations' in r.stderr, r.stderr[-200:])
 
+# a set made with a cross and its functions, where another set reads its elements: a union, a condition, the values of insert
+BUILT = '[p] {a, b}\n[q] {c}\n[z] {AC, x}\n[a] cross(p, q) uppercase only\n'
+for name, last, want in (('a union', '[k] a union z', 'AC BC x'), ('in', '[k] z where in a', 'AC'), ('a pick', '[k] pick 1 from a', 'AC BC'), ('a cross', '[k] cross(a, {1})', 'AC1 BC1')):
+    r, got = lst(BUILT + last + '\n'); check('the elements of a cross after its functions, read by ' + name, sorted(got) == want.split(), (got, r.stderr[-200:]))
 
 print('\n=== %d OK, %d FAIL ===' % (ok, bad)); sys.exit(1 if bad else 0)
