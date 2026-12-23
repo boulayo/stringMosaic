@@ -215,6 +215,9 @@ MUT = [
  ('table_the_start_ignored', 'mosaic_regex.h', "unsigned q = g->q0;", "unsigned q = 1;", ['t_regex']),
  ('table_no_new_start', 'mosaic_regex.h', "            rx_add(g, l, &nl, mark, gen, 0, 0, -1, stk);\n", "", ['t_regex']),
  ('table_of_too_many_states_used', 'mosaic_regex.h', "if (ns == RX_STATES) { free(g->tab); g->tab = NULL; }", "", ['t_regex']),
+ # ---- the escapes of a pattern are those of a text (mosaic_regex.h: rx_escape_char)
+ ('pattern_wrong_escape_read', 'mosaic_regex.h', 'rx_fail(q, m); return 0; }', 'q->p++; return q->p[-1]; }', ['t_regex']),
+ ('pattern_sign_by_its_first_byte', 'mosaic_regex.h', "sign = k && o[0] == (char)*q->p;", "sign = 0;", ['t_regex']),
  # ---- the texts of case (mosaic_bind.h: bd_casetext)
  ('case_text_in_any_case', 'mosaic_bind.h', 'if (!strcmp(sx->lab[i], w)) return', 'if (name_eq(sx->lab[i], w)) return', ['t_pickset']),
  ('case_text_never_a_number', 'mosaic_bind.h', 'long long v = pe_num(w); if (v != LLONG_MIN) return v;', '', ['t_pickset']),

@@ -7,7 +7,7 @@
  *     x          the character x                   .          any character
  *     [abc] [a-z0-9] [^abc]                        a character in the class / outside the class (inside, \d \w \s and the escapes can be used)
  *     \d \D      digit / non-digit (ASCII)        \w \W      ASCII letter, digit or _  /  everything else        \s \S   space, tab, newline  /  everything else
- *     \. \* \\ ...  the sign itself               \n \t \r   newline, tab, carriage return
+ *     \. \* \\ ...  the sign itself               \n \t \r \uXXXX \u{X...}   the escapes of every text; another letter or digit is an error
  *     ^  $       start / end of the text
  *     a|b        one or the other                 ( ... )    group (non-capturing)
  *     * + ?      zero or more, one or more, zero or one      {m}  {m,}  {m,n}    repetitions (at most 100)
@@ -54,7 +54,13 @@ static int rx_shorthand(int ch, RxCls *c, int *neg) {
     }
     return 0;
 }
-static uint32_t rx_escape_char(int ch) { return ch == 'n' ? '\n' : ch == 't' ? '\t' : ch == 'r' ? '\r' : ch == 'f' ? '\f' : ch == 'v' ? '\v' : (uint32_t)ch; }
+/* the character of an escape that is not a class, q->p after its '\\': the escapes are those of every text (lx_esc) */
+static uint32_t rx_escape_char(RxP *q) {
+    char o[4], m[24]; int l, bad, k = lx_esc((const char *)q->p - 1, 0, (size_t)(q->e - q->p) + 1, o, &l, &bad), sign = k && o[0] == (char)*q->p;
+    if (!k) { snprintf(m, sizeof m, "wrong escape \\%c", *q->p); rx_fail(q, m); return 0; }
+    uint32_t c = sign ? rx_dec(q->p, q->e, &l) : rx_dec((const unsigned char *)o, (const unsigned char *)o + l, &l);          /* (a sign is a whole character, also outside ASCII) */
+    q->p += sign ? l : k - 1; return c;
+}
 static RxN *rx_alt(RxP *q);
 static RxN *rx_atom(RxP *q) {
     if (q->p >= q->e) return rx_node(q, RN_EMPTY, NULL, NULL);
@@ -82,11 +88,11 @@ static RxN *rx_atom(RxP *q) {
                     for (int k = 0; k < tmp.n; k++) rx_cadd(cl, tmp.r[k][0], tmp.r[k][1]);
                     free(tmp.r); q->p++; continue;
                 }
-                lo = rx_escape_char(*q->p); q->p++;
+                lo = rx_escape_char(q);
             } else { lo = rx_dec(q->p, q->e, &l); q->p += l; }
             uint32_t hi = lo;
             if (q->p + 1 < q->e && *q->p == '-' && q->p[1] != ']') {
-                q->p++; if (*q->p == '\\') { q->p++; if (q->p >= q->e) { rx_fail(q, RX_BAD); break; } hi = rx_escape_char(*q->p); q->p++; }
+                q->p++; if (*q->p == '\\') { q->p++; if (q->p >= q->e) { rx_fail(q, RX_BAD); break; } hi = rx_escape_char(q); }
                 else { hi = rx_dec(q->p, q->e, &l); q->p += l; }
                 if (hi < lo) { rx_fail(q, RX_BAD); break; }
             }
@@ -101,7 +107,7 @@ static RxN *rx_atom(RxP *q) {
         if (rx_shorthand(*q->p, cl, &neg)) { cl->neg = neg; q->p++; RxN *n = rx_node(q, RN_CLS, NULL, NULL); n->a = ci; return n; }
         q->prog->ncls--;                                                        /* it was not a class: the one just opened is removed */
         free(cl->r);
-        c = rx_escape_char(*q->p); q->p++; RxN *n = rx_node(q, RN_CHAR, NULL, NULL); n->a = (int)c; return n;
+        c = rx_escape_char(q); RxN *n = rx_node(q, RN_CHAR, NULL, NULL); n->a = (int)c; return n;
     }
     if (*q->p == '*' || *q->p == '+' || *q->p == '?') { rx_fail(q, RX_BAD); q->p++; return rx_node(q, RN_EMPTY, NULL, NULL); }
     c = rx_dec(q->p, q->e, &l); q->p += l;

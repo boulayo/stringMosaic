@@ -1423,10 +1423,11 @@ The numbers are integers, as in SQL: `(len - 4) / 2` is `-1` for a word of one c
   for a real `%` and `_`; upper and lower case are different. So `like "c%"` is "starts with c", `like "%o"` "ends with o", `like "%a%"` "contains a", `like "_%b%"` "at
   least two characters and a b after the first", `like "a_c"` "exactly three characters, an a first and a c last".
 * **`matches "REGEX"`** is true if the pattern appears in the text (anywhere; `^` and `$` for the start and the end). The pattern knows `.` `[a-z]` `[^0-9]` `\d` `\w` `\s`
-  `|` `( )` `*` `+` `?` `{m,n}` and, at the start, `(?i)` to ignore case. It is written **raw**: a backslash inside the quotes is not an escape (`matches "\d{2}"`); a `"`
-  inside the pattern is written `\"`, and the pattern ends where every text in quotes ends (a backslash takes the character after it, so `matches "\\"` is the pattern `\\`, a
-  backslash). The engine is hand-made: always linear time, even with odd patterns; for this reason it has no back-references (`\1` … `\9`, «the same text the first group
-  found»): they are an error that says so.
+  `|` `( )` `*` `+` `?` `{m,n}` and, at the start, `(?i)` to ignore case. It is written **raw**: a backslash belongs to the pattern (`matches "\d{2}"`). After it go a sign, which
+  is that sign (`\.` is a dot, `\"` a quote, `\\` a backslash), the classes `\d` `\w` `\s` and their opposites `\D` `\W` `\S` (outside `[ ]`), and the escapes of every text
+  (§ 1.4), `\n` `\r` `\t` `\uXXXX` `\u{X…}`: `matches "^[\u4e00-\u9fff]+$"` is a word of Chinese characters. Any other letter or digit is an error (`matches "\bhome\b"`:
+  `wrong escape \b`). The pattern ends where every text in quotes ends. The engine is hand-made: always linear time, even with odd patterns; for this reason it has no
+  back-references (`\1` … `\9`, «the same text the first group found»): they are an error that says so.
 * **`in {home, sun}`**: the text is one of those (the elements of the list are written as in § 1.4; numbers too: `{2, 5, range(7, 9)}`); **`in NAME`**: one of the **variants**
   of the declared set NAME, also a `file` set (§ 3.5); `not in …`. After `in` goes one operand (§ 2.1): `in cross({A, K}, {h})`, and in parentheses `in (tried union {x, y})`,
   `in (tried uppercase)`. Written without them, `in tried uppercase` is the condition `in tried` followed by the function. **A set alone is never a
@@ -2998,6 +2999,7 @@ The warnings (`WARNING: …`) and the notes (`note: …`) are not errors: the fi
 | `sets: line N, column C: syntax error` under `["bad words"]` or `[=value]` | a name in brackets has no quotes and begins with a letter of any script, where it is declared and where it is cited (§ 1.4) |
 | `sets: line N, column C: syntax error` at the name of the next set | the set before it is not finished: a `where` without its condition, a bracket never closed |
 | `sets: line N, column C: syntax error` under `\q` | after `\` you can write only `n r t u \` or a punctuation mark |
+| `matches "\bcasa\b": wrong escape \b` | in a pattern a letter after `\` is one of `d w s D W S n r t u` (§ 4.3); for a whole word write the ends, `(^\|[^a-z])casa([^a-z]\|$)` |
 | `'anna' is not a value` | after a comparison a bare word is a name (a column, a piece, the other object of a pair): a text is written in quotes, `name = "anna"`, `value = "K"` (§ 4.2); the membership in a set is written `name in anna` |
 | `sets: the variants of 'X' do not fit in the memory limit (…)` | a second set (or a floating component, or an ingredient of an ingredient) beyond the limit: prune, switch off, or raise `--ram-budget` |
 | `sets: 'X': the file F does not fit in the memory limit (N MB)` | a `file` set read into memory (§ 2.4) whose lines do not fit in the limit |
@@ -3299,7 +3301,7 @@ BRACKETS  = '[' { char - ']' } ']' ;                              (* a name, wha
 SYMBOL    = '==' | '!=' | '<=' | '>=' | '=>' | any other single character ;  (* e.g. => *)
 ```
 
-The escapes of a text (§ 1.4) are decoded wherever a text is; the pattern of `matches` (§ 4.3) and the paths (§ 2.4) are taken as written.
+The escapes of a text (§ 1.4) are decoded wherever a text is; those in the pattern of `matches` are read with the pattern (§ 4.3), and the paths (§ 2.4) are taken as written.
 
 **The words of the language** are found in any case (`CASE` = `case`). The reserved ones have a place in the grammar and are never a value (§ 1.4); `len`, `bytes` and
 `pieces`, reserved too, are read as a name and always are that number; every other word of the language is that word only where a rule writes it, and a name elsewhere: the next token decides, never the declared names (`count(x)` is a call, `count = 1` compares the name
