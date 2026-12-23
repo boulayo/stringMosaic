@@ -3,7 +3,7 @@
 # How a program uses the module, as docs/INTEGRATION.md says it:
 #  - every example (examples/*.c) builds the shortest way,  cc -I include src/stringmosaic.c examples/X.c -lm -lpthread , with -Wall -Wextra and no warning, and does what it
 #    says on a sets file with a streamed set, an optional set, separators and a condition: its candidates are those of the tool;
-#  - every block of C code of README.md, README.it.md and docs/INTEGRATION.md is a piece of an example, line for line, so the code of the documents compiles and runs too;
+#  - every block of C code of README.md and docs/INTEGRATION.md is a piece of an example, line for line, so the code of the documents compiles and runs too;
 #  - with cmake: the module builds with its CMakeLists.txt, and the examples build as a program that adds it with add_subdirectory (examples/CMakeLists.txt) and with FetchContent.
 import os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); MOD = os.path.dirname(HERE); EX = os.path.join(MOD, 'examples')
@@ -54,7 +54,7 @@ if m:
     check('units: the units 0..%d and %d..%d, as two machines would compose them: together the lines of --list' % (k - 1, k, nu - 1), all(p and p.returncode == 0 for p in parts) and ''.join(p.stdout for p in parts) == want)
 # the code of the documents: every ```c block is a piece of an example, line for line
 lines = {n: [l.rstrip() for l in open(os.path.join(EX, n + '.c'), encoding='utf-8')] for n in names}
-for doc in ('README.md', 'README.it.md', os.path.join('docs', 'INTEGRATION.md')):
+for doc in ('README.md', os.path.join('docs', 'INTEGRATION.md')):
     blocks = re.findall(r'^```c\n(.*?)^```', open(os.path.join(MOD, doc), encoding='utf-8').read(), re.M | re.S)
     for i, b in enumerate(blocks):
         bl = [l.rstrip() for l in b.rstrip('\n').split('\n')]

@@ -193,6 +193,12 @@ static void interface(const char *dir) {
     CHECK(cap >= 65 && l1 == 64 && !strcmp(out, "BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD") && l3 == 64 && !strcmp(end, out),
           "mosaic_render_maxlen, mosaic_render_step: the steps one after the other give the render");
     mosaic_free(m);
+    /* a text printed outside the calls of the module (no context in use), longer than the buffer on the stack: a tab every 100 characters, 1000 times é */
+    char longt[3001], back[4000] = "", pt[700]; snprintf(pt, sizeof pt, "%s/print.txt", dir); int lp = 0;
+    for (int i = 0; i < 1000; i++) { if (i % 100 == 99) longt[lp++] = '\t'; else { longt[lp++] = (char)0xC3; longt[lp++] = (char)0xA9; } }
+    FILE *pf = fopen(pt, "wb"); if (pf) { mosaic_print_text(pf, longt, lp); mosaic_print_text(pf, "\n", -1); fclose(pf); }
+    pf = fopen(pt, "rb"); size_t got = pf ? fread(back, 1, sizeof back - 1, pf) : 0; if (pf) fclose(pf);
+    CHECK(got == (size_t)lp + 10 + 2 && !memcmp(back, longt, 198) && !memcmp(back + 198, "\\t", 2) && !strcmp(back + got - 2, "\\n"), "mosaic_print_text outside the module: a text of 1990 bytes, its tabs and the newline as escapes");
     char f1[32], f2[32], f3[32]; mosaic_format_count(1234, 2, 0, f1, sizeof f1); mosaic_format_count(1.25e9L, 2, 0, f2, sizeof f2); mosaic_format_count(1.25e9L, 2, 1, f3, sizeof f3);
     CHECK(!strcmp(f1, "1234") && !strcmp(f2, "1.2e9") && !strcmp(f3, "1250000000"), "mosaic_format_count: whole below a million, else with the digits asked (1234, 1.2e9, 1250000000)");
     long double x1 = 0, x2 = 0, x3 = 0; char m1[200] = "", m2[200] = "";
@@ -402,6 +408,9 @@ int main(int argc, char **argv) {
       char *plan = mosaic_plan_save(x); CHECK(plan && !strncmp(plan, "PLAN RAM ", 9), "mosaic_plan_save gives the plan as text");
       Msgs m2 = { 0 }; MosaicCtx *y = ctx("[a] {x}\n[b] {y}\n[candidate] cross(a?, b)\n  sep {\"\", -}\n", NULL, &m2, plan);
       CHECK(y && mosaic_build(y) == 0 && m2.n == 0, "the saved plan of the same sets is taken back without a message");
+      mosaic_free(y);
+      Msgs m4 = { 0 }; y = ctx("# a comment\n[a] {x}\n\n[b] {y}   # another\n[candidate] cross(a?, b)\n  sep {\"\", -}\n", NULL, &m4, plan);
+      CHECK(y && mosaic_build(y) == 0 && m4.n == 0, "the saved plan holds for the same text with other comments and empty lines, as the signature does");
       mosaic_free(y);
       Msgs m3 = { 0 }; MosaicCtx *z = ctx("[a] {other}\n", NULL, &m3, plan);
       CHECK(z && mosaic_build(z) == 0 && m3.code == MOSAIC_MSG_SAVED_PLAN && m3.level == MOSAIC_LEVEL_NOTE, "a saved plan of other sets: a note with its code");

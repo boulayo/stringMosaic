@@ -16,7 +16,7 @@ MUT = [
  ('distinct', "return (ns - matched > r) ? iv(0, 0) : iv(0, 1);", "return (ns - matched >= r) ? iv(0, 0) : iv(0, 1);"),
  ('max_lo', "if (have) { lo = cl > 0 ? ll_max(cur, vlo) : cur; hi = ch > 0 ? ll_max(cur, vhi) : cur; }", "if (have) { lo = cl > 0 ? ll_max(cur, vhi) : cur; hi = ch > 0 ? ll_max(cur, vhi) : cur; }"),
  ('max_empty', "else { lo = ll_min(0, vlo); hi = ll_max(0, vhi); }", "else { lo = vlo; hi = vhi; }"),
- # ('ogni' removed: the 'every' function no longer exists (count(...) == n says the same))
+ # ('every' removed: the 'every' function no longer exists (count(...) == n says the same))
  # ('imp' removed: the implication node (=>) no longer exists)
  ('mod', "long long d = b.lo, m = d < 0 ? -d - 1 : d - 1;", "long long d = b.lo, m = d < 0 ? -d - 1 : d - 2;"),          # (L58: the interval of a % d, now in mosaic_pickpool.h)
  ('objonly', "if (same) { ag->objonly = 1;", "if (1) { ag->objonly = 1;"),

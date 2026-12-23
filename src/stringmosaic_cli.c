@@ -3,7 +3,7 @@
  * program uses the library.
  *
  *   stringmosaic [OPTIONS] SETS_FILE: the options are in the table OPTS below, which --help and --help-tests print.
- * Exit code: 0 = ok, 2 = error in the options, in the sets file or in writing the candidates (the message is on stderr), 3 = out of memory or (--twice, --contexts)
+ * Exit code: 0 = ok, 1 = out of memory, 2 = error in the options, in the sets file or in writing the candidates (the message is on stderr), 3 = no context could be made, or (--twice, --contexts)
  * different results. */
 #include <errno.h>
 #include <limits.h>
@@ -183,7 +183,7 @@ static void print_help(int tests) {                                          /* 
         snprintf(names + n, sizeof names - n, "%s%s%s%s", n ? ", " : "", o->name, *o->arg ? " " : "", o->arg);
         if (o->help) { if (strlen(names) > 20) printf("  %s\n%23s", names, ""); else printf("  %-21s", names); puts(o->help); names[0] = 0; }
     }
-    if (!tests) printf("Exit code: 0 = ok, 2 = an error in the options, in the sets file or in writing the candidates (the message is on stderr), 3 = out of memory.\n");
+    if (!tests) printf("Exit code: 0 = ok, 1 = out of memory, 2 = an error in the options, in the sets file or in writing the candidates (the message is on stderr).\n");
 }
 int main(int argc, char **argv) {
     setvbuf(stderr, NULL, _IONBF, 0);                       /* the standard error without a buffer, as C wants it: on Windows it has one when it goes to a file, lost if the process dies */

@@ -92,7 +92,7 @@ E = [
     ('expr', 'x = "abc', 5),
     ('expr', 'case when x then 1', 19),
     ('expr', 'a +', 4),
-    ('expr', 'città =', 8),                                         # the column counts characters, not bytes
+    ('expr', 'café =', 7),                                          # the column counts characters, not bytes
     ('expr', '(' * 210 + 'x' + ')' * 210, 201),
     ('expr', 'in a union b', 6),                                                                # SL9: a set of more words after in is written in parentheses
     ('expr', 'in {a,}', 7),                                                                     # SL20: the empty text is written ""

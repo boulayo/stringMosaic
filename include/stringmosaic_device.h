@@ -18,7 +18,7 @@ extern "C" {
 enum { MOSAIC_DT_BASE = 0, MOSAIC_DT_NP = 1, MOSAIC_DT_SEP = 2, MOSAIC_DT_FIRST = 3, MOSAIC_DT_R0 = 4, MOSAIC_DT_N = 5, MOSAIC_DT_RUN = 6, MOSAIC_DT_M = 7, MOSAIC_DT_IDS = 8 };   /* the words of a task */
 enum { MOSAIC_DEVICE_META_HOST0 = 2, MOSAIC_DEVICE_META_HOST1 = 3 };   /* two words of meta left to the host (the decoder never reads them) */
 
-typedef struct MosaicDeviceLimits { int max_backbone, max_pieces, max_len; } MosaicDeviceLimits;   /* what the kernel supports: pieces from the backbone in a task, pieces in a candidate, bytes of a candidate */
+typedef struct MosaicDeviceLimits { int max_backbone, max_pieces, max_len; } MosaicDeviceLimits;   /* what the kernel supports: pieces from the backbone in a task, pieces in a candidate, bytes of a candidate (at most the 64 of the decoder's buffer, MOSAIC_DEV_BUF) */
 
 typedef struct MosaicDevicePlan {
     char     why[240];                                   /* empty: the assembly can go to a device; otherwise the reason it cannot (the other fields are then not to be used) */

@@ -217,10 +217,10 @@ same('sep at pos in {1}', '[a] {x}\n[t] cross(a, a, a)\n  sep {""}\n  sep {/} at
 err('G5: after at a set alone is not a condition (in a cross)', '[a] {x}\n[t] cross(a, a, a)\n  sep {""}\n  sep {/} at {1}\n', 'line 4, column 14: syntax error')
 err('G5: after at a set alone is not a condition (in a pick)', '[a] {x}\n[t] pick 3 from a with replacement\n  sep {""}\n  sep {/} at {1}\n', 'line 4, column 14: syntax error')
 # ---- L57: the elements only in braces; a declaration goes to the next one (the lines between are a part of the header, an end of line a space); the clauses are lines
-for name, text in (('the list on the next line', '[a] {ciao, pizza} uppercase'), ('the list, then the function, each on its line', '[a]\n{ciao, pizza}\nuppercase\n'),
-                   ('the list over several lines, with comments', '[a] {\n  ciao,     # the first\n\n  # and the second:\n  pizza\n} uppercase'),
-                   ('the function after the list', '[a] {ciao, pizza} uppercase\n'), ('the function before the list', '[a] {ciao, pizza} uppercase')):
-    same('L57: ' + name, text, ['ciao', 'pizza', 'CIAO', 'PIZZA'])
+for name, text in (('the list on the next line', '[a] {hello, pizza} uppercase'), ('the list, then the function, each on its line', '[a]\n{hello, pizza}\nuppercase\n'),
+                   ('the list over several lines, with comments', '[a] {\n  hello,     # the first\n\n  # and the second:\n  pizza\n} uppercase'),
+                   ('the function after the list', '[a] {hello, pizza} uppercase\n'), ('the function before the list', '[a] {hello, pizza} uppercase')):
+    same('L57: ' + name, text, ['hello', 'pizza', 'HELLO', 'PIZZA'])
 same('L57: a word under the header is a part of it: the copy of a set (it was an element)', '[b] {x}\n[a]\nb\n', ['x'])
 same('L57: a clause ends the header; where, then a clause again', '[a]\n{ab, abc}\nuppercase\n  where len > 2\n', ['abc', 'ABC'])
 same('SL3: a function after a where, on its line', '[a] {ab, abc}\n  where len > 2\n  uppercase\n', ['abc', 'ABC'])
@@ -420,9 +420,9 @@ err('at most 8 insertions', '[a] {abc} insert(0, 1000, {x})', "'insert': at most
 err('SL4: all is no word of the language', '[a] {abc} remove(all)', "unknown name 'all'")
 err('substring without arguments', '[a] {abc} substring()', "'substring': wrong number of arguments")
 # ---- deaccent
-same('deaccent: accents, ß, æ, combining accent', '[a] {Città, Élan, straße, Æther, école, plain} deaccent',
-     ['Citt\u00e0', 'Citta', '\u00c9lan', 'Elan', 'stra\u00dfe', 'strasse', '\u00c6ther', 'AEther', 'e\u0301cole', 'ecole', 'plain'])
-same('deaccent only', '[a] {Città, plain} deaccent only', ['Citta', 'plain'])
+same('deaccent: accents, ß, æ, combining accent', '[a] {Café, Élan, straße, Æther, école, plain} deaccent',
+     ['Caf\u00e9', 'Cafe', '\u00c9lan', 'Elan', 'stra\u00dfe', 'strasse', '\u00c6ther', 'AEther', 'e\u0301cole', 'ecole', 'plain'])
+same('deaccent only', '[a] {Café, plain} deaccent only', ['Cafe', 'plain'])
 same('deaccent() with empty parentheses', '[a] {nè} deaccent()', ['n\u00e8', 'ne'])
 # ---- sections
 L = '[a] {x, ab, abc, abcd}\n[candidate] cross(a, {-})\n  where %s\n'
@@ -704,15 +704,15 @@ same('RG1: len, an object called so', '[p] {len, b, cc}\n[k] pick 2 from p where
 same('RG1: ascending([len]), the column', LEN + 'pick 2 from cross(len, a) where ascending([len], strict) and count(a = "x") = 2\n', ['1x22x'])
 same('the copies of a list stay through a condition and a union', '[a] {x, b, b, c} where not like "x"\n[u] a union {z}\n[k] pick 2 from u where ascending(idx)\n', ['bb', 'bc', 'bz', 'cz'])
 # ---- RG3: pad and interleave try the elements of a set, as change and insert; a text is in quotes
-for h, want in (('interleave(1, {-, +}) only', ['c-a-s-a', 'c+a+s+a']), ('interleave(1, s) only', ['c-a-s-a', 'c+a+s+a']), ('interleave(1, s)', ['casa', 'c-a-s-a', 'c+a+s+a']), ('interleave(1, "s") only', ['csasssa']),
-                ('interleave(2, {ab, "", è}) only', ['caabsa', 'casa', 'caèsa']), ('interleave(2, (s union {/})) only', ['ca-sa', 'ca+sa', 'ca/sa']), ('interleave(2, s where in {+}) only', ['ca+sa']), ('interleave(2, range(8, 10)) only', ['ca8sa', 'ca9sa', 'ca10sa']),
-                ('pad(6, {-, +}) only', ['casa--', 'casa++']), ('pad(-6, s) only', ['--casa', '++casa']), ('pad(6, "s") only', ['casass']), ('pad(len + 1, {è, 0}) only', ['casaè', 'casa0']), ('pad(3, s)', ['casa']), ('pad(6, s) where like "%+"', ['casa++'])):
-    same('RG3: ' + h, '[s] {-, +}\n[k] {casa} %s\n' % h, want)
+for h, want in (('interleave(1, {-, +}) only', ['d-a-t-a', 'd+a+t+a']), ('interleave(1, s) only', ['d-a-t-a', 'd+a+t+a']), ('interleave(1, s)', ['data', 'd-a-t-a', 'd+a+t+a']), ('interleave(1, "s") only', ['dsastsa']),
+                ('interleave(2, {ab, "", è}) only', ['daabta', 'data', 'daèta']), ('interleave(2, (s union {/})) only', ['da-ta', 'da+ta', 'da/ta']), ('interleave(2, s where in {+}) only', ['da+ta']), ('interleave(2, range(8, 10)) only', ['da8ta', 'da9ta', 'da10ta']),
+                ('pad(6, {-, +}) only', ['data--', 'data++']), ('pad(-6, s) only', ['--data', '++data']), ('pad(6, "s") only', ['datass']), ('pad(len + 1, {è, 0}) only', ['dataè', 'data0']), ('pad(3, s)', ['data']), ('pad(6, s) where like "%+"', ['data++'])):
+    same('RG3: ' + h, '[s] {-, +}\n[k] {data} %s\n' % h, want)
 same('RG3: on a pick and on a cross', '[a] {a, b}\n[p] pick 2 from a interleave(1, {-, +}) only\n[k] cross(p, {1}) pad(5, {x, y}) only where like "a%"\n', ['a-b1x', 'a-b1y', 'a+b1x', 'a+b1y'])
 for h, frag in (('interleave(1, -)', 'syntax error'), ('pad(6, 0)', 'syntax error'), ('interleave(1, zz)', "interleave(..., zz) in 'k': 'zz' is not the name of a set"), ('pad(6, {ab})', "every element of '{ab}' must be ONE character"), ('pad(6, {})', "'{}' has no elements"),
                 ('pad(6, k)', "'k' contains itself"), ('interleave(1, "")', 'the text is empty'), ('pad(6, "ab")', 'CHAR must be exactly one character')):
-    err('RG3: ' + h, '[k] {casa} %s\n' % h, frag)
-err('RG3: a line of [@renders] gives one string', '[k] {casa}\n[@renders]\npad(6, {x, y})\n', 'gives several strings, and here a function gives one')
+    err('RG3: ' + h, '[k] {data} %s\n' % h, frag)
+err('RG3: a line of [@renders] gives one string', '[k] {data}\n[@renders]\npad(6, {x, y})\n', 'gives several strings, and here a function gives one')
 # ---- RG4: a condition is 1 or 0 in a case too: its results, its subject and its values
 W4 = '[w] {a, bcd, ab}\n[k] w where '
 for cond, want in (('case when len > 1 then like "a%" else 1 end = 1', ['a', 'ab']), ('case when len > 1 then not like "a%" end = 1', ['bcd']), ('case len > 1 when 1 then like "a%" else 5 end = 5', ['a']),

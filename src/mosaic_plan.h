@@ -6,14 +6,10 @@
  * elements stay and the variants are generated on the fly, one element at a time, as for a 'file' set (it is the outermost level of the loop: the generation, 0.1 us per variant, is
  * amortized over the combinations of the other sets). The plan is given to the host as text (mosaic_plan_save) and, given back (MosaicOptions.saved_plan), it is honoured even if the
  * free RAM has changed in the meantime. */
-/* fingerprint of the sets file (the text as it is): a saved plan is valid only for the same file (the true signature of the configuration is known only after the expansion) */
-static unsigned long long plan_src_hash(MosaicCtx *sx) {
-    unsigned long long h = 1469598103934665603ULL;
-    if (sx->sets_text) { for (const unsigned char *q = (const unsigned char *)sx->sets_text; *q; q++) { h ^= *q; h *= 1099511628211ULL; } return h ? h : 1; }   /* the sets as a text */
-    FILE *f = USED_SETS_FILE[0] ? sys_fopen(USED_SETS_FILE, "rb") : NULL; if (!f) return 0;
-    unsigned char buf[65536]; size_t n;
-    while ((n = fread(buf, 1, sizeof buf, f)) > 0) for (size_t i = 0; i < n; i++) { h ^= buf[i]; h *= 1099511628211ULL; }
-    fclose(f); return h ? h : 1;
+/* fingerprint of the sets file: a saved plan is valid only for the same file (the true signature of the configuration is known only after the expansion) */
+static unsigned long long plan_src_hash(MosaicCtx *sx) {                 /* the text that the signature reads (mosaic_signature): a file that resumes keeps its plan */
+    uint64_t h = 1469598103934665603ULL; for (const AstTree *t = sx->trees; t; t = t->next) if (t->root->kind == AK_FILE && t->src) h = sg_hash(h, t->src, strlen(t->src));
+    return h ? h : 1;
 }
 /* the saved plan (MosaicOptions.saved_plan): lines "PLAN RAM hash", "PLAN LAZY set hash", "TEXT n mode"; other lines are ignored, so the host may give the lines of its state as they are */
 static void plan_read_saved(MosaicCtx *sx) {

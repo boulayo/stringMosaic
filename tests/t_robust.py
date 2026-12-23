@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Usage: python3 tests/t_robust.py <stringmosaic>
-# 2.13: ROBUSTNESS. "No limits" (2.12) means that names, separators, tails, lists, paths, lines and messages can have ANY length: none of these cases must kill the
+# ROBUSTNESS. "No limits" means that names, separators, tails, lists, paths, lines and messages can have ANY length: none of these cases must kill the
 # program (signal, stack smashing, sanitizer) nor print a summary truncated in the middle of a character. A case found this way: the sets summary wrote the lists of
 # change/replace into a 600-byte buffer and the program died with a long list. Each case runs with the summary (without --quiet) and with --list: the program may exit with a clear
 # error (code 1/2) but never with a signal (code < 0) nor with a sanitizer message. Better if run with an ASan/UBSan build.
@@ -63,7 +63,7 @@ for enc in ('utf-16', 'utf-16-be'):
     for src in ('file(w16.txt)', 'text("w16.txt", max = 3)'):
         r = run(['--sets', w('s.txt', '[w] %s\n' % src), '--count'])
         check('%s in %s: the error of a file that is no text' % (src, enc.upper()), r.returncode == 2 and 'text file not found: %s\n' % os.path.join(WORK, 'w16.txt') in r.stderr, 'rc=%d %s' % (r.returncode, r.stderr[-300:]))
-# ---- the bugs of the review of the language (DA_FARE.md of the branch, BG1 ... BG8): the candidates, or a clear error, never a crash or a silent cut
+# ---- the bugs found by a review of the language: the candidates, or a clear error, never a crash or a silent cut
 def cands(text, *extra):
     r = run(['--sets', w('s.txt', text), '--list', '100000000', '--threads', '1'] + list(extra)); return r.stdout.split('\n')[:-1], r     # (--list: a host program runs this suite too)
 for name, text, want in (

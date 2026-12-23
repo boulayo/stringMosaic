@@ -212,7 +212,7 @@ static int merge_groups(MosaicCtx *sx) {
             for (int k = 0; k < o->nstage; k++) { int p = o->sset[k]; if (has_transform(sx, p)) S->sset[S->nstage++] = p; }
         }
         for (int i = 0; i < NSETS; i++) if (UNION_GROUP[i] == g && i != g) MERGED_INTO[i] = g;
-        STREAMSET = g; NEL[g] = 1; STREAM_OPT = !allreq; REQUIRED[g] = 1; EXPDONE[g] = BUILD_DONE;
+        STREAMSET = g; SET[g] = NULL; NEL[g] = 1; STREAM_OPT = !allreq; REQUIRED[g] = 1; EXPDONE[g] = BUILD_DONE;   /* like a 'file' set: a sentinel of one piece */
     } else if (NSRC == 0 && STREAMSET >= 0) src_of_set(sx, STREAMSET);    /* a lone file/text set */
     MBK = 0; NFLOATING = 0;                                    /* the backbone and the floating pieces: the pieces of the candidate but the parts of the union and the 'off' ones */
     for (int q = 0; q < sx->nlw; q++) {
