@@ -240,6 +240,7 @@ MUT = [
  # ---- what has no list of elements, and what runs outside a context
  ('union_in_parts_with_a_list', 'mosaic_build.h', "STREAMSET = g; SET[g] = NULL; NEL[g] = 1;", "STREAMSET = g; NEL[g] = 1;", ['t_stringmosaic']),
  ('print_text_from_a_context', 'mosaic_api.h', "(char *)mem_host(4 * n);", "(char *)malloc(4 * n);", ['t_api']),
+ ('trace_piece_by_piece_always', 'mosaic_compose.h', "(k->st->exp && k->st->exp->tr_in)) { mosaic_compose_piece", "sx->trace) { mosaic_compose_piece", ['t_api']),
  ('plan_of_any_file', 'mosaic_plan.h', "return h ? h : 1;\n}", "return 1;\n}", ['t_api']),
  ('plan_of_the_bytes', 'mosaic_plan.h', "if (t->root->kind == AK_FILE && t->src) h = sg_hash(h, t->src, strlen(t->src));", "if (t->root->kind == AK_FILE) h = sg_hash(h, sx->sets_text ? sx->sets_text : \"\", strlen(sx->sets_text ? sx->sets_text : \"\"));", ['t_api']),
 ]

@@ -237,6 +237,14 @@ static void interface(const char *dir) {
         "[a] {x, y}\n[w] file(\"words.txt\")\n[b] {range(1, 9)}\n[k] cross(a?, w, b?)\n  sep {\"\", \"-\"}\n", "[w] file(\"words.txt\") capitalize\n[c] {1, 22}\n[k] cross(w, floating(c))\n  directions both\n" };
     int dev_ok = 1; for (size_t i = 0; i < sizeof DEV / sizeof *DEV; i++) { dev_runs = 0; dev_ok &= decoder(dir, DEV[i]) && (dev_runs > 0) == (i != 5); }
     CHECK(dev_ok, "mosaic_device_source on the CPU: the tasks of every unit give the candidates of the composer, the largest set gone over by the device");
+    static Buf plain, with_trace;                                    /* the trace of the hashes does not change the order of the candidates of a streamed set that has no hash */
+    for (int tr = 0; tr < 2; tr++) {
+        Buf *b = tr ? &with_trace : &plain; b->n = 0; MosaicOptions ot; mosaic_options_init(&ot); ot.base_dir = dir; ot.trace = tr ? MOSAIC_TRACE_HASHES : 0;
+        ot.sets_text = "[a] {x, y, z}\n[w] file(\"words.txt\") capitalize\n[c] cross(a, w)\n"; m = mosaic_new(&ot);
+        if (m && !mosaic_build(m) && !mosaic_prepare(m, 1)) { MosaicComposer *kt = mosaic_composer_new(m, put, NULL, b, 0); mosaic_compose_all(kt); mosaic_composer_free(kt); }
+        mosaic_free(m);
+    }
+    CHECK(plain.n > 0 && !strcmp(plain.s, with_trace.s) && !strncmp(plain.s, "xp1\nxP1\nxq2\n", 12), "MOSAIC_TRACE_HASHES: a streamed set without a hash gives its candidates in the same order, block after block");
     /* a task whose candidates are more than 32 bits can count comes in parts: one after the other, each within the 32 bits, every piece once */
     mosaic_options_init(&o); o.sets_text = "[w] file(\"words.txt\")\n[c] {range(1, 3000)}\n[d] {range(1, 3000)}\n[candidate] cross(w, floating(c), floating(d))\n"; o.base_dir = dir;
     m = mosaic_new(&o); if (!m || mosaic_build(m) || mosaic_prepare(m, 1)) { CHECK(0, "a cross with large floating sets builds"); return; }

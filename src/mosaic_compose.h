@@ -430,7 +430,7 @@ void mosaic_compose_skip(MosaicComposer *k) { MOSAIC_CUR(k->sx); cm_all_cells(k)
 static void cm_flush(MosaicComposer *k) { if (k->sn) cm_all_cells(k); k->sn = 0; k->sbn = 0; if (k->stop) mosaic_stream_stop(k->st); }
 static void cm_piece(void *u, const char *piece) {
     MosaicComposer *k = (MosaicComposer *)u; MosaicCtx *sx = k->sx; size_t l = strlen(piece) + 1;
-    if (MBK + NFLOATING == 1 || sx->trace) { mosaic_compose_piece(k, piece, k->own); cm_flush(k); return; }   /* no other set: as it is read; a traced hash: the string it came from lasts as long as the piece */
+    if (MBK + NFLOATING == 1 || (k->st->exp && k->st->exp->tr_in)) { mosaic_compose_piece(k, piece, k->own); cm_flush(k); return; }   /* no other set: as it is read; a traced hash: the string it came from lasts as long as the piece */
     if (k->sn == CM_LINES || k->sbn + l > k->sbcap) { cm_flush(k); if (k->stop) return; }
     if (l > k->sbcap) k->sb = (char *)own_realloc(k->sb, k->sbcap = l < 4096 ? 4096 : l);
     k->sv[k->sn] = (char *)memcpy(k->sb + k->sbn, piece, l); k->sl[k->sn++] = (int)l - 1; k->sbn += l;
