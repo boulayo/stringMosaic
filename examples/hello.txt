@@ -1,5 +1,5 @@
 # hello.txt - a first sets file: two names, a year that may be missing, with or without a separator
-[name] {anna, marco} capitalize
+[name] {anna, peter} capitalize
 [year] {1990, 2024}
 [candidate] cross(name, year?)
   sep {"", "-"}

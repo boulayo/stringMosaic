@@ -1,5 +1,5 @@
 /* units.c - the work cut into units of work by the program itself: one machine (or one process) composes the units FIRST .. LAST - 1 of a sets file, the others the rest.
- *   cc -I include src/stringmosaic.c examples/units.c -lm -lpthread -o units      (from the folder of the module)
+ *   cc -O2 -I include src/stringmosaic.c examples/units.c -lm -lpthread -o units      (from the folder of the module)
  *   ./units my_sets.txt                 the number of units and the two signatures of the file
  *   ./units my_sets.txt 0 10            the candidates of the units 0 .. 9, one per line
  * Every machine gives the same file and the same ram_budget: the module then takes the same choices and cuts the same units (the signatures are the same). */
