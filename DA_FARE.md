@@ -16,43 +16,8 @@ Per decidere basta rispondere con i codici.
 
 | voce | in breve | istruzioni | raccomando |
 |---|---|---|---|
-| **RG5** | in `matches`, `\u65e5` è quel carattere, e una sequenza sconosciuta è un errore | +5 | sì |
-| **RG6** | togliere `bytes`, la lunghezza in byte | −2 | no, tenerla |
 | **VL4** | la scheda grafica scorre da sola l'insieme più grande | +40 | decidi dopo la tua misura |
 | **VL5** | un lancio porta alla scheda più unità di lavoro | 0 (circa 20 righe nel programma) | decidi dopo la tua misura |
-
-### RG5 · Le sequenze con `\` dentro `matches`
-
-In ogni testo del linguaggio `\u65e5` è il carattere `日`, e una sequenza che non esiste, come `\q`, è un errore. Il modello di `matches` è letto da un altro pezzo di programma, che ha di suo `\d`,
-`\w`, `\s` e per il resto prende la lettera così com'è, senza dire niente. Con gli elementi `{perché, u6, 日本, casa, bcasab}`:
-
-| scritto | oggi | con la proposta |
-|---|---|---|
-| `matches "\u65e5"` | niente: cerca il testo `u65e5` | `日本` |
-| `matches "\bcasa\b"` | `bcasab`: cerca una `b` prima e una dopo | un errore: «unknown escape» |
-| `matches "\é"` | niente: legge solo il primo dei due byte di `é` | `perché` |
-
-Il secondo caso è il più insidioso: altrove `\b` vuol dire «confine di parola», e chi lo scrive qui ottiene candidate sbagliate senza un avviso.
-
-**La proposta:** le sequenze sono quelle di ogni testo, più `\d \w \s \D \W \S`; una lettera o una cifra che non è fra queste è un errore. **Che cosa si perde:** `\f` e `\v` (salto pagina e
-tabulazione verticale) e le cifre come `\0` si scrivono con `\u000c` o senza barra. **Raccomando: sì.** L'ho provata in una copia: 5 istruzioni in più, perché riusa la lettura dei testi. Delle prove di
-`matches`, `t_syntax` e `t_cond` ne cambia una sola, su `\0`.
-
-### RG6 · `bytes` serve?
-
-`len` conta i caratteri, `bytes` conta i byte che occupano. Per le parole senza accenti sono uguali; `é` occupa 2 byte, `♠` e `日` ne occupano 3. Con `[a] {perché, perche, così, cosi, K♠, 日本}`:
-
-| condizione | dà |
-|---|---|
-| `len = 6` | `perché perche` |
-| `bytes = 7` | `perché` |
-| `bytes = 6` | `perche 日本` |
-| `bytes != len` | `perché così K♠ 日本`: chi ha caratteri fuori dall'ASCII |
-
-Serve quando il limite è in byte e non in caratteri: una chiave AES da 32 byte, o bcrypt, che guarda solo i primi 72 byte.
-
-**Se ne può fare a meno?** Con le parole senza accenti sì: basta `len`. Con le altre non c'è un modo semplice di scrivere lo stesso, perché bisogna contare a parte i caratteri da 2, da 3 e da 4 byte.
-Toglierla farebbe risparmiare 2 istruzioni (misurate in una copia) e non renderebbe niente più veloce. **Raccomando di tenerla.**
 
 ### VL4 e VL5 · La scheda grafica aspetta la CPU
 
@@ -141,6 +106,7 @@ La regola è una: **`[nome] SORGENTE passo passo …`**, su quante righe si vuol
 | RG2 | in un pick, `in {…}` accetta anche elementi che il pool non ha: semplicemente non ci sono mai |
 | RG3 | `interleave` e `pad` prendono un testo tra virgolette o un insieme, come `insert` (sotto) |
 | RG4 | una condizione vale 1 o 0 anche dentro un `case` (sotto) |
+| RG5 | in `matches`, le sequenze con `\` sono quelle di ogni testo; una sconosciuta è un errore (sotto) |
 
 `extract` e `drop`, con le parole `cane` e `aiuola`:
 
@@ -193,6 +159,18 @@ quadre indicano sempre una cosa tua.
 | `pad(6, 0)` | un errore: un testo va tra virgolette | `casa00` |
 
 **RG4, l'esempio.** Con `[w] {a, bcd, ab}`, `w where case when len > 1 then like "a%" else 1 end = 1` dà `a ab`; prima era un errore, e si aggirava con `(like "a%") + 0`.
+
+**RG5, le sequenze con `\` in `matches`.** Dopo `\` vanno un segno (`\.` è un punto), una classe (`\d`, `\w`, `\s` e i contrari `\D`, `\W`, `\S`) o le sequenze di ogni testo (`\n`, `\r`, `\t`,
+`\u65e5`, `\u{65e5}`). Con gli elementi `{perché, u6, 日本, casa, bcasab}`:
+
+| scritto | dà | prima |
+|---|---|---|
+| `matches "\u65e5"` | `日本` | niente: cercava il testo `u65e5` |
+| `matches "\é"` | `perché` | niente: leggeva solo il primo dei due byte di `é` |
+| `matches "\bcasa\b"` | un errore: «wrong escape \b» | `bcasab`: `\b` era la lettera `b` |
+
+Il «confine di parola», che altrove si scrive `\b`, non c'è. Per trovare `casa` come parola intera si scrive `matches "(^|[^a-z])casa([^a-z]|$)"`. Nei file vecchi `convert_sets.py` toglie la barra dove
+non contava niente, così le candidate restano le stesse, e lo segnala.
 
 `convert_sets.py` riscrive da solo sia `[len]` sia le virgolette di `pad` e `interleave`: su 1458 file con queste parole gli esiti sono gli stessi che col ramo di prima.
 
@@ -250,7 +228,7 @@ tagliano anche sui pezzi mobili, quindi valgono i thread, la ripresa e più macc
 
 ### Il codice
 
-Dall'inizio delle due revisioni: **da 13 642 a 11 850 istruzioni (−13%), da 12 446 a 11 078 righe.** Questa seconda parte:
+Dall'inizio delle due revisioni: **da 13 642 a 11 854 istruzioni (−13%), da 12 446 a 11 084 righe.** Questa seconda parte:
 
 | voce | che cosa | istruzioni |
 |---|---|---|
@@ -261,11 +239,12 @@ Dall'inizio delle due revisioni: **da 13 642 a 11 850 istruzioni (−13%), da 12
 | **RG1** | `pieces`, `len` e `bytes` riservate; la forma `[nome](p)` | −3 |
 | **RG3, RG4** | insieme: una funzione sola per i segni di `change`, `insert`, `pad` e `interleave`, e tre controlli in meno nei `case` | −4 |
 | le liste scritte subito nella tabella (CO1) | | −9 |
+| **RG5** | `matches` legge le sequenze con la funzione degli altri testi | +4 |
 
 **TG4, che cosa ha cambiato.**
 - Le prove guardano quello che il modulo dà (candidate, conteggi, errori), non la sua struttura interna. Che bastino l'ho controllato con le mutazioni: si guasta apposta una riga del
   modulo e si guarda se una prova se ne accorge. Al primo giro ne
-  sfuggivano 7. Cinque mostravano prove mancanti, che ho aggiunto; due cadevano su controlli superflui, che ho tolto. Ora i guasti sono 296, e le prove li trovano tutti.
+  sfuggivano 7. Cinque mostravano prove mancanti, che ho aggiunto; due cadevano su controlli superflui, che ho tolto. Ora i guasti sono 298, e le prove li trovano tutti.
 - La **firma** di una ricerca salvata si calcola dal testo del file. Non contano i commenti, le righe vuote, gli a capo e gli spazi in fondo alle righe. Contano invece gli spazi in più **dentro** una
   riga, le parentesi superflue e le maiuscole: se li cambi, la ricerca riparte da capo. Gli spazi interni contano perché a volte cambiano il significato: `in {a-b}` è un elemento, `in {a - b}` un
   altro.
@@ -326,6 +305,8 @@ tempo è 0,048 s. Una prova nuova (`tests/alloc_check.c`) conta le richieste con
 - **Le funzioni con un solo risultato scritte direttamente nella candidata:** da 0,23 a 0,19 s su 3 milioni di candidate, per 13 istruzioni in più. Poco.
 - **Più thread per costruire gli insiemi:** la costruzione dura meno di 2 secondi, contro ricerche di ore.
 - **EF2, EF5 (il blocco unico), G1, G3, CD3, CD4, CD5, CD6:** poco guadagno per il lavoro o per il rischio.
+- **RG6, `bytes` resta.** `len` conta i caratteri, `bytes` i byte: `perché` ha `len` 6 e `bytes` 7. Serve quando il limite è in byte (una chiave da 32 byte, i 72 di bcrypt); toglierla farebbe
+  risparmiare 2 istruzioni, e con le lettere accentate non c'è un altro modo semplice di scrivere lo stesso.
 - **Restano nel linguaggio:** le funzioni piccole (`trim`, `pad`, `double`, `mirror`: circa 10 istruzioni l'una), SL8 (nomi senza distinzione fra maiuscole e minuscole), SL13 `tail`, SL14
   `directions both`, SL17 le partizioni (`classes` 53 istruzioni, `units` 61), SL18 le funzioni dei pick, SL20 la union letta a parti, SL21 `matches`, SL22 i numeri calcolati, SL23 la stima dei pick,
   SL24 `!`, SL25 `[@renders]`, SL26 `pattern`, SL27 `idx`, SL28 gli insiemi `…Ext`.
