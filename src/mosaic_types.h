@@ -33,7 +33,7 @@ typedef struct StepFns {               /* ONE step of the functions of a set: on
     int kw; long mn, mx, dist;         /* a function with an interval (LXK_*; 0: none), from mn to mx: the changes of remove, swap (at most at distance dist), change, insert, swapcase
                                           and replace (leet too: the table is in the step), the length of substring, left and right (negative: all but as many), the times of repeat,
                                           the places of rotate */
-    char *cset, *cref; int cdone;      /* change / insert: the characters (whole UTF-8 characters, no duplicates), or the name of the set they come from, read before the expansion (cdone) */
+    char *cset, *cref; int cdone;      /* change / insert: the characters (whole UTF-8 characters, no duplicates); cref: the name of the set they come from (also of pad / interleave), read before the expansion (cdone: its number, from 1) */
     const struct PartDef *part_def;    /* the classes / units of the set (set when they are read): substring then works on the PIECES (strings of the classes, parts between separators), not on the characters */
     AstUnit lx[LX_N]; struct NumX *lxn[LX_N]; int hasx, lxdone;   /* lx[k]: a number that is a calculation on the element (n NULL: the number in its field); lxn[k]: its compiled form; hasx: there is one. fx_resolve gives the numbers for one element */
     AstUnit *wu; int nwu; void *wx; int widx, wcol;   /* where(COND) and the where lines: the conditions (all must hold) and their compiled conjunction; widx: it uses idx (only as the first step: applied to the elements as they are listed);
@@ -55,7 +55,8 @@ typedef struct {
     char *wb; size_t wbc;              /* work buffer of the pipeline (kept between calls: no malloc per streamed line) */
     int *ib; size_t ibn;               /* work buffer of integers (the character bounds of an element): the same, for the functions that work on characters */
     unsigned char *kb; size_t kbn;     /* work buffer of the flags of the variants (which ones stay after only / where): kept between the steps and the lines */
-    int found; uint64_t bytes, blimit; int ovf;   /* (approximate) memory of the variants and its cap (0 = none); ovf = 1 if the cap was exceeded (exp_add returns -1) */
+    int *copies, ncopies, count;       /* count: the strings that come again are counted, copies[k] more times the string k (k < ncopies) */
+    uint64_t bytes, blimit; int ovf;   /* (approximate) memory of the variants and its cap (0 = none); ovf = 1 if the cap was exceeded (exp_add returns -1) */
     char *pq[16]; size_t pqc[16]; unsigned pqh[16]; int pqi, pqn;   /* exp_add_pf: the strings waiting to enter (a ring), with their hash: their slot of the table is prefetched meanwhile */
     int trace; char **tr_in; unsigned char *tr_k; int tr_cap;   /* trace (MosaicOptions.trace): for the variant i produced by a hash function, tr_in[i] = the string hashed, tr_k[i] = the hash (NULL/0 otherwise) */
     const char *const *cols; int npc;  /* the functions of a cross applied while it is composed: the pieces of its columns and how many are present (a where that reads them) */

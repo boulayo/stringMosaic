@@ -67,7 +67,7 @@ for body, want in (('[w] {ab, abc} rotate(2) only', ['ab', 'cab']), ('[w] {a, ab
 
 # ---- the errors
 ERR = [('[@renders]', 'rotate(x)\n', "unknown name 'x'"), ('[@renders]', 'rotate\n', "'rotate' takes its arguments in parentheses"),
-       ('[@renders]', 'pad\n', "'pad' takes its arguments in parentheses"), ('[@renders]', 'pad(3, ab)\n', 'exactly one character'),
+       ('[@renders]', 'pad\n', "'pad' takes its arguments in parentheses"), ('[@renders]', 'pad(3, "ab")\n', 'exactly one character'),
        ('[@renders]', 'interleave(2, "")\n', 'the text is empty'), ('[@renders]', 'interleave(" ")\n', "'interleave': wrong number of arguments"),
        ('[@renders]', 'capitalize(1)\n', "'capitalize' takes no arguments"), ('[@renders]', 'mirror(1)\n', "'mirror' takes no arguments"), ('[@renders]', 'foo\n', 'line 3, column 1: syntax error')]
 for sec in ('[@renders]',):                              # a function of the header that gives several strings: one message, with the function as it is written
@@ -79,7 +79,7 @@ for sec, body, frag in ERR:
     r = run(['--sets', w('s.txt', chain_text(sec, body)), '--count'])
     check('%s %s: a clear error' % (sec, body.strip()), r.returncode == 2 and frag in r.stderr and ('several strings' not in frag or 'column %d:' % HEAD[sec][1] in r.stderr), (r.returncode, r.stderr[-300:]))   # under the function
 # every number has its natural value (SL5): no error in a chain nor in a set
-for body, want in (('rotate(0)', ['ab']), ('pad(0, x)', ['ab']), ('left(0)', ['', 'ab']), ('repeat(1)', ['ab']), ('repeat(-1)', ['', 'ab']), ('interleave(0, -)', ['ab']), ('rotate(-3)', ['ab', 'ba'])):
+for body, want in (('rotate(0)', ['ab']), ('pad(0, "x")', ['ab']), ('left(0)', ['', 'ab']), ('repeat(1)', ['ab']), ('repeat(-1)', ['', 'ab']), ('interleave(0, "-")', ['ab']), ('rotate(-3)', ['ab', 'ba'])):
     r = run(['--sets', w('s.txt', '[a] {ab}\n[@renders]\n%s\n' % body), '--count']); check('[@renders]: %s is not an error' % body, r.returncode == 0, r.stderr[-300:])
     r, out = lst('[a] {ab} %s' % body); check('a set: %s' % body, r.returncode == 0 and out == want, (out, r.stderr[-300:]))
 for sec in ('[@renders]',):                              # the empty parentheses of a word that takes no arguments are the same as the word (as in the sets)

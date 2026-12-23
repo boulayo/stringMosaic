@@ -8,11 +8,11 @@ NC = sys.argv[1] if len(sys.argv) > 1 else '120'
 C = None                                      # any file of the module (the text is looked for in all of them)
 MUT = [
  # ---- the pool as a set: copies
- ('dup_not_recorded', C, "c->pm[e->idx] = 1; c->found = e->idx; return 0; }", "c->pm[e->idx] = 1; return 0; }"),
- ('dup_not_counted', C, "if (COPIES[i][k] < 1000000) COPIES[i][k]++;", "if (COPIES[i][k] < 0) COPIES[i][k]++;"),
+ ('dup_not_recorded', C, "if (c->count) exp_copy(c, e->idx, 1); return 0; }", "return 0; }"),
+ ('dup_not_counted', C, "c->copies[k] = c->copies[k] + n < 1000000 ? c->copies[k] + n : 1000000;", "c->copies[k] = n;"),
  # ('dup_line_forgotten' removed: the element lines are gone (L57), the elements of a list in braces are dup_header_forgotten)
- ('dup_header_forgotten', C, "if (!exp_add(t, H->inl[k])) set_dup(sx, cur, t->found);", "exp_add(t, H->inl[k]);"),
- ('copies_written_once', C, "rc = pe_pool_item(sx, D, SET[pj][e], 1 + (COPIES[pj] && e < NCOPIES[pj] ? COPIES[pj][e] : 0), HEADER_LINE[pj]);", "rc = pe_pool_item(sx, D, SET[pj][e], 1, HEADER_LINE[pj]);"),
+ ('dup_header_forgotten', C, "COPIES[i] = c->copies; NCOPIES[i] = c->ncopies; c->copies = NULL;", "COPIES[i] = NULL; NCOPIES[i] = 0;"),
+ ('copies_written_once', C, "rc = pe_pool_item(sx, D, SET[pj][e], 1 + set_copies(sx, pj, e), HEADER_LINE[pj]);", "rc = pe_pool_item(sx, D, SET[pj][e], 1, HEADER_LINE[pj]);"),
  ('copies_not_merged', C, "else { c += D->emul[t]; free(D->ext[e].name); }", "else { free(D->ext[e].name); }"),
  ('copies_not_in_the_type', C, "D->emul[t] = (unsigned char)(c > 127 ? 127 : c);", "D->emul[t] = 1;"),
  # ('copies_of_the_pool_lost' removed: the copies of a whole pool were always 1 and are gone from the code)

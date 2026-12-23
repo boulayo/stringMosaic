@@ -75,6 +75,11 @@ static void fx_filter(ExpCtx *c, const unsigned char *keep) {                  /
 /* THE FUNCTION OF A STEP ON ONE ELEMENT v (x: the step with its numbers for v): its results are added */
 static void fx_apply(MosaicCtx *sx, ExpCtx *c, const Step *s, const StepFns *x, const char *v, char **bb, size_t *bc) {
     int n = (int)strlen(v), nch, need = x->mn < 1 ? 1 : (int)x->mn, mx = (int)x->mx, *bnd; char *o;
+    if (x->one.op && x->cref) {                                                     /* pad, interleave with a set: a result for each of its elements */
+        MosaicRenderStep f = x->one; int j = x->cdone - 1;
+        for (int e = 0; e < NEL[j]; e++) { f.text = SET[j][e]; o = exp_buf(bb, bc, fn_maxlen(&f, (size_t)n) + 1); fn_apply(sx, &f, v, n, o); exp_add(c, o); }
+        return;
+    }
     if (x->one.op) {                                                                /* a function that gives one string (mosaic_onefn.h) */
         o = exp_buf(bb, bc, fn_maxlen(&x->one, (size_t)n) + 1); fn_apply(sx, &x->one, v, n, o);
         if (exp_add(c, o) == 1 && c->trace && x->one.op == MOSAIC_RS_HASH) exp_trace_put(c, c->n - 1, v, x->one.a);   /* the trace: which string the digest came from */

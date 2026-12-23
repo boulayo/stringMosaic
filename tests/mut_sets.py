@@ -167,7 +167,7 @@ MUT = [
  ('l30_list_of_values_not_read', 'mosaic_build.h', "    if (j != owner && file_use(sx, j)) return -2;\n", "", ['t_alt_stream', 't_pickset']),
  ('l30_no_memory_limit', 'mosaic_reader.h', "if (room && by > room) { char b[32];", "if (0) { char b[32];", ['t_alt_stream']),
  ('l30_memory_not_counted', 'mosaic_reader.h', "RAM_USED += by; free(SPATH[j]);", "free(SPATH[j]);", ['t_alt_stream']),
- ('l30_lines_twice_not_copies', 'mosaic_reader.h', "if (e && !exp_add(t, e)) set_dup(sx, j, t->found);", "if (e) exp_add(t, e);", ['t_pickset']),
+ ('l30_lines_twice_not_copies', 'mosaic_reader.h', "ExpCtx *t = set_table(); skip_bom(f);", "ExpCtx *t = set_table(); t->count = 0; skip_bom(f);", ['t_pickset']),
  # ---- E24: the sample of a file read part after part, spread over all of it (mosaic_stream.h: src_sample, file_lines), and its error in the error of the count
  ('e24_sample_of_the_first_lines', 'mosaic_stream.h', "long long lo = m > 1 ? strat_at(k, S->size, m, 0) : 0;", "long long lo = m > 1 ? k * len : 0;", ['t_count_filters']),
  ('e24_error_of_the_sample_lost', 'mosaic_stream.h', "S->vrel = S->vest && S->gen != SRC_PICKS && v > 0 ? (double)sqrtl(v) : 0;", "S->vrel = 0;", ['t_count_filters']),
@@ -220,9 +220,14 @@ MUT = [
  ('case_text_never_a_number', 'mosaic_bind.h', 'long long v = pe_num(w); if (v != LLONG_MIN) return v;', '', ['t_pickset']),
  ('case_text_with_an_order', 'mosaic_bind.h', 'if (op != OP_EQ && op != OP_NE) return bd_fail(B, opos, "the texts', 'if (0) return bd_fail(B, opos, "the texts', ['t_pickset', 't_bind']),
  # ---- pieces is a reserved word, and a component may have the name of a position
- ('pieces_a_component_wins', 'mosaic_bind.h', "B->lvl == LVL_PIECE || kw == LXK_PIECES) return -1;", "B->lvl == LVL_PIECE) return -1;", ['t_syntax']),
+ ('pieces_a_component_wins', 'mosaic_bind.h', "B->lvl == LVL_PIECE || (LX_WORDTAB[kw].flags & LW_RES)) return -1;", "B->lvl == LVL_PIECE) return -1;", ['t_syntax']),
  ('pieces_in_capitals_a_name', 'mosaic_bind.h', "if (!up || (LX_WORDTAB[k].flags & LW_RES)) return k;", "if (!up) return k;", ['t_syntax']),
- ('position_as_a_key', 'mosaic_bind.h', "at = bd_ctxvar(kw) >= 0 ? -1 : pe_find_attr(B->D, w), sp = bd_sprop(kw);", "at = pe_find_attr(B->D, w), sp = bd_sprop(kw);", ['t_syntax']),
+ ('position_as_a_key', 'mosaic_bind.h', "at = bd_ctxvar(kw) >= 0 || sp >= 0 ? -1 : pe_find_attr(B->D, w);", "at = pe_find_attr(B->D, w);", ['t_syntax']),
+ ('brackets_in_a_pair_a_word', 'mosaic_bind.h', "n->kind == AK_QNAME || n->kind == AK_QCALL ? 0 : bd_kw", "n->kind == AK_QNAME ? 0 : bd_kw", ['t_syntax']),
+ # ---- pad and interleave with a set, one string for each of its elements (mosaic_build.h: fx_set, mosaic_functions.h: fx_apply)
+ ('pad_set_the_first_only', 'mosaic_functions.h', "for (int e = 0; e < NEL[j]; e++) { f.text", "for (int e = 0; e < 1; e++) { f.text", ['t_syntax']),
+ ('pad_set_of_any_length', 'mosaic_build.h', "e < NEL[j] && op != MOSAIC_RS_INTERLEAVE; e++", "e < NEL[j] && !op; e++", ['t_syntax']),
+ ('interleave_set_of_characters', 'mosaic_build.h', "e < NEL[j] && op != MOSAIC_RS_INTERLEAVE; e++", "e < NEL[j]; e++", ['t_syntax']),
  ('case_text_summed', 'mosaic_bind.h', 'else if (a->bf & BF_CASETEXT) rc', 'else if (0) rc', ['t_pickset', 't_bind']),
 ]
 ARGS = {'t_list': ['1', '80'], 't_partitions': ['3', '60', 'quick']}

@@ -3,7 +3,7 @@ one for the ASCII words (tests/t_onefn.py; a host compares its renders with them
 import hashlib, re
 WORDS = ['abc', 'Hello', 'a1B2c3', 'x', 'Ab', 'élan', 'ñandú-Çé', 'ßa', '日本語']
 ASCII = [x for x in WORDS if x.isascii()]
-FUNCS = ['uppercase', 'lowercase', 'capitalize', 'swapcase', 'reverse', 'deaccent', 'trim', 'mirror', 'double', 'rotate(2)', 'rotate(-1)', 'rotate(5)', 'pad(6, 0)', 'pad(-6, "x")',
+FUNCS = ['uppercase', 'lowercase', 'capitalize', 'swapcase', 'reverse', 'deaccent', 'trim', 'mirror', 'double', 'rotate(2)', 'rotate(-1)', 'rotate(5)', 'pad(6, "0")', 'pad(-6, "x")',
          'interleave(2, "-")', 'repeat(2)', 'repeat(3)', 'replace({"a" => "4", "ab" => "<>", "é" => ""})', 'md5', 'sha1', 'sha256', 'sha512']
 def py(f, s):                                                          # the Python model (for the ASCII words)
     if f == 'uppercase': return s.upper()

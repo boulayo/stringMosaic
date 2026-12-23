@@ -12,8 +12,8 @@ static void *count_realloc(void *p, size_t n) { COUNT++; return realloc(p, n); }
 #include "../src/stringmosaic.c"
 
 static const char *const STEPS_[] = {               /* the functions and the conditions of an element, once for each way of working */
-    "uppercase", "lowercase only", "capitalize", "swapcase(1)", "reverse only", "trim", "double", "mirror", "repeat(2)", "rotate(1)", "left(2)", "right(-1) only", "left(len - 1) only", "pad(9, x)",
-    "interleave(1, x)", "insert(1, {x, y})", "remove(1)", "remove(len / 3) only", "swap(1)", "swap(1, 2)", "change(1, {x, y})", "change(1, {\xC3\xA0, \xC3\xA8})", "leet", "replace({a => 4, e => 33})",
+    "uppercase", "lowercase only", "capitalize", "swapcase(1)", "reverse only", "trim", "double", "mirror", "repeat(2)", "rotate(1)", "left(2)", "right(-1) only", "left(len - 1) only", "pad(9, \"x\")",
+    "interleave(1, \"x\")", "insert(1, {x, y})", "remove(1)", "remove(len / 3) only", "swap(1)", "swap(1, 2)", "change(1, {x, y})", "change(1, {\xC3\xA0, \xC3\xA8})", "leet", "replace({a => 4, e => 33})",
     "substring(2)", "substring(1, 3) where len <= 2 and like \"a%\"", "substring(1, 3) where count(in vowels) = 1", "sha256", "md5 only", "units(\"a\") drop(pos = 1)", "classes(V = in vowels) extract(in V) only",
     "drop(in vowels) only", "extract(count(in vowels) = 1)", "drop(count(in vowels) = len / 2) only", "where matches \"^[a-m]+$\"", "where matches \"^(\xC3\xA0|b)*c\"", "where count(in vowels) = 1", "where like \"%an%\" or len in {3, 5}",
     "where case when len > 5 then \"x\" else \"y\" end = \"x\"", NULL };

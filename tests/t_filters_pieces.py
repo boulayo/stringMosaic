@@ -216,7 +216,7 @@ c0 = count_of('[a] {x, y}\n[b] {z}\n\n[candidate] cross(a?, b)'); c1 = count_of(
 l1 = listed('[a] {x, y}\n[b] {z}\n[candidate] cross(a?, b)\n  where a != "x"\n')[0]; l2 = listed('[a] {x, y}\n[b] {z}\n[candidate] cross(a?, b)\n  where len >= 3 and count(in digits) = 0\n')[0]
 check('--count counts the candidates that pass a condition on pieces, and on the whole string: the number of the list, less than without them', c0 is not None and c1 == len(l1) and c1 < c0 and count_of('[a] {x, y}\n[b] {z}\n[candidate] cross(a?, b)\n  where len >= 3 and count(in digits) = 0\n') == len(l2) < c0, (c0, c1, l1, l2))
 # E20: a set written in parentheses in a chain of [@renders] is not a piece of the candidates (before, it entered them on its own)
-for name, text, want in (('[@renders]', '[a] {ab}\n[@renders]\npad(count(in ({a} union {b})) + 3, 0)\n', ['ab']), ('[@renders], in parentheses', '[a] {ab}\n[@renders]\npad(count(in ({a} uppercase)) + 3, 0)\n', ['ab'])):
+for name, text, want in (('[@renders]', '[a] {ab}\n[@renders]\npad(count(in ({a} union {b})) + 3, "0")\n', ['ab']), ('[@renders], in parentheses', '[a] {ab}\n[@renders]\npad(count(in ({a} uppercase)) + 3, "0")\n', ['ab'])):
     got, r = listed(text); c = count_of(text)
     check('E20: a set in parentheses in a chain of %s is not a piece' % name, got == want and c == len(want), (got, c, r.stderr[-300:]))
 # ---- the candidate with in NAME on the whole string: the set NAME is read (before, the list was empty: 'in' dropped everything and 'not in' kept everything)

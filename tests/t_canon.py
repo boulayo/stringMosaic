@@ -30,7 +30,7 @@ other('two spaces in an element of a condition', '[w] {"a b", "a  b"}\n  where i
 other('two spaces in a text in quotes', '[w] {"a b", "a  b"}\n  where in {"a b"}\n', '[w] {"a b", "a  b"}\n  where in {"a  b"}\n')
 other('a line of [@renders] with two functions, or two lines', W + '[@renders]\nuppercase\nreverse\n', W + '[@renders]\nuppercase reverse\n')
 other('a set switched off', W + '[v] {1, 2}\n[c] cross(w, w)\n', W + '[v] {1, 2}\n[c]! cross(w, w)\n')
-other('a character of pad is not a name', '[w] {x} pad(3, Y)\n', '[w] {x} pad(3, y)\n')
+other('a character of pad is not a name', '[w] {x} pad(3, "Y")\n', '[w] {x} pad(3, "y")\n')
 other('the letters of range are not names', '[w] {range(A, C)}\n', '[w] {range(a, c)}\n')
 other('an element with a space keeps its quotes (its own form)', '[w] {"a b"}\n', '[w] {"a  b"}\n')
 other('where(...) before the functions of the candidate is not a line (that holds after them)', '[a] {ab, x}\n[b] {c}\n[c] cross(a, b) where(like "a%") uppercase\n',

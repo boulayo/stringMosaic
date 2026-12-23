@@ -71,7 +71,7 @@ static int pk_uni_collect(MosaicCtx *sx, int u, char ***nm, int **cp, int *nn, i
                 continue;
             }
             if (!comp && has_transform(sx, j)) {
-                int *c0 = (int *)xmalloc(sizeof(int) * (size_t)(NEL[j] ? NEL[j] : 1)); for (int e = 0; e < NEL[j]; e++) c0[e] = 1 + (COPIES[j] && e < NCOPIES[j] ? COPIES[j][e] : 0);
+                int *c0 = (int *)xmalloc(sizeof(int) * (size_t)(NEL[j] ? NEL[j] : 1)); for (int e = 0; e < NEL[j]; e++) c0[e] = 1 + set_copies(sx, j, e);
                 char **v; int *c; int n = pk_variants(sx, j, SET[j], NEL[j], c0, &v, &c); free(c0);
                 for (int e = 0; e < n; e++) { pk_uni_add(cs, v[e], cs->nodup ? 1 : c[e], nm, cp, nn, h); free(v[e]); }
                 free(v); free(c); continue;
@@ -221,7 +221,7 @@ static int pk_pool(MosaicCtx *sx, int owner, int pj, PePool *D, int line, const 
         some |= nn > 0;
         hc_items_free(nm, nn); free(cp);
     } else if (!rc && cj < 0) {                                                                      /* a list (the functions of the pool are the spellings of its objects) */
-        for (int e = 0; e < NEL[pj] && !rc; e++) rc = pe_pool_item(sx, D, SET[pj][e], 1 + (COPIES[pj] && e < NCOPIES[pj] ? COPIES[pj][e] : 0), HEADER_LINE[pj]);
+        for (int e = 0; e < NEL[pj] && !rc; e++) rc = pe_pool_item(sx, D, SET[pj][e], 1 + set_copies(sx, pj, e), HEADER_LINE[pj]);
         some = NEL[pj] > 0;
     }
     if (!rc && !some) rc = hc_err(sx, line, "%s: '%s' has no elements", use, set_lbl(sx, pj));

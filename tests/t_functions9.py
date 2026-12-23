@@ -96,10 +96,10 @@ r, got = lst('[a] {mary, al} right(1, 3) only');  check('suffixes 1..3', sorted(
 r, got = lst('[a] {mary, al} left(1, 3)');        check('H5-u: prefixes 1..3 added to the element', got == ['mary', 'al', 'm', 'ma', 'mar', 'a'], got)
 r, got = lst('[a] {mary} right(len - 1) only left(2, 2) only'); check('start 2 rewritten with len', got == ['ar'], got)
 r, got = lst('[a] {abc} sha1');                       check('sha1 of abc', 'a9993e364706816aba3e25717850c26c9cd0d89d' in got and 'abc' in got, got)
-r, got = lst('[a] {7} pad(-5, 0) only');              check('pad on the left', got == ['00007'], got)
+r, got = lst('[a] {7} pad(-5, "0") only');              check('pad on the left', got == ['00007'], got)
 for name, txt, frag in (('the third argument of substring is gone: the error of too many arguments', '[a] {ab} substring(1, 2, 1)', "'substring': wrong number of arguments"),
                         ('interleave without a text', '[a] {ab} interleave(1, "")', 'the text is empty'),
-                        ('pad with two characters', '[a] {ab} pad(4, xy)', 'exactly one character'),
+                        ('pad with two characters', '[a] {ab} pad(4, "xy")', 'exactly one character'),
                         ('md5 with arguments', '[a] {ab} md5(1)', 'md5')):
     r, _ = lst(txt); check('error: ' + name, r.returncode != 0 and frag in r.stderr, r.stderr[-200:])
 print('functions 9: %d OK, %d FAIL' % (ok, bad)); sys.exit(1 if bad else 0)

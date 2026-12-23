@@ -80,7 +80,7 @@ err('file with two arguments', '[a] file(a.txt, b.txt)\n', "'file': wrong number
 same('range with step and the zeros written', '[a] range(01, 9, 4)\n', ['01', '05', '09'])
 # G4: the arguments of a call are read as the row of its word says, NAME = value in every call (the names of its row; the classes are all named)
 err('G4: a name that is not an argument of the word', '[a] {ab} rotate(step = 2)\n', 'line 1, column 17: syntax error')
-err('G4: a name of a word without names', '[a] {ab} pad(4, x, y = 1)\n', 'line 1, column 20: syntax error')
+err('G4: a name of a word without names', '[a] {ab} pad(4, "x", y = 1)\n', 'line 1, column 22: syntax error')
 err('G4: a class is NAME = condition', '[a] {ab} classes(V == in {a}) extract(count(in V) = 1)\n', 'line 1, column 18: syntax error')
 same('G4: a class with a hyphen and one in brackets', '[a] {ab, ba, bb} classes([v-a] = in {a}, [my v] = in {b}) extract(count(in [v-a]) = 1 and count(in [my v]) = 1) only\n', ['ab', 'ba'])
 # G9-m2 with G1: a set is written in one way wherever a set goes, and it reaches the end of what contains it (the ')' or ',' that closes it, the end of a where
@@ -307,10 +307,13 @@ for near in ('pos(y) = pos(x) + 1', 'pos(x) = pos(y) - 1', 'pos(y) - pos(x) = 1'
 same('L9: the same object, idx and len of an object', DK9 % 'count(a, b, a = b or idx(a) > idx(b) or len(a) != len(b)) = 0', ['AhAdKh', 'AhAdKd', 'AhAdQh', 'AhAdQd', 'AhKhKd', 'AhKhQh', 'AhKhQd',
      'AhKdQh', 'AhKdQd', 'AhQhQd', 'AdKhKd', 'AdKhQh', 'AdKhQd', 'AdKdQh', 'AdKdQd', 'AdQhQd', 'KhKdQh', 'KhKdQd', 'KhQhQd', 'KdQhQd'])
 same('L9: an object compared with a text', '[l] {A, B, C}\n[w] pick 2 from l\n  where count(x, y, pos(y) = pos(x) + 1 and x = "A") >= 1\n', ['AB', 'AC'])
-# ---- L60: in a pair NAME(x) is the column NAME of the object, also when NAME is a function (as for len)
-for col in ('count', 'sum', 'mod', 'abs', 'greatest', 'len'):
-    same('L60: a column called %s, %s(x) in a pair' % (col, col), '[%s] {A, K}\n[suit] {h, d}\n[w] pick 2 from cross(%s, suit)\n  where count(x, y, %s(x) = %s(y)) = 0\n' % (col, col, col, col),
+# ---- L60: in a pair NAME(x) is the column NAME of the object, also when NAME is a function; [NAME](x) with any name
+for col in ('count', 'sum', 'mod', 'abs', 'greatest', '[len]', '[bytes]', '[pos]', '[bad words]', '[count]'):
+    same('L60: a column called %s, %s(x) in a pair' % (col, col), '[%s] {A, K}\n[suit] {h, d}\n[w] pick 2 from cross(%s, suit)\n  where count(x, y, %s(x) = %s(y)) = 0\n' % (col.strip('[]'), col, col, col),
          ['AhKh', 'AhKd', 'AdKh', 'AdKd', 'KhAh', 'KhAd', 'KdAh', 'KdAd'])
+same('L60: len(x) and pos(x) are the words, [len](x) the column', '[len] {A, KK}\n[suit] {h, d}\n[w] pick 2 from cross(len, suit)\n  where count(x, y, len(x) = 3 and [len](y) = "A" and pos(y) = 2) = 1\n', ['KKhAh', 'KKhAd', 'KKdAh', 'KKdAd'])
+for cond, frag in (('count(x, y, [foo](x) = 1) = 0', "'foo' is not a column nor a position variable"), ('count(x, y, [suit](z) = 1) = 0', "inside a pair 'suit' needs the item it is about"), ('count([suit](x) = "h") = 1', 'syntax error')):
+    err('L60: ' + cond, DK9 % cond, frag)
 err('L60: count(x) in a pair without a column count', DK9 % 'count(x, y, count(x) = 1) >= 1', "'count' is not a column nor a position variable")
 same('L60: a function of the numbers on the properties of a pair', DK9 % 'count(x, y, abs(pos(x) - pos(y)) = 1 and value(x) = value(y)) = 0 and ascending(idx)',
      ['AhKhQh', 'AhKhQd', 'AhKdQh', 'AhKdQd', 'AdKhQh', 'AdKhQd', 'AdKdQh', 'AdKdQd'])
@@ -445,9 +448,9 @@ check('D2: two [@renders] sections add up', r.returncode == 0 and 'renders: raw,
 err('D2: a chain written twice in two sections', '[a] {x}\n[@renders]\nsha256\n[@renders]\nsha256\n', 'sets: line 5: [@renders]: the render \'sha256\' is written twice')
 err('D2: a section with no render', '[a] {x}\n[@renders]\n# nothing\n', 'sets: line 2: [@renders] enables no render')
 # A4: a text argument is read as an element of a list: ' " # inside a bare text are characters, quotes go around the whole text
-same("A4: interleave(1, don't), as {don't}", "[w] {ab} interleave(1, don't) only", ["adon'tb"])
-same('A4: interleave(1, a#b), as {a#b}', '[w] {ab} interleave(1, a#b) only', ['aa#bb'])
-same('A4: pad(4,#)', '[w] {ab} pad(4,#) only', ['ab##'])
+same("A4: interleave(1, a text), as {don't}", "[w] {ab} interleave(1, \"don't\") only", ["adon'tb"])
+same('A4: interleave(1, a text), as {a#b}', '[w] {ab} interleave(1, "a#b") only', ['aa#bb'])
+same('A4: pad(4,"#")', '[w] {ab} pad(4,"#") only', ['ab##'])
 same("A4: dates with a format with a quote inside", "[w] dates(2024-01-01, 2024-01-02, DD'MM)\n", ["01'01", "02'01"])
 err('A4: a text after the closing quote, as in a list', '[w] {ab} interleave(1, "a"b) only', 'line 1, column 27: syntax error')
 # I9: cross, permute, range and dates where a set goes, also without the parentheses around them
@@ -677,7 +680,7 @@ err('the messages write a set in parentheses as it is written', '[a] {x}\n[b] {k
 
 same('N10: [x] reverse reverse with lines below = the function twice', '[reverse] {zz}\n[x] {ab} reverse reverse\n\n[candidate] cross([reverse]?, x?)', ['', 'ab', 'ba', 'zz', 'zzab', 'zzba'])
 
-same('N10: a component named len: the bare word is the column (your names win)', '[len] {7, 12}\n[c] cross(len, {abc})\n  where len > 5\n', ['7abc', '12abc'])
+same('N10: a component named len: the bare word is the length, [len] the column', '[len] {7, 12}\n[c] cross(len, {abc})\n  where len > 4 and [len] > 5\n', ['12abc'])
 err('L48: N10: len(c), the name of the set, is no column', '[len] {7, 12}\n[c] cross(len, {abc})\n  where len(c) > 4\n', 'line 3, column 9: len(...) takes a column of the cross')
 # pieces, the number of pieces, is a reserved word: alone it is never a name; [pieces] is the set, in a cross and in a pick
 PIECES = '[pieces] {1, 2}\n[a] {x, y}\n[k] '
@@ -692,11 +695,35 @@ same('RG1: the last object of a pick, with a column called pieces', PIECES + 'pi
 same('RG1: in a pick in capitals too, with a column or an object called so', PIECES + 'pick 2 from cross(pieces, a) where count(pos = PIECES and a = "x") = 1 and count(a = "x") = 2\n', ['1x2x', '2x1x'])
 same('RG1: an object called PIECES', '[p] {PIECES, b}\n[k] pick 2 from p where count(pos = PIECES and in {b}) = 1\n', ['PIECESb'])
 same('RG1: a key is a column: [pieces]', PIECES + 'pick 2 from cross(pieces, a) where ascending([pieces], strict)\n', ['1x2x', '1x2y', '1y2x', '1y2y'])
+LEN = '[len] {1, 22}\n[a] {x, y}\n[k] '
+for wd in ('len', 'bytes', 'LEN'):
+    same('RG1: %s is the length, also with a component called so' % wd, LEN.replace('len', wd) + 'cross(%s, a) where %s = 2\n' % (wd, wd), ['1x', '1y'])
+    same('RG1: [%s] is the component' % wd, LEN.replace('len', wd) + 'cross(%s, a) where [%s] = 22 and %s = 3\n' % (wd, wd, wd), ['22x', '22y'])
+    same('RG1: %s and [%s] in a pick' % (wd, wd), LEN.replace('len', wd) + 'pick 2 from cross(%s, a) where count(%s = 2) = 1 and count([%s] = 22 and pos = 1) = 1 and count(a = "x") = 2\n' % (wd, wd, wd), ['22x1x'])
+same('RG1: len, an object called so', '[p] {len, b, cc}\n[k] pick 2 from p where count(len = 3) = 1 and ascending(len)\n', ['blen', 'cclen'])
+same('RG1: ascending([len]), the column', LEN + 'pick 2 from cross(len, a) where ascending([len], strict) and count(a = "x") = 2\n', ['1x22x'])
+same('the copies of a list stay through a condition and a union', '[a] {x, b, b, c} where not like "x"\n[u] a union {z}\n[k] pick 2 from u where ascending(idx)\n', ['bb', 'bc', 'bz', 'cz'])
+# ---- RG3: pad and interleave try the elements of a set, as change and insert; a text is in quotes
+for h, want in (('interleave(1, {-, +}) only', ['c-a-s-a', 'c+a+s+a']), ('interleave(1, s) only', ['c-a-s-a', 'c+a+s+a']), ('interleave(1, s)', ['casa', 'c-a-s-a', 'c+a+s+a']), ('interleave(1, "s") only', ['csasssa']),
+                ('interleave(2, {ab, "", è}) only', ['caabsa', 'casa', 'caèsa']), ('interleave(2, (s union {/})) only', ['ca-sa', 'ca+sa', 'ca/sa']), ('interleave(2, s where in {+}) only', ['ca+sa']), ('interleave(2, range(8, 10)) only', ['ca8sa', 'ca9sa', 'ca10sa']),
+                ('pad(6, {-, +}) only', ['casa--', 'casa++']), ('pad(-6, s) only', ['--casa', '++casa']), ('pad(6, "s") only', ['casass']), ('pad(len + 1, {è, 0}) only', ['casaè', 'casa0']), ('pad(3, s)', ['casa']), ('pad(6, s) where like "%+"', ['casa++'])):
+    same('RG3: ' + h, '[s] {-, +}\n[k] {casa} %s\n' % h, want)
+same('RG3: on a pick and on a cross', '[a] {a, b}\n[p] pick 2 from a interleave(1, {-, +}) only\n[k] cross(p, {1}) pad(5, {x, y}) only where like "a%"\n', ['a-b1x', 'a-b1y', 'a+b1x', 'a+b1y'])
+for h, frag in (('interleave(1, -)', 'syntax error'), ('pad(6, 0)', 'syntax error'), ('interleave(1, zz)', "interleave(..., zz) in 'k': 'zz' is not the name of a set"), ('pad(6, {ab})', "every element of '{ab}' must be ONE character"), ('pad(6, {})', "'{}' has no elements"),
+                ('pad(6, k)', "'k' contains itself"), ('interleave(1, "")', 'the text is empty'), ('pad(6, "ab")', 'CHAR must be exactly one character')):
+    err('RG3: ' + h, '[k] {casa} %s\n' % h, frag)
+err('RG3: a line of [@renders] gives one string', '[k] {casa}\n[@renders]\npad(6, {x, y})\n', 'gives several strings, and here a function gives one')
+# ---- RG4: a condition is 1 or 0 in a case too: its results, its subject and its values
+W4 = '[w] {a, bcd, ab}\n[k] w where '
+for cond, want in (('case when len > 1 then like "a%" else 1 end = 1', ['a', 'ab']), ('case when len > 1 then not like "a%" end = 1', ['bcd']), ('case len > 1 when 1 then like "a%" else 5 end = 5', ['a']),
+                   ('case len when 1 then 7 when 3 then like "a%" or like "%d" end >= 1', ['a', 'bcd']), ('case len > 1 when like "a%" then 1 end = 1', ['ab']), ('case when like "a%" then len = 2 and like "%b" end = 1', ['ab'])):
+    same('RG4: ' + cond, W4 + cond + '\n', want)
 err('RG1: pieces is no key', PIECES + 'pick 2 from cross(pieces, a) where ascending(pieces)\n', "line 3, column 50: ascending(): 'pieces' is not a key")
 same('RG1: n is a name like any other', '[n] {1, 2}\n[a] {x, y}\n[k] pick 2 from cross(n, a) where count(n = 1) = 2\n', ['1x1y', '1y1x'])
 same('RG1: a component with the name of a position: the pool keeps its columns', '[pos] {1, 2}\n[s] {c, q}\n[k] pick 2 from cross(pos, s) where count(s = "c") = 2\n', ['1c2c', '2c1c'])
 same('RG1: its column in brackets, the position without', '[pos] {1, 2}\n[s] {c, q}\n[k] pick 2 from cross(pos, s) where count([pos] = 1 and pos = 2 and s = "c") = 1 and count(s = "c") = 2\n', ['2c1c'])
-same('N10: len(len) is the length of the column', '[len] {7, 12}\n[c] cross(len, {abc})\n  where len(len) > 1\n', ['12abc'])
+same('N10: len([len]) is the length of the column', '[len] {7, 12}\n[c] cross(len, {abc})\n  where len([len]) > 1\n', ['12abc'])
+err('N10: len has no text', '[len] {7, 12}\n[c] cross(len, {abc})\n  where len(len) > 1\n', 'line 3, column 9: len(...) takes a column of the cross')
 err("'sep' in the header: a set has one source", '[a] sep {-}\n', 'syntax error')
 # ---- A2: a calculation made only of numbers is the number, read with the header: the checks and the messages of the number written
 same('rotate(2 - 2) is rotate(0)', '[w] {ab} rotate(2 - 2) only\n', ['ab'])
@@ -854,8 +881,8 @@ place('the argument of a function of a condition', W2 + '[x] w where count(yy) >
 place('a class', '[w] {ab} classes(V = in {a}, N = not V)\n', 1, 'V)', "classes: 'V' is not a value")
 place('a numeric argument of a function', '[w] {ab} left(len - foo)\n', 1, 'foo', "unknown name 'foo'")
 place('the condition after at', W2 + '[c] cross(w, w)\n  sep {-} at pos = foo\n', 3, 'foo', "'foo' is not a value")
-place('a numeric argument in [@renders]', W2 + '[@renders]\n  pad(len + foo, x)\n', 3, 'foo', "[@renders]: unknown name 'foo'")
-place('a condition where a number goes in [@renders]', W2 + '[@renders]\n  sha256 pad(len > 1, x)\n', 3, '> 1', "[@renders]: a number is needed here, not a condition")
+place('a numeric argument in [@renders]', W2 + '[@renders]\n  pad(len + foo, "x")\n', 3, 'foo', "[@renders]: unknown name 'foo'")
+place('a condition where a number goes in [@renders]', W2 + '[@renders]\n  sha256 pad(len > 1, "x")\n', 3, '> 1', "[@renders]: a number is needed here, not a condition")
 place('L57: a line that is not a clause after a clause, with its spaces', W2 + '[c] cross(w, w)\n  sep {-}\n   hello\n', 4, 'hello', 'syntax error')
 # ---- B4b-6: a pick of empty objects is the empty text, as every other string of the picked objects
 same('B4b-6: a pick of the empty object', '[p] {"", ab}\n[h] pick 1 from p\n', ['', 'ab'])

@@ -70,11 +70,7 @@ static void hdr_install(MosaicCtx *sx, HdrCanon *H, int cur, int lineno, char *t
     if (H->tx) { TEXT_SPEC[cur] = H->tx; H->tx = NULL; }
     if (H->pk_from) { char pn[40]; pk_name(sx, cur, "pick", pn, sizeof pn); PICK_NAME[cur] = xstrdup(pn); }   /* 'pick SIZE from POOL': the pick is named like the set */
     HEADER_TEXT[cur] = text;
-    if (H->ngen || H->ninl) {
-        ExpCtx *t = set_open(sx, cur); for (int g = 0; g < H->ngen; g++) hc_gen_walk(&H->gen[g], hc_gen_add, t); exp_flush(t);                                                                 /* [pool] {A, B, B}: the elements written in the header (a repeated one is a copy) */
-        for (int k = 0; k < H->ninl; k++) if (!exp_add(t, H->inl[k])) set_dup(sx, cur, t->found);
-        set_close(sx, cur, t);
-    }
+    if (H->el) { set_close(sx, cur, H->el); H->el = NULL; }                                                /* the elements written in it, range, dates ([pool] {A, B, B}: a repeated one is a copy) */
     if (H->pk_from) { pk_register(sx, (PkSet){ cur, lineno, H->pk_repl, H->pk_from, H->pk_mask, H->sl, H->nsl }); H->pk_from = NULL; H->sl = NULL; H->nsl = 0; }
     hc_free(H);
 }
@@ -120,7 +116,7 @@ static void lw_uses(MosaicCtx *sx, LwUse *W, const AstNode *n, int as) {
         int in = 0;
         switch (n->kind) {
         case AK_HEADER: in = src ? as : 0; break;                                                      /* its source, not the names of its functions */
-        case AK_CALL: in = crs ? (as == 3 ? 2 : 1) : kw == LXK_FLOATING ? as : kw == LXK_DISTINCT || kw == LXK_CHANGE || kw == LXK_INSERT; break;
+        case AK_CALL: in = crs ? (as == 3 ? 2 : 1) : kw == LXK_FLOATING ? as : kw == LXK_DISTINCT || kw == LXK_CHANGE || kw == LXK_INSERT || kw == LXK_PAD || kw == LXK_INTERLEAVE; break;
         case AK_OPTQ: in = as; break;
         case AK_GROUP: in = 1; break;
         case AK_PICK: in = k != n->kid; break;
@@ -220,10 +216,10 @@ static int load_sets_default(MosaicCtx *sx) {
  * in it. 0, or -2 after the message */
 static int file_to_list(MosaicCtx *sx, int j) {
     FILE *f = text_fopen(SPATH[j]); if (!f) { mosaic_msg(sx, MSG_NOTEXT, path_shown(sx, SPATH[j])); ERR = 1; return -2; }
-    char *line = NULL; size_t cap = 0; ExpCtx *t = set_open(sx, j); skip_bom(f); uint64_t room = ram_room(sx); long long n = 0;
+    char *line = NULL; size_t cap = 0; ExpCtx *t = set_table(); skip_bom(f); uint64_t room = ram_room(sx); long long n = 0;
     while ((!room || t->bytes <= room) && (n = read_line(f, &line, &cap)) >= 0) {
         const char *e = file_line_elem(line);
-        if (e && !exp_add(t, e)) set_dup(sx, j, t->found);
+        if (e) exp_add(t, e);
     }
     uint64_t by = t->bytes; set_close(sx, j, t); free(line); fclose(f);
     if (n == -2) { mosaic_msg(sx, MSG_NOTEXT, path_shown(sx, SPATH[j])); ERR = 1; return -2; }          /* a NUL byte: no text file */
