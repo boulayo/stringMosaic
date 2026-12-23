@@ -8,8 +8,8 @@
  *   eoff   (offset, length) in blob of every string id.
  *   cnt    cnt[j * stride + n] = how many ways the floating sets j .. nfloating - 1 complete a candidate that has n pieces (without the tails).
  *   task   MOSAIC_DEV_TASK_WORDS words: [0] first global index of the task  [1] np  [2] separator id  [3] 1 = the first cell of the run  [4] r0 (first local
- *          index)  [5] n (indexes of the task)  [6 ..] the ids of the np pieces of the backbone. */
-#define MOSAIC_DEV_TASK_WORDS 20u
+ *          index)  [5] n (indexes of the task)  [6] run  [7] m  [8 ..] the ids of the np pieces of the backbone; the piece number run goes over m consecutive ids. */
+#define MOSAIC_DEV_TASK_WORDS 22u
 #define MOSAIC_DEV_MAX_PIECES 16u      /* pieces of a candidate (backbone + floating) */
 #define MOSAIC_DEV_BUF        64u      /* bytes of the buffer of a candidate */
 #define MOSAIC_DEV_META_HOST0 2u       /* the two words of meta left to the host */
@@ -33,7 +33,8 @@ static inline uint mosaic_dev_build(uint gid, __global const uint *tasks, uint n
     uint r = (gid - tk[0]) + tk[4];                                   /* local index in the task (r0 = where the task starts) */
     uint np = tk[1], sepid = tk[2], first = tk[3];
     uint ids[MOSAIC_DEV_MAX_PIECES];
-    for (uint i = 0; i < np; i++) ids[i] = tk[6u + i];
+    for (uint i = 0; i < np; i++) ids[i] = tk[8u + i];
+    ids[tk[6]] += r % tk[7]; r /= tk[7];                              /* the piece that goes over m ids */
     uint nfloating = meta[0], ntail = meta[1], stride = meta[6];
     uint ci = 0u;
     if (ntail > 1u) { ci = r % ntail; r /= ntail; }

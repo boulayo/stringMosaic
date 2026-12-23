@@ -232,6 +232,11 @@ MUT = [
  ('pad_set_of_any_length', 'mosaic_build.h', "e < NEL[j] && op != MOSAIC_RS_INTERLEAVE; e++", "e < NEL[j] && !op; e++", ['t_syntax']),
  ('interleave_set_of_characters', 'mosaic_build.h', "e < NEL[j] && op != MOSAIC_RS_INTERLEAVE; e++", "e < NEL[j]; e++", ['t_syntax']),
  ('case_text_summed', 'mosaic_bind.h', 'else if (a->bf & BF_CASETEXT) rc', 'else if (0) rc', ['t_pickset', 't_bind']),
+ # ---- the tasks of a device (mosaic_device.h: dv_walk, dv_slot; mosaic_device.cl: mosaic_dev_build)
+ ('task_run_from_the_first_element', 'mosaic_device.h', "w->ids[np] = id + (uint32_t)e0; w->run = np;", "w->ids[np] = id; w->run = np;", ['t_api']),
+ ('task_run_kept_on_an_empty_slot', 'mosaic_device.h', "if (t == w->big) { w->run = 0; w->m = 1; }", "", ['t_api']),
+ ('task_never_run', 'mosaic_device.h', "if (e1 - e0 > most)", "if (e1 - e0 > most && t < 0)", ['t_api']),
+ ('task_part_from_the_start', 'mosaic_device.h', "*id = id0 + a; stop", "*id = id0; stop", ['t_api']),
 ]
 ARGS = {'t_list': ['1', '80'], 't_partitions': ['3', '60', 'quick']}
 import mutlib

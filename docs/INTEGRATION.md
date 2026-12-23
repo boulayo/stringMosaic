@@ -285,6 +285,9 @@ words, `cnt` with `ncnt`), the `completions` of a task, `maxlen` and `stream_cap
 not (functions of the candidate, conditions beyond the length, limits of the kernel). `mosaic_device_source()` is the decoder in OpenCL C, which also compiles as
 CUDA C++ through a header that maps the OpenCL words: the program pastes it before its kernel, copies the tables as they are and writes the tasks with
 `mosaic_device_task`. `mosaic_device_unit` and `mosaic_device_stream` hand out the tasks of a unit, or of the pieces of a streamed set loaded on the device.
+A task fixes the pieces of all the sets but one, the largest of those that the unit of work leaves free, and the device goes over its elements by itself. With
+`cross(colours, numbers)`, 3 colours and 100000 numbers, there is one task for each colour and separator (more than one, when the numbers are cut into units of
+work): it names the colour, the first number (`ids[run]`) and how many numbers follow each other from there, and it has that many times `completions[np]` candidates.
 On the side of the composer, `mosaic_composer_hook` gives the prefixes of the candidates instead of the candidates, and `mosaic_compose_prefix` composes the
 candidates around the pieces of a task (to find again on the CPU a candidate that the device found, for `mosaic_explain`).
 
