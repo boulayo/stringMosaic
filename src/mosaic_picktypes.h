@@ -28,6 +28,7 @@ typedef struct {
     PeAttr at[PE_MAXA];
     int16_t av[PE_MAXT][PE_MAXA];                                                          /* av[type][attribute] = index of the value (-1: the object does not have that attribute) */
     char *tpl;                                                                             /* the template of the names of the items of a cross ({attribute}{attribute}) */
+    PkHash ix;                                                                             /* name -> item (pe_item_find) */
     char *name0[PE_MAXT];                                                                  /* the name of every item (owned by the pool) */
     int ntog, captog; char **tog; int next; struct { char *name; int mul; } ext[PE_MAXT];           /* the excluded names, and the items written one by one until the pool is built (mul: how many times = its copies) */
     int hasmul; long capacity; unsigned char emul[PE_MAXT];                                 /* an item written more than once is several copies: emul[t] = how many times type t can come out (at most 127); capacity = items that can come out in all */

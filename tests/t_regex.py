@@ -77,6 +77,9 @@ for name, p, frag in (('unclosed class', '[abc', BADRX), ('unclosed group', '(ab
 t0 = time.time(); long_s = 'a' * 5000
 r = lst(w('s.txt', '[a] {%s, ab, b} where(matches "^(a*)*b$")' % long_s))
 check('the pathological pattern (a*)*b on 5000 characters: linear time (< 10 s)', r.returncode == 0 and r.stdout.split('\n')[:-1] == ['ab', 'b'] and time.time() - t0 < 10, (r.returncode, r.stdout[:80], time.time() - t0))
+BITS = [''.join(rnd.choice('ab') for _ in range(rnd.randint(9, 24))) for _ in range(60)]; MANY = '^(a|b)*a(a|b){9}$'
+r = lst(w('s.txt', '[a] %s where(matches "%s")' % (lst_of(sorted(set(BITS))), MANY)))
+check('a pattern with too many states for a table (2^10)', r.returncode == 0 and r.stdout.split('\n')[:-1] == [x for x in sorted(set(BITS)) if re.search(MANY, x)], r.stderr[-200:])
 r = lst(w('s.txt', '[a] {a1, ab}\n[c] cross(a, {-})\n  where a matches "a\\1"\n'))
 check('a back-reference: the message has its place (line 3, the pattern, with the mark)', r.returncode == 2 and 'line 3, column 19: matches "a\\1": back-references are not supported\n    where a matches "a\\1"\n                    ^\n' in r.stderr, r.stderr[-300:])
 r = lst(w('s.txt', '[a] {a0, a1, b} where(matches "a\\0|[\\1]")'))

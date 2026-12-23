@@ -97,6 +97,7 @@ static int pe_finish_pool(MosaicCtx *sx, PePool *D, int lineno) {
         int16_t (*nav)[PE_MAXA] = xmalloc(sizeof(int16_t) * PE_MAXA * (size_t)(n > 0 ? n : 1)); unsigned char *nem = (unsigned char *)xcalloc((size_t)(n > 0 ? n : 1), 1);
         for (int t = 0; t < n; t++) { memcpy(nav[t], D->av[from[t]], sizeof D->av[0]); nem[t] = D->emul[from[t]]; }
         for (int t = 0; t < D->nt; t++) { free(D->name0[t]); D->name0[t] = NULL; }
+        pkh_free(&D->ix);
         for (int t = 0; t < n; t++) { D->name0[t] = nn[t]; memcpy(D->av[t], nav[t], sizeof D->av[0]); D->emul[t] = nem[t]; }
         D->nt = n; memset(&D->all, 0, sizeof D->all); for (int t = 0; t < n; t++) ts_add(&D->all, t);
         free(nn); free(from); free(nav); free(nem);

@@ -152,7 +152,7 @@ static void empty_warn(MosaicCtx *sx, int i, int emptied) {
     int cand = SETNAME[i][0] == '<' && int_in(sx->lw_ord, sx->nlw, i); const char *what = emptied ? "has no element left after its functions and conditions" : "has no elements";
     if (PARENT_COMPOSITE[i] || OFF[i]) { if (emptied) mosaic_msg(sx, "WARNING: set '%s' %s\n", SETNAME[i], what); return; }
     int req = REQUIRED[i] && !(i == STREAMSET && STREAM_OPT);                        /* (the streamed set: its '?' is STREAM_OPT) */
-    mosaic_msg(sx, "WARNING: set '%s' %s: %s\n", cand ? sx->lw_name : SETNAME[i], what, req ? "there is no candidate to try" : "it is as if the set were not there");
+    mosaic_msg(sx, "WARNING: %s '%s' %s: %s\n", cand && sx->nlw > 1 ? "a component of" : "set", cand ? sx->lw_name : SETNAME[i], what, req ? "there is no candidate to try" : "it is as if the set were not there");
 }
 /* like expand_one, but warns if the set is left WITHOUT elements: an empty required set leaves no candidate (before: just "0 candidates"), a set emptied by min/max, exclude,
  * only... is almost always a writing mistake in the condition */

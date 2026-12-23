@@ -28,7 +28,7 @@ static XN *pe_set_node(MosaicCtx *sx, int who) { XN *n = pe_new(sx, X_SET, T_B);
 /* the words of the language and the names of the user do not care about case, the elements (values, objects) do; a name or an element written like a word wins (a value 'N' stays
  * the value, not the count n) */
 /* the item of the pool with this name, -1 if none (the names of the items are distinct) */
-static int pe_item_find(const PePool *D, const char *w) { for (int t = 0; t < D->nt; t++) if (D->name0[t] && !strcmp(D->name0[t], w)) return t; return -1; }
+static int pe_item_find(const PePool *D0, const char *w) { PePool *D = (PePool *)D0; for (int t = D->ix.n; t < D->nt; t++) pkh_put(&D->ix, D->name0[t], t); return pkh_get(&D->ix, w); }      /* (its index: made at the first question, D->ix emptied when the names change) */
 static int pe_cmp_ll(const void *a, const void *b) { long long x = *(const long long *)a, y = *(const long long *)b; return x < y ? -1 : (x > y); }
 static int pe_u8len(const char *t) { return u8_clen((const unsigned char *)t, 4); }      /* bytes of the character at t, as everywhere else (u8_clen: 1 if it is not valid; 4 is safe, the terminating zero is not a continuation byte) */
 /* the text t matches the LIKE pattern p (see pe_text): % = any sequence of characters (also empty), _ = exactly one character (a whole UTF-8 character); everything else must be equal. Linear in the common cases */

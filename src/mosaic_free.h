@@ -50,7 +50,7 @@ static void rel_pick(PtrSet *s, PePick *E) {
 }
 static void rel_pool(PtrSet *s, PePool *D) {
     for (int a = 0; a < D->na; a++) for (int v = 0; v < D->at[a].nv; v++) rel_free(s, D->at[a].val[v]);
-    rel_free(s, D->tpl);
+    rel_free(s, D->tpl); pkh_free(&D->ix);
     for (int t = 0; t < D->nt; t++) rel_free(s, D->name0[t]);
     for (int g = 0; g < D->ntog; g++) rel_free(s, D->tog[g]);
     rel_free(s, D->tog);

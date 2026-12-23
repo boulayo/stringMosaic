@@ -11,6 +11,7 @@ What it changes:
   * after in, sep, tail a set made of more than one operand goes in parentheses; a name with a hyphen in brackets;
   * one number is exact: remove(2) is remove(0, 2), leet is leet(0, 1000); 'all' is a big number, and extract(count(in V) = all) is extract(in V);
   * a '"' attached to a letter is written \\";
+  * the labels of case are texts in quotes: then red ... end = red is then "red" ... end = "red";
   * in a pick a column compared by its place in the list (value >= 10) becomes value in {...}, sum(value) the sum of the places.
 What it cannot rewrite is reported on the standard error."""
 import re, sys
@@ -25,6 +26,7 @@ EDITS = {'remove': 1, 'swap': 1, 'change': 2, 'insert': 2, 'leet': 1, 'swapcase'
 NUMBERS = set('left right substring rotate pad interleave repeat remove swap change insert replace leet swapcase'.split())
 COMPUTED = re.compile(r'(?i)(?<![\w"])(len|bytes|count|case)\b')
 MANY = '1000'
+NOLABEL = {'true', 'false', 'pos', 'n', 'idx', 'len', 'bytes', 'seg', 'spos', 'sn', 'nseg'}      # after then and else: a number, not a label
 EVERY = re.compile(r'(?i)count\s*\(\s*(in\s+(?:\[[^\]\n]*\]|[\w\u0080-\U0010ffff#]+))\s*\)\s*=\s*all(?![\w#])')      # in extract and drop: every piece of a class
 TEXTUAL = re.compile(r'(?i)\bwhere\b.*\bcount\s*\(', re.S)      # after a pick in its header: a count of the pieces of the text, not of the objects
 
@@ -58,6 +60,7 @@ class Reader:
 
     def __init__(self, conv, t):
         self.c, self.t, self.p, self.cols = conv, t, 0, None
+        self.labels = 0
 
     def ws(self):
         m = TRIVIA.match(self.t, self.p); self.p = m.end(); return m[0]
@@ -267,15 +270,16 @@ class Reader:
         w = self.word()
         if not w or w in ('and', 'or', 'then', 'when', 'else', 'end', 'union', 'where', 'distinct'): raise Cannot(self.t[self.p:self.p + 30])
         if w == 'case':
-            o = self.take(4) + self.ws()
+            o = self.take(4) + self.ws(); labels = self.labels; self.labels = 0
             if self.word() != 'when': o += self.expr() + self.ws()
             while self.word() == 'when':
                 o += self.take(4) + self.ws() + self.expr() + self.ws()
                 if self.word() != 'then': raise Cannot('case')
-                o += self.take(4) + self.ws() + self.value() + self.ws()
-            if self.word() == 'else': o += self.take(4) + self.ws() + self.value() + self.ws()
+                o += self.take(4) + self.ws() + self.result() + self.ws()
+            if self.word() == 'else': o += self.take(4) + self.ws() + self.result() + self.ws()
             if self.word() != 'end': raise Cannot('case')
-            return ['x', o + self.take(3), None]
+            mine = self.labels; self.labels += labels
+            return ['x', o + self.take(3), ('labels', None) if mine else None]
         if self.after(len(w)) != '(' or w.isdigit():
             return ['x', self.take(len(w)), ('number' if w.isdigit() else 'name', w)]
         if w == 'range': return ['x', self.call(w), None]
@@ -302,6 +306,12 @@ class Reader:
         if self.odd(('name', o.strip().lower())): self.c.warn("'%s' as a number: the place in the list, now the number" % o.strip())
         return o
 
+    def result(self):
+        """after then and else: a label becomes a text in quotes"""
+        o = self.value(); w = o.strip()
+        if not NAME.fullmatch(w) or w[0].isdigit() or w.lower() in NOLABEL or w.lower() in (self.cols or {}): return o
+        self.labels += 1; return o.replace(w, '"%s"' % w.lower())
+
     def odd(self, x):
         """x is a column of the pick whose places are not its numbers"""
         if not self.cols or not x or x[0] != 'name' or x[1] not in self.cols: return 0
@@ -310,6 +320,10 @@ class Reader:
     def places(self, v):
         """in a pick: COLUMN < VALUE, by the place in the list, becomes COLUMN in {...}"""
         k = [i for i in range(len(v)) if v[i][0] != 's']
+        for a, op, b in zip(k, k[1:], k[2:]):                          # what is compared with a case with labels
+            if v[a][0] == 'x' and v[a][2] and v[a][2][0] == 'labels':
+                if v[op][2] == 'in': v[b][1] = v[b][1].lower()
+                elif v[b][2] and v[b][2][0] == 'name': v[b][1], v[b][2] = '"%s"' % v[b][2][1], None
         for j in range(len(k)):
             if self.odd(v[k[j]][2] if v[k[j]][0] == 'x' else None) and any(0 <= i < len(k) and v[k[i]][0] == 'o' and v[k[i]][1].strip() in '+-*/%^' for i in (j - 1, j + 1)):
                 self.c.warn("'%s' in a calculation: the place in the list, now the number" % v[k[j]][1])

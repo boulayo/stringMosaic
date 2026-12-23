@@ -22,7 +22,7 @@
 enum { RX_CHAR, RX_ANY, RX_CLASS, RX_SPLIT, RX_JMP, RX_BOL, RX_EOL, RX_MATCH };
 typedef struct { int op, a, b; } RxI;
 typedef struct { int neg, n; uint32_t (*r)[2]; } RxCls;
-typedef struct RxProg { RxI *code; int n; RxCls *cls; int ncls; int icase; } RxProg;
+typedef struct RxProg { RxI *code; int n; RxCls *cls; int ncls; int icase; unsigned char (*tab)[128], *fin, q0; } RxProg;     /* tab: the automaton as a table for ASCII text (rx_table; NULL: too many states), fin[q]: the text can end in q */
 
 enum { RN_CHAR, RN_ANY, RN_CLS, RN_CAT, RN_ALT, RN_STAR, RN_PLUS, RN_QUES, RN_REP, RN_BOL, RN_EOL, RN_EMPTY };
 typedef struct RxN { int t, a, m, n; struct RxN *x, *y; } RxN;
@@ -162,20 +162,7 @@ static void rx_gen(RxP *q, const RxN *n) {
         break;
     }
 }
-static void rx_free(RxProg *p) { if (!p) return; for (int i = 0; i < p->ncls; i++) free(p->cls[i].r); free(p->cls); free(p->code); free(p); }
-/* compiles the pattern pat. NULL = error (described in err) */
-static RxProg *rx_compile(const char *pat, char *err, size_t errn) {
-    RxProg *g = (RxProg *)xcalloc(1, sizeof *g);
-    RxP q; memset(&q, 0, sizeof q); q.err = err; q.errn = errn; q.prog = g; err[0] = 0;
-    if (!strncmp(pat, "(?i)", 4)) { g->icase = 1; pat += 4; }
-    q.p = (const unsigned char *)pat; q.e = q.p + strlen(pat);
-    RxN *root = rx_alt(&q);
-    if (!q.bad && q.p < q.e) rx_fail(&q, RX_BAD);
-    if (!q.bad) { rx_gen(&q, root); rx_emit(&q, RX_MATCH, 0, 0); }
-    rx_nfree(root);
-    if (q.bad) { rx_free(g); return NULL; }
-    return g;
-}
+static void rx_free(RxProg *p) { if (!p) return; for (int i = 0; i < p->ncls; i++) free(p->cls[i].r); free(p->cls); free(p->code); free(p->tab); free(p->fin); free(p); }
 static inline uint32_t rx_fold(uint32_t c) { return (c >= 'A' && c <= 'Z') ? c + 32 : c; }
 static int rx_class_has(const RxProg *g, const RxCls *c, uint32_t ch) {
     int in = 0;
@@ -195,13 +182,54 @@ static void rx_add(const RxProg *g, int *list, int *nl, int *mark, int gen, int 
         case RX_JMP: stk[sp++] = i->a; break;
         case RX_SPLIT: stk[sp++] = i->b; stk[sp++] = i->a; break;
         case RX_BOL: if (at_start) stk[sp++] = pc + 1; break;
-        case RX_EOL: if (at_end) stk[sp++] = pc + 1; break;
+        case RX_EOL: if (at_end < 0) list[(*nl)++] = pc; else if (at_end) stk[sp++] = pc + 1; break;     /* (-1: it is not known yet, rx_table) */
         default: list[(*nl)++] = pc; break;
         }
     }
 }
+static int rx_takes(const RxProg *g, const RxI *i, uint32_t ch) { return i->op == RX_ANY || (i->op == RX_CLASS ? rx_class_has(g, &g->cls[i->a], ch) : i->op == RX_CHAR && (g->icase ? rx_fold(ch) == rx_fold((uint32_t)i->a) : ch == (uint32_t)i->a)); }
+/* THE TABLE: a state is the set of the instructions where the automaton can be after some text (every position is also a start: the search is anywhere); state 0 = found */
+enum { RX_STATES = 255 };
+static void rx_table(RxProg *g) {
+    int n = g->n, ns = 2, gen = 0, *mark = (int *)xcalloc((size_t)(5 * n + 8), sizeof(int)), *l = mark + n, *stk = l + n + 2, nl = 0;
+    unsigned char *in = (unsigned char *)xcalloc((size_t)(RX_STATES + 1) * (size_t)n, 1);                                /* in[q * n + pc]: pc is in the state q */
+    g->tab = (unsigned char (*)[128])xcalloc(RX_STATES, 128); g->fin = (unsigned char *)xcalloc(RX_STATES, 1);
+    rx_add(g, l, &nl, mark, ++gen, 0, 1, -1, stk); g->q0 = 1; for (int k = 0; k < nl; k++) { in[n + l[k]] = 1; if (g->code[l[k]].op == RX_MATCH) g->q0 = 0; }
+    for (int q = 1; q < ns && ns < RX_STATES; q++) {
+        nl = 0; gen++; for (int pc = 0; pc < n; pc++) if (in[q * n + pc]) rx_add(g, l, &nl, mark, gen, pc, 0, 1, stk);      /* the text ends here */
+        for (int k = 0; k < nl; k++) g->fin[q] |= g->code[l[k]].op == RX_MATCH;
+        for (int ch = 0; ch < 128; ch++) {
+            unsigned char *to = in + ns * n; int z = 1, found = 0; nl = 0; gen++; memset(to, 0, (size_t)n);
+            for (int pc = 0; pc < n; pc++) if (in[q * n + pc] && rx_takes(g, &g->code[pc], (uint32_t)ch)) rx_add(g, l, &nl, mark, gen, pc + 1, 0, -1, stk);
+            rx_add(g, l, &nl, mark, gen, 0, 0, -1, stk);
+            for (int k = 0; k < nl; k++) { to[l[k]] = 1; found |= g->code[l[k]].op == RX_MATCH; }
+            if (!found) { while (memcmp(in + z * n, to, (size_t)n)) z++; ns += z == ns; } else z = 0;
+            g->tab[q][ch] = (unsigned char)z; if (ns == RX_STATES) break;
+        }
+    }
+    if (ns == RX_STATES) { free(g->tab); g->tab = NULL; }
+    free(in); free(mark);
+}
+/* compiles the pattern pat. NULL = error (described in err) */
+static RxProg *rx_compile(const char *pat, char *err, size_t errn) {
+    RxProg *g = (RxProg *)xcalloc(1, sizeof *g);
+    RxP q; memset(&q, 0, sizeof q); q.err = err; q.errn = errn; q.prog = g; err[0] = 0;
+    if (!strncmp(pat, "(?i)", 4)) { g->icase = 1; pat += 4; }
+    q.p = (const unsigned char *)pat; q.e = q.p + strlen(pat);
+    RxN *root = rx_alt(&q);
+    if (!q.bad && q.p < q.e) rx_fail(&q, RX_BAD);
+    if (!q.bad) { rx_gen(&q, root); rx_emit(&q, RX_MATCH, 0, 0); }
+    rx_nfree(root);
+    if (q.bad) { rx_free(g); return NULL; }
+    rx_table(g); return g;
+}
 /* 1 if the pattern occurs anywhere in s */
 static int rx_search(const RxProg *g, const char *s) {
+    if (g->tab) {
+        unsigned q = g->q0; const unsigned char *c = (const unsigned char *)s;
+        for (; q && *c && *c < 128; c++) q = g->tab[q][*c];
+        if (!q || !*c) return !q || g->fin[q];
+    }
     int n = g->n; int small = n <= 1024;
     int sbuf[5 * 1024 + 16]; int *buf = small ? sbuf : (int *)malloc(sizeof(int) * (size_t)(5 * n + 16)); if (!buf) oom();
     int *cl = buf, *nlst = buf + n, *mark = buf + 2 * n, *stk = buf + 3 * n + 4;               /* stk: up to 2 entries per instruction */ int ncl = 0, nnl = 0, gen = 0, res = 0;
@@ -218,11 +246,7 @@ static int rx_search(const RxProg *g, const char *s) {
             const RxI *i = &g->code[cl[k]];
             if (i->op == RX_MATCH) { res = 1; goto done; }
             if (at_end) continue;
-            int ok = 0;
-            if (i->op == RX_CHAR) ok = g->icase ? rx_fold(ch) == rx_fold((uint32_t)i->a) : ch == (uint32_t)i->a;
-            else if (i->op == RX_ANY) ok = 1;
-            else if (i->op == RX_CLASS) ok = rx_class_has(g, &g->cls[i->a], ch);
-            if (ok) rx_add(g, nlst, &nnl, mark, gen, cl[k] + 1, 0, next_end, stk);
+            if (rx_takes(g, i, ch)) rx_add(g, nlst, &nnl, mark, gen, cl[k] + 1, 0, next_end, stk);
         }
         if (at_end) break;
         { int *t = cl; cl = nlst; nlst = t; ncl = nnl; }

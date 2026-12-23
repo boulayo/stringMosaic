@@ -81,13 +81,13 @@ case(where('matches "a{3,1}"'), ('where', 'matches "a{3,1}"', 'err', ('matches "
 case(where('len > 1 and matches "(a)\\1"'), ('where', 'len > 1 and matches "(a)\\1"', 'err', ('matches "(a)\\1": back-references are not supported', '"', 2)))     # E13
 case(where('count(*) > 1'), ('where', 'count(*) > 1', S))
 case(WORDS + '[x] w uppercase where(idx <= 1)\n', ('where', 'idx <= 1', 'err', ('the condition can use only the text properties and predicates', 'idx', 2)))
-case(where('case when len > 2 then red else blue end = red'), ('where', 'case when len > 2 then red else blue end = red', S))
-case(where('case when len > 2 then red else blue end = green'),
-     ('where', 'case when len > 2 then red else blue end = green', 'err', ("'green' is not a label of this case", 'green', 2)))
-case(where('case when len > 2 then red else blue end + 1 > 0'),
-     ('where', 'case when len > 2 then red else blue end + 1 > 0', 'err', ('a label (the result of case) is a name, not a number', '+', 2)))
-case(where('case when len > 2 then red else blue end > red'),
-     ('where', 'case when len > 2 then red else blue end > red', 'err', ('a label (the result of case) can only be compared with = or !=', '> red', 2)))
+case(where('case when len > 2 then "red" else "blue" end = "red"'), ('where', 'case when len > 2 then "red" else "blue" end = "red"', S))
+case(where('case when len > 2 then "red" else "blue" end = "green"'),
+     ('where', 'case when len > 2 then "red" else "blue" end = "green"', S))
+case(where('case when len > 2 then "red" else "blue" end + 1 > 0'),
+     ('where', 'case when len > 2 then "red" else "blue" end + 1 > 0', 'err', ('a case that gives texts cannot enter a calculation', '+', 2)))
+case(where('case when len > 2 then "red" else "blue" end > "red"'),
+     ('where', 'case when len > 2 then "red" else "blue" end > "red"', 'err', ('the texts of a case can only be compared with = or !=', '> "red"', 2)))
 # the lines of a cross: the columns
 CROSS = '[first] {ab, cd}\n[second] {1990, 2024}\n[c] cross(first, second)\n'
 USE = '[top] cross(c, {.})\n'                                    # (a cross that another set uses: a set, its lines are those of a cross, not of the candidate)
@@ -111,8 +111,8 @@ for cond in ['count(suit = "h") >= 1', 'count(distinct value) = 2', 'count(disti
              'ascending(value, segment)', 'ascending(idx, where suit = "h")', 'count(a, b, pos(b) = pos(a) + 1 and value(a) = value(b)) = 0', 'count(x, y, suit(x) != suit(y) and pos(x) < pos(y)) >= 1',
              'count(a, b, pos(b) = pos(a) + 1 and a = b) = 0', 'n = 3', 'count(in {Ah, Kh}) >= 1', 'count(in {"Ah"}) = 0', 'count(in {Ah, Ks}) <= 1', 'count(value in {A, K}) = 2',
              'count(value = "A") >= 1', 'count(value >= "K") >= 1', 'count(len = 2) = 3', 'count(count(in vowels) = 0) = 3',
-             'count(distinct case suit when "h" then red else black end) = 2', 'count(case suit when "h" then red else black end = red) >= 1',
-             'count(case when value in {A, K} then high else low end in {high}) >= 1', 'count(case value when "A" then 1 when {K, Q} then 2 end = 2) >= 1',
+             'count(distinct case suit when "h" then "red" else "black" end) = 2', 'count(case suit when "h" then "red" else "black" end = "red") >= 1',
+             'count(case when value in {A, K} then "high" else "low" end in {high}) >= 1', 'count(case value when "A" then 1 when {K, Q} then 2 end = 2) >= 1',
              'count(not (suit = "h")) >= 1 or count(value = "A") = 0', 'COUNT(SUIT = "h") >= 1', 'count(*) > 0', 'count(value = 7) > 0', 'count(value = suit) > 0', 'n > 3 or in {AhKhQh}']:
     case(pick('where ' + cond), ('pick_where', cond, S))
 # a where line of a pick: the parts about the whole string, per
@@ -130,7 +130,7 @@ case(pick('where count(value = "A") > len'), ('pick_where', 'count(value = "A") 
 # the errors of the functions: the table and its messages
 for cond, msg, tok in [('count(len) >= 1', "count(): 'len' is a number, not a condition", 'len'), ('count(idx) >= 1', 'count(): a condition on the item is expected', 'idx'),
                        ('count(suit = "h", value = "A") > 0', 'count(): too many arguments', 'value'), 
-                       ('sum(case suit when "h" then red else black end) > 0', 'sum(): a case with labels gives names', 'case'),
+                       ('sum(case suit when "h" then "red" else "black" end) > 0', 'sum(): this case gives texts, not numbers', 'case'),
                        ('groups(value) > 0', 'groups(): an argument is missing', ')'), ('groups(value, 9) > 0', 'groups(): the size goes from 1 to 8', '9'),
                        ('groups(pos, 2) > 0', 'groups(): a column of the pool or a text property (len, bytes) is expected', 'pos'),
                        ('run(len, 2)', 'run(): the first argument must be an attribute', 'len'), ('run(value, 9)', 'run(): the length goes from 2 to 3', '9'),
@@ -151,9 +151,8 @@ for cond, msg, tok in [('count(len) >= 1', "count(): 'len' is a number, not a co
                        ('count(pos = 1) >= 1 and n > idx', "'idx' describes the position of a single item", 'idx'), ('count(in foo) > 0', "'foo' is not a column, a set or an object of the pool", 'foo'),
                        
                        ('count(a, b, a > b) > 0', 'an item can only be compared with = or !=', '>'), ('pairs(value) > 0', "unknown name 'pairs'", 'pairs'),
-                       ('count(case suit when "h" then red else black end = blue) >= 1', "'blue' is not a label of this case", 'blue'),
-                       ('count(distinct pos) = 1', 'count(distinct ...): the value cannot depend on the position of the object', 'pos'),
-                       ('count(in {Zz}) > 0', '"Zz" is not an item of pool', '{Zz}')]:
+                       ('count(case suit when "h" then "red" else "black" end = red) >= 1', 'a text in quotes or a number is expected after a case that gives texts', 'red)'),
+                       ('count(distinct pos) = 1', 'count(distinct ...): the value cannot depend on the position of the object', 'pos')]:
     tok = tok if tok else cond.split('(')[0]
     case(pick('where ' + cond), ('pick_where', cond, 'err', (msg, tok, 4)))
 case(pick('where count(suit = "h") >= 1', pool=NAMED), ('pick_where', 'count(suit = "h") >= 1', S))     # H1: a named cross has no columns
@@ -236,7 +235,7 @@ for cond in ['in vowels', 'not in digits', 'in (vowels union {xyz})']: case(wher
 case('[vowels] {ab}\n' + where('in vowels'), ('where', 'in vowels', S))                                                       # a declared set wins
 case(pick('where count(in uppercase) = 3', pool=PLAIN), ('pick_where', 'count(in uppercase) = 3', 'err', ('line 3, column 10: syntax error', 'uppercase', 3)))   # G6
 case(pick('where count(in digits) = 1', pool='[d] {range(0, 9)}\n[hand] pick 2 from d\n'), ('pick_where', 'count(in digits) = 1', S))     # G6: the objects of a pick, as a declared set
-case(pick('where count(in vowels) = 1', pool='[d] {a, b, e}\n[hand] pick 2 from d\n'), ('pick_where', 'count(in vowels) = 1', 'err', ('"i" (an element of the set) is not an item of pool', 'vowels', 3)))
+case(pick('where count(in vowels) = 1', pool='[d] {a, b, e}\n[hand] pick 2 from d\n'), ('pick_where', 'count(in vowels) = 1', S))
 case(pick('where count(a, b, pos(b) = pos(a) + 1 and a in (deck union {Ks}) and b in {Qh}) = 0', pool=PLAIN), ('pick_where', 'count(a, b, pos(b) = pos(a) + 1 and a in (deck union {Ks}) and b in {Qh}) = 0', S))
 case(where('in (vowels {xyz})', base='[w] {a}\n'), ('header', '[x] w where(in (vowels {xyz}))', 'err', ('syntax error', '{', 2)))   # I8, G9-m2: found when the header is read
 # RL9: the reserved words are never a name ([like] is the name); a function is the function only when '(' follows it (also after spaces), otherwise a name
@@ -254,8 +253,8 @@ case(pick('where count(pos, b, pos(b) = pos(pos) + 1 and value(b) = "A") = 0'), 
 # RL11: true and false are 1 and 0, also as the result of a case
 case(pick('where sum(case when value = "A" then true else false end) = 1'), ('pick_where', 'sum(case when value = "A" then true else false end) = 1', S))
 case(where('case when len > 2 then true else false end = 1'), ('where', 'case when len > 2 then true else false end = 1', S))
-case(where('case when len > 2 then red else true end = red'), ('where', 'case when len > 2 then red else true end = red', S))
-case(where('case when len > 2 then red else blue end = true'), ('where', 'case when len > 2 then red else blue end = true', 'err', ('a label is expected after the comparison', 'true', 2)))
+case(where('case when len > 2 then "red" else true end = "red"'), ('where', 'case when len > 2 then "red" else true end = "red"', S))
+case(where('case when len > 2 then "red" else "blue" end = true'), ('where', 'case when len > 2 then "red" else "blue" end = true', 'err', ('a text in quotes or a number is expected after a case that gives texts', 'true', 2)))
 # N2: after == a text is written in quotes, a bare word is a name: a column, or the error that says how to write the text (or the membership, for a set)
 case('[moon] {zz}\n' + CROSS + '  where first = "moon"\n' + USE, ('cross_where', 'first = "moon"', S))
 case('[moon] {zz}\n' + CROSS + '  where first = moon\n' + USE, ('cross_where', 'first = moon', 'err', ("'moon' is not a value", 'moon', 5)))
@@ -264,10 +263,10 @@ case(CROSS + '  where second = true\n' + USE, ('cross_where', 'second = true', S
 case(WORDS + '[candidate] cross(w)\n  where w = ab\n', ('filters', 'w = ab', 'err', ("'ab' is not a value", 'ab', 3)))
 case(CROSS + '  where first != second or second = 1990\n' + USE, ('cross_where', 'first != second or second = 1990', S))
 case(pick('where count(in {Ah} or not in {Ks}) >= 1'), ('pick_where', 'count(in {Ah} or not in {Ks}) >= 1', S))
-case(pick('where count(in {zz}) >= 1'), ('pick_where', 'count(in {zz}) >= 1', 'err', ('"zz" is not an item of pool', '{zz}', 4)))
+case(pick('where count(in {zz}) >= 1'), ('pick_where', 'count(in {zz}) >= 1', S))
 case(pick('where count(name = Ah) >= 1'), ('pick_where', 'count(name = Ah) >= 1', 'err', ("'name' is not a column, a set or an object of the pool", 'name', 4)))   # N3
 case(pick('where count(name = "x") = 1', pool='[name] {x, y}\n[suit] {h}\n[hand] pick 1 from cross(name, suit)\n'), ('pick_where', 'count(name = "x") = 1', S))   # N3: a column called name
-case(pick('where count(a, b, pos(b) = pos(a) + 1 and (a = b or a = "Ah")) = 0', pool=PLAIN), ('pick_where', 'count(a, b, pos(b) = pos(a) + 1 and (a = b or a = "Ah")) = 0', 'err', ('"Ah" is not an item of pool', '"Ah"', 3)))
+case(pick('where count(a, b, pos(b) = pos(a) + 1 and (a = b or a = "Ah")) = 0', pool=PLAIN), ('pick_where', 'count(a, b, pos(b) = pos(a) + 1 and (a = b or a = "Ah")) = 0', S))
 # U: the same rule in a pick: a value of a column and an object of the pool are texts in quotes; a bare word is a name; a value that is a number is also a number
 case(pick('where count(a, b, pos(b) = pos(a) + 1 and (a = b or a = "As")) = 0', pool=PLAIN), ('pick_where', 'count(a, b, pos(b) = pos(a) + 1 and (a = b or a = "As")) = 0', S))
 case(pick('where count(a, b, pos(b) = pos(a) + 1 and a = As) = 0', pool=PLAIN), ('pick_where', 'count(a, b, pos(b) = pos(a) + 1 and a = As) = 0', 'err', ("'As' is not a value", 'As', 3)))
