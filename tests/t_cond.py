@@ -35,7 +35,7 @@ for rule, f in CASES:
     check('a set in braces: ' + rule, r.returncode == 0 and listed(r) == picks(3, f), (r.returncode, r.stderr[-200:], len(listed(r)), len(picks(3, f))))
 r = run(pickfile('count(in ab) = 1', decl='[ab] {a, b}\n\n'), '--list', '10000'); check('a declared set cited by name', r.returncode == 0 and listed(r) == picks(3, CASES[0][1]), (r.returncode, r.stderr[-200:]))
 r = run(pickfile('count(in ab) >= 1 and count(in {e}) = 1', decl='[ab] {a, b}\n\n' if False else '[ab] {a, b}\n\n'), '--list', '10000'); check('declared set and a literal', listed(r) == picks(3, lambda s: sum(x in 'ab' for x in s) >= 1 and s.count('e') == 1), listed(r)[:3])
-r = run(pickfile('count(in {a, q}) = 1'), '--count'); check('an item that is not in the pool is an error', r.returncode == 2 and 'is not an item of pool' in r.stderr, r.stderr[-300:])
+r = run(pickfile('count(in {a, q}) = 1'), '--list', '10000'); check('an element that the pool does not have is never there', r.returncode == 0 and listed(r) == picks(3, lambda s: s.count('a') == 1), r.stderr[-300:])
 r = run(pickfile('count(in zz) = 1'), '--count'); check('an unknown name is an error', r.returncode == 2 and 'zz' in r.stderr, r.stderr[-300:])
 # with replacement
 r = run(pickfile('count(in {a}) = 2', repl='true', size=3), '--list', '10000'); check('with replacement', listed(r) == picks(3, lambda s: s.count('a') == 2, repl=True), listed(r)[:3])

@@ -73,7 +73,7 @@ typedef struct MosaicCtx {
     /* ---- the picks (mosaic_pickset.h and the engine) ---- */
     PkSet *pks; int npks, pkcap;                             /* the pick-sets of the file (mosaic_pickset.h) */
     void **pkw; int npkw;                                    /* pkw[set]: the conditions of a pick-set on the whole string it produces (StepFns) */
-    char **lab; int nlab;                                    /* the labels of case (bd_label) */
+    char **lab; int nlab;                                    /* the texts given by a case (bd_casetext) */
     char **pick_name;                                        /* per set: the elements of the set are produced by a pick ('pick N from POOL') (see pe_fill_sets in mosaic_pickengine.h) */
     PePool *pe_pools; int pe_npools;                         /* the pools (PE_MAXPOOLS): allocated at the first pool read (each one is big) */
     PePick pe_picks[PE_MAXPICKS]; int pe_npicks;

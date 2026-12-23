@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Usage: python3 tests/t_names.py <stringmosaic>
-# The names chosen by the user (sets, the columns of a cross, classes, the labels of case, the two items of a pair) do not distinguish upper and lower case, like the words of the
+# The names chosen by the user (sets, the columns of a cross, classes, the two items of a pair) do not distinguish upper and lower case, like the words of the
 # language (the rule of SQL): a name cited in another case finds its set (union, copy, in NAME, count(in NAME), cross, from, change), also with letters outside
 # ASCII, and [Names] with [names] is a set defined twice. The ELEMENTS keep their case: in {Abc}, like, value == "k" and the objects of a pool compare the strings as they are.
 import os, re, sys, subprocess, tempfile, codecs
@@ -51,15 +51,10 @@ same('a column in NAME, both in another case', '[Value] {A, K, Q}\n[Faces] {K, Q
 same('the two items of a pair in another case', '[v] {1, 2, 3}\n[h] pick 2 from v\n  where count(a, b, pos(b) = pos(a) + 1 and A in {1} and B in {2}) = 1\n', ['12'])
 error('the two items of a pair cannot have the same name in two cases', '[v] {1, 2, 3}\n[h] pick 2 from v\n  where count(a, A, pos(A) = pos(a) + 1 and a in {1}) = 1\n', ['must differ'])
 
-# ---- the classes and the labels of case
+# ---- the classes
 same('a class cited in another case: classes(V = ...) and count(in v)', '[s] {ab} classes(V = in {a, e, i, o, u}) substring(1, 1000) where(count(in v) = 1)', ['a', 'ab'])
 same('extract(count(in v) ...) with the class V', '[s] {aei} classes(V = in {a, e, i, o, u}) extract(count(in v) = 1) only', ['a', 'e', 'i'])
 error('a class defined twice in two cases', '[s] {ab} classes(V = in {a}, v = in {e}) substring(1, 1000) where(count(in V) = 1)', ['class defined twice'])
-REDS = [v + s for v in 'AK' for s in 'hd']
-same('a label of case compared in another case (Red, red, RED)', '[value] {A, K}\n[suit] {h, d, s}\n[hand] pick 2 from cross(value, suit)\n'
-     '  where count(case suit when "h" then Red when "d" then red else black end = RED) = 2\n', [a + b for a in REDS for b in REDS if a != b])
-same('labels in a list, in another case', '[value] {A, K}\n[suit] {h, d, s}\n[hand] pick 1 from cross(value, suit)\n'
-     '  where count(case suit when "h" then red else black end in {BLACK}) = 1\n', ['Ad', 'As', 'Kd', 'Ks'])
 
 # ---- names with letters outside ASCII
 same('in CITTÀ finds [Città]', '[Città] {rome}\n\n[w] {rome, milan} where(in CITTÀ)', ['rome'])

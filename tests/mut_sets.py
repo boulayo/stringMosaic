@@ -205,6 +205,23 @@ MUT = [
  ('lines_bounds_of_the_first_only', 'mosaic_compose.h', "if (v < lo[q]) lo[q] = v; if (v > hi[q]) hi[q] = v; }\n    }\n    comb_prune_arr", "if (!e) lo[q] = hi[q] = v; }\n    }\n    comb_prune_arr", ['t_list_stream', 't_filters_pieces']),
  ('lines_left_out_as_one', 'mosaic_compose.h', "continue; sz = k->sn; req = 1; }", "continue; sz = 1; req = 1; }", ['t_list_stream']),
  ('lines_measures_of_the_first', 'mosaic_compose.h', "(str ? k->smv[e * WB_MAX + q] :", "(str ? k->smv[q] :", ['t_list_stream', 't_filters_pieces']),
+ # ---- the conditions on the pieces are checked early also when the candidate has functions (mosaic_compose.h: mosaic_composer_new)
+ ('pieces_late_with_functions', 'mosaic_compose.h', "k->early = !(flags & MOSAIC_C_LATEPIECES) && !sx->cplan.cat;", "k->early = !(flags & MOSAIC_C_LATEPIECES) && !sx->cplan.cat && !sx->cfn;", ['t_filters_pieces']),
+ # ---- a union with a file whose parts another set uses too is built in memory (mosaic_reader.h: stream_bytes)
+ ('union_with_a_shared_part_streamed', 'mosaic_reader.h', "if (j >= 0 && set_user(sx, j, &s, 1)) return -1;", "if (0) return -1;", ['t_alt_stream']),
+ # ---- the warnings of the empty sets (mosaic_pickset.h: sep_take; mosaic_build.h: empty_warn)
+ ('sep_at_empty_warned', 'mosaic_pickset.h', "f[1] &= !*n && !s->cond.n;", "f[1] &= !*n;", ['t_syntax']),
+ ('empty_component_as_the_set', 'mosaic_build.h', 'cand && sx->nlw > 1 ? "a component of" : "set"', '"set"', ['t_syntax']),
+ # ---- matches as a table (mosaic_regex.h: rx_table, rx_search)
+ ('table_the_end_ignored', 'mosaic_regex.h', "if (!q || !*c) return !q || g->fin[q];", "if (!q || !*c) return !q;", ['t_regex']),
+ ('table_the_start_ignored', 'mosaic_regex.h', "unsigned q = g->q0;", "unsigned q = 1;", ['t_regex']),
+ ('table_no_new_start', 'mosaic_regex.h', "            rx_add(g, l, &nl, mark, gen, 0, 0, -1, stk);\n", "", ['t_regex']),
+ ('table_of_too_many_states_used', 'mosaic_regex.h', "if (ns == RX_STATES) { free(g->tab); g->tab = NULL; }", "", ['t_regex']),
+ # ---- the texts of case (mosaic_bind.h: bd_casetext)
+ ('case_text_in_any_case', 'mosaic_bind.h', 'if (!strcmp(sx->lab[i], w)) return', 'if (name_eq(sx->lab[i], w)) return', ['t_pickset']),
+ ('case_text_never_a_number', 'mosaic_bind.h', 'long long v = pe_num(w); if (v != LLONG_MIN) return v;', '', ['t_pickset']),
+ ('case_text_with_an_order', 'mosaic_bind.h', 'if (op != OP_EQ && op != OP_NE) return bd_fail(B, opos, "the texts', 'if (0) return bd_fail(B, opos, "the texts', ['t_pickset', 't_bind']),
+ ('case_text_summed', 'mosaic_bind.h', 'else if (a->bf & BF_CASETEXT) rc', 'else if (0) rc', ['t_pickset', 't_bind']),
 ]
 ARGS = {'t_list': ['1', '80'], 't_partitions': ['3', '60', 'quick']}
 import mutlib

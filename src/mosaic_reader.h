@@ -242,6 +242,7 @@ static long long stream_bytes(MosaicCtx *sx, int s, int up, int mem, int depth) 
     if (TEXT_SPEC[s]) return LLONG_MAX / 8;
     if (SPATH[s]) { if (mem) return file_to_list(sx, s); FILE *f = sys_fopen(SPATH[s], "rb"); long long z = 0; if (f) { MOSAIC_FSEEK(f, 0, SEEK_END); z = MOSAIC_FTELL(f); fclose(f); } return z; }
     long long n = -1;
+    for (int k = 0; k < cs->nit; k++) { int j = set_find(sx, cs->it[k].tok); if (j >= 0 && set_user(sx, j, &s, 1)) return -1; }      /* a part that another set uses too: the union is made in memory */
     for (int k = 0; k < cs->nit; k++) { long long z = stream_bytes(sx, set_find(sx, cs->it[k].tok), s, mem, depth + 1); if (z >= 0) n = (n < 0 ? 0 : n) + z; }
     return n;
 }

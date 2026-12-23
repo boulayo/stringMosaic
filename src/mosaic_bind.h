@@ -25,7 +25,7 @@
 /* ---------------------------------------------------------------------------------------------------- what a node means once bound */
 enum {
     BK_NONE,
-    BK_NUM,        /* a number (bv); a boolean (bt T_B); a label of case (BF_LABEL, bv its code) */
+    BK_NUM,        /* a number (bv); a boolean (bt T_B); a text given by a case (BF_CASETEXT, bv its code) */
     BK_CTX,        /* a position of an object: bv = CV_*, bw = whose */
     BK_SPROP,      /* len, bytes: bv = SP_*, bw = whose */
     BK_TEXT,       /* a column, a text: of a cross (bw = PE_COLW + k), or of a pool (bv = its attribute + 1, bw = whose) */
@@ -45,7 +45,7 @@ enum {
     BK_SKIP,       /* the node stands for its first child (distinct X) */
     BK_CLS         /* a class of the pieces (in V): bx = its condition, an XN */
 };
-#define BF_LABEL 1u       /* a label, or a case that gives labels */
+#define BF_CASETEXT 1u    /* a text after then / else, or a case that gives texts */
 #define BF_NEG 2u         /* != and not in: the result is negated */
 #define BF_IDX 4u         /* idx is inside */
 #define BF_CTX 8u         /* a position is inside (pos, n, ..., idx) */
@@ -53,7 +53,7 @@ enum {
 #define BF_N 32u          /* n is inside */
 #define BF_GAP 64u        /* a position at the joint of 'sep ... at' */
 #define BF_INFLAGS (BF_CTX | BF_POS | BF_N | BF_IDX)    /* what a node gets from its children */
-/* a resolved list: texts (s: the objects of a pool, or texts), codes (v: numbers, values + 1, labels), a declared set taken when the set of the condition is built (sref = the set
+/* a resolved list: texts (s: the objects of a pool, or texts), codes (v: numbers, values + 1, the texts of a case), a declared set taken when the set of the condition is built (sref = the set
  * + 1) */
 enum { BLM_TYPES, BLM_TEXTS, BLM_SREF, BLM_CODES };
 typedef struct { int mode, n, sref; char **s; long long *v; } BList;
@@ -191,10 +191,10 @@ static int bd_after(const BindCx *B, const AstNode *n) { int e = n->te; while (l
 static int bd_level(BindCx *B, int pos, int c) { const char *m = BD_LVMSG[c][B->lvl]; return m ? bd_fail(B, pos, "%s", m) : 0; }
 /* the text does not follow the grammar of the conditions, at pos (a list or a text alone is never a condition; a function with a form of its own written otherwise) */
 static int bd_syntax(BindCx *B, int pos) { return bd_fail(B, pos, LX_SYNTAX); }
-/* a label of case: its code (a label is a name: red = RED) */
-static long long bd_label(BindCx *B, const char *w) {
-    MosaicCtx *sx = B->sx;
-    for (int i = 0; i < sx->nlab; i++) if (name_eq(sx->lab[i], w)) return -1000000000000LL + i;
+/* a text that a case gives, or that is compared with one: the number it writes, or its code */
+static long long bd_casetext(BindCx *B, const char *w) {
+    MosaicCtx *sx = B->sx; long long v = pe_num(w); if (v != LLONG_MIN) return v;
+    for (int i = 0; i < sx->nlab; i++) if (!strcmp(sx->lab[i], w)) return -1000000000000LL + i;
     sx->lab = (char **)xrealloc(sx->lab, sizeof(char *) * (size_t)(sx->nlab + 1)); sx->lab[sx->nlab] = xstrdup(w); return -1000000000000LL + sx->nlab++;
 }
 /* A DECLARED SET j NAMED IN A CONDITION (written w, at pos) is worth its elements after its functions, taken when the set of the condition is built (set_cited): a set, or
@@ -252,14 +252,13 @@ static void bd_sort(BList *L, int uniq) {
     int k = 1; for (int i = 1; i < L->n; i++) if (L->v[i] != L->v[k - 1]) L->v[k++] = L->v[i];
     L->n = k;
 }
-/* THE NUMBERS of a list, for 'in' after a number: sorted, each once. 0, or -1 with the error */
-static int bd_codes(BindCx *B, const AstNode *L, BList **out) {
+/* THE NUMBERS of a list, for 'in' after a number, or (texts) the texts of a case: sorted, each once. 0, or -1 with the error */
+static int bd_codes(BindCx *B, const AstNode *L, int texts, BList **out) {
     BList *t = bd_texts(B, L, "in"), *c = t ? bd_list_new(B, BLM_CODES, t->n) : NULL;
-    for (int i = 0; c && i < t->n; i++) if ((c->v[c->n++] = pe_num(t->s[i])) == LLONG_MIN) return bd_fail(B, L->pos, "\"%.20s\" in the list is not a number", t->s[i]);
+    for (int i = 0; c && i < t->n; i++) if ((c->v[c->n++] = texts ? bd_casetext(B, t->s[i]) : pe_num(t->s[i])) == LLONG_MIN) return bd_fail(B, L->pos, "\"%.20s\" in the list is not a number", t->s[i]);
     if (!c) return -1;
     bd_sort(c, 1); *out = c; return 0;
 }
-static int bd_nentries(const AstNode *L) { int n = 0; for (const AstNode *e = L->kid; e; e = e->next) n++; return n; }
 
 /* ---------------------------------------------------------------------------------------------------- names */
 typedef struct { int kind, idx, nk; } BSym;
@@ -283,14 +282,11 @@ static int bd_items(BindCx *B, AstNode *n, BList *L, int who, int pos) {
     for (int i = 0; B->lvl == LVL_PIECE && i < L->n; i++) if (!L->s[i][0]) return bd_fail(B, pos, "an element of a set cannot be empty");
     n->bk = BK_ITEMS; n->bt = T_B; n->bw = who; n->bx = L; return 0;
 }
-/* the elements of the declared set j (written w) as a list of the object (who): texts, or (a pick) each an object of the pool */
+/* the elements of the declared set j (written w) as a list of the object (who): texts, or (a pick) objects of the pool (one that the pool does not have is never there) */
 static int bd_set_items(BindCx *B, int pos, const char *w, int j, AstNode *n, int who) {
     MosaicCtx *sx = B->sx; int later = bd_cite(B, pos, w, j); if (later < 0) return -1;
     BList *L = bd_list_new(B, later ? BLM_SREF : B->D->strmode ? BLM_TEXTS : BLM_TYPES, later ? 0 : NEL[j]); L->sref = j + 1;
-    for (int k = 0; k < NEL[j] && !later; k++) {
-        if (!B->D->strmode && pe_item_find(B->D, SET[j][k]) < 0) return bd_fail(B, pos, "\"%s\" (an element of the set) is not an item of pool '%s'", SET[j][k], B->D->label);
-        L->s[L->n++] = SET[j][k];
-    }
+    for (int k = 0; k < NEL[j] && !later; k++) L->s[L->n++] = SET[j][k];
     return bd_items(B, n, L, who, pos);
 }
 /* one object of the pool, or (in a text) one text: the object (who) is it (a name of an object keeps its case: AF_CASE) */
@@ -334,33 +330,19 @@ static int bd_bool(BindCx *B, AstNode *n, const char *what) { if (bd_expr(B, n))
 static int bd_list_items(BindCx *B, AstNode *L, int who) {
     BList *out = bd_texts(B, L, "set"); if (!out) return -1;
     if (!B->D->strmode) out->mode = BLM_TYPES;
-    if (!B->D->strmode) for (int i = 0; i < out->n; i++) if (pe_item_find(B->D, out->s[i]) < 0) return bd_fail(B, L->pos, "\"%s\" is not an item of pool '%s'", out->s[i], B->D->label);
     return bd_items(B, L, out, who, L->pos);
 }
 static const int BD_CMPOP[] = { [AO_EQ] = OP_EQ, [AO_NE] = OP_NE, [AO_LT] = OP_LT, [AO_LE] = OP_LE, [AO_GT] = OP_GT, [AO_GE] = OP_GE };
-/* the labels a case gives (its results and its else, also through a case inside them) */
-static int bd_case_gives(const AstNode *n, long long code) {
-    if (n->bk == BK_NUM) return (n->bf & BF_LABEL) && n->bv == code;
-    if (n->bk != BK_CASE) return 0;
-    for (const AstNode *k = n->kid; k; k = k->next) if ((k->kind == AK_WHEN && bd_case_gives(k->kid->next, code)) || (k->kind == AK_ELSE && bd_case_gives(k->kid, code))) return 1;
-    return 0;
-}
-/* a label after = / != or in a list: its code, with the error if no then / else of the case l gives it */
-static int bd_label_of(BindCx *B, const AstNode *l, AstNode *r, const char *where) {
-    if (r->kind != AK_NAME || isdigit((unsigned char)r->s[0]))
-        return bd_fail(B, r->pos, "a label is expected %s", where);
-    const char *w = bd_text(B, r); long long code = bd_label(B, w);
-    if (!bd_case_gives(l, code)) return bd_fail(B, r->pos, "'%s' is not a label of this case", w);
-    r->bk = BK_NUM; r->bt = T_N; r->bv = code; r->bf |= BF_LABEL; return 0;
-}
 static int bd_iscol(const AstNode *n) { return n->bk == BK_TEXT && n->bv > 0; }      /* a column of the pool */
-/* l OP r (l is bound), in n: a label and its labels; an object of a pair and an object, or the other one of the pair (= and != only); a column and a text (in alphabetical order),
+/* l OP r (l is bound), in n: a case that gives texts and a text or a number (= and != only); an object of a pair and an object, or the other one of the pair (= and != only); a column and a text (in alphabetical order),
  * or another column (pe_vcmp); otherwise two numbers */
 static int bd_compare(BindCx *B, AstNode *n, const AstNode *l, AstNode *r, int op, int opos) {
     n->bt = T_B; n->bv = op; bd_in(n, l);
-    if (l->bf & BF_LABEL) {
-        if (op != OP_EQ && op != OP_NE) return bd_fail(B, opos, "a label (the result of case) can only be compared with = or !=");
-        n->bk = BK_CMP; return bd_label_of(B, l, r, "after the comparison");
+    if (l->bf & BF_CASETEXT) {
+        if (op != OP_EQ && op != OP_NE) return bd_fail(B, opos, "the texts of a case can only be compared with = or !=");
+        if (r->kind != AK_TEXT && r->kind != AK_NUM) return bd_fail(B, r->pos, "a text in quotes or a number is expected after a case that gives texts");
+        n->bk = BK_CMP; if (r->kind == AK_NUM) return bd_expr(B, r);
+        r->bk = BK_NUM; r->bt = T_N; r->bv = bd_casetext(B, ast_entry(B->t, r)); return 0;
     }
     const char *w = r->kind == AK_TEXT ? ast_entry(B->t, r) : r->kind == AK_NAME || r->kind == AK_QNAME ? bd_text(B, r) : NULL; int kw = r->kind == AK_NAME ? bd_kw(B, w) : 0;
     if (l->bt == T_P) {
@@ -370,24 +352,23 @@ static int bd_compare(BindCx *B, AstNode *n, const AstNode *l, AstNode *r, int o
         if (!w) return bd_fail(B, r->pos, "an item name is expected after the comparison");
         for (int i = 0; i < 2 && (r->kind == AK_NAME || r->kind == AK_QNAME); i++) if (B->pv[i] && name_eq(B->pv[i], w)) { n->bk = BK_SAMEOBJ; n->bw = l->bw; n->bv = i + 1; return 0; }     /* a == b: the same object of the pool */
         if (r->kind == AK_NAME || r->kind == AK_QNAME) return bd_bare(B, r, w);
-        bd_one_item(B, n, w, l->bw);
-        return pe_item_find(B->D, w) >= 0 ? 0 : bd_fail(B, r->pos, "\"%s\" is not an item of pool '%s'", w, B->D->label);
+        bd_one_item(B, n, w, l->bw); return 0;
     }
     if (l->bt == T_S && r->kind == AK_TEXT) { n->bk = BK_SCMP; n->bx = (void *)w; return 0; }
     if (r->kind == AK_TEXT && pe_num(w) == LLONG_MIN) { n->bk = BK_NUM; n->bv = op == OP_NE; return 0; }      /* a number and a text that is no number: never equal, as a column that is none */
     if (w && r->kind != AK_TEXT && bd_lookup(B, w, kw).kind == SY_NONE) return bd_bare(B, r, w);
     if (bd_expr(B, r)) return -1;
-    if (r->bt == T_P || (r->bf & BF_LABEL)) return bd_fail(B, r->pos, "the comparison expects a number or a column on its right");
+    if (r->bt == T_P || (r->bf & BF_CASETEXT)) return bd_fail(B, r->pos, "the comparison expects a number or a column on its right");
     bd_in(n, r); n->bk = l->bt == T_S && r->bt == T_S ? BK_SCMP : BK_CMP; return 0;
 }
 BD_DEEP int bd_cmp(BindCx *B, AstNode *n) { return bd_expr(B, n->kid) ? -1 : bd_compare(B, n, n->kid, n->kid->next, BD_CMPOP[n->op], (int)(n->s - B->t->src)); }
-/* + - * / % ^: numbers (a boolean is 1 or 0), never a label */
+/* + - * / % ^: numbers (a boolean is 1 or 0), never the texts of a case */
 BD_DEEP int bd_arith(BindCx *B, AstNode *n) {
     static const int K[] = { [AO_ADD] = X_ADD, [AO_SUB] = X_SUB, [AO_MUL] = X_MUL, [AO_DIV] = X_DIV, [AO_MOD] = X_MOD, [AO_POW] = X_POW };
     AstNode *l = n->kid, *r = l->next; int opos = (int)(n->s - B->t->src);
     if (bd_expr(B, l) || bd_expr(B, r)) return -1;
     if (!bd_numeric(l) || !bd_numeric(r)) return bd_fail(B, opos, "arithmetic expects numbers");
-    if ((l->bf | r->bf) & BF_LABEL) return bd_fail(B, opos, "a label (the result of case) is a name, not a number: it cannot enter a calculation");
+    if ((l->bf | r->bf) & BF_CASETEXT) return bd_fail(B, opos, "a case that gives texts cannot enter a calculation");
     n->bk = BK_ARITH; n->bt = T_N; n->bv = K[n->op]; bd_in(n, l); bd_in(n, r);
     return 0;
 }
@@ -429,21 +410,10 @@ static int bd_set_codes(BindCx *B, AstNode *n, int pos, const char *w, int j) {
     for (int k = 0; k < NEL[j] && !later; k++) if ((L->v[L->n++] = pe_num(SET[j][k])) == LLONG_MIN) return bd_fail(B, pos, "'%s' (an element of the set %s) is not a number", SET[j][k], w);
     bd_sort(L, 1); n->bx = L; return 0;
 }
-/* l IN t (l is bound; NULL: the text of the object), in n: the object, the text or the value of a column is one of a set; a number is one of a list; a label one of its labels; the
+/* l IN t (l is bound; NULL: the text of the object), in n: the object, the text or the value of a column is one of a set; a number, or the text of a case, is one of a list; the
  * piece at the place of a number is in a class */
 static int bd_member_of(BindCx *B, AstNode *n, const AstNode *l, AstNode *t, int opos) {
     MosaicCtx *sx = B->sx; n->bt = T_B;
-    if (l && (l->bf & BF_LABEL)) {                                                                /* in {red, black} after a case with labels */
-        if (t->kind != AK_LIST) return bd_fail(B, t->pos, "'in' expects a list of labels");
-        BList *L = bd_list_new(B, BLM_CODES, bd_nentries(t));
-        for (AstNode *e = t->kid; e; e = e->next) {
-            int lab = e->kind == AK_BARE && e->n && !isdigit((unsigned char)e->s[0]); for (int i = 0; lab && i < e->n; i++) lab = name_ch(e->s[i]);
-            if (!lab) return bd_fail(B, e->pos, "a label is expected in the list");
-            AstNode w = *e; w.kind = AK_NAME; if (bd_label_of(B, l, &w, "in the list")) return -1;
-            L->v[L->n++] = w.bv;
-        }
-        bd_sort(L, 0); n->bk = BK_INL; n->bx = L; return 0;
-    }
     if (l) bd_in(n, l);
     if (!l || l->bt == T_S || l->bt == T_P) {
         const PePool *D = B->D; int col = l && bd_iscol(l); if (col) B->D = FXW_D;                /* (a value of a column of a pool is a text, not an object of the pool) */
@@ -452,7 +422,8 @@ static int bd_member_of(BindCx *B, AstNode *n, const AstNode *l, AstNode *t, int
     if (!bd_numeric(l)) return bd_fail(B, opos, "'in' expects a column or a number on its left");
     if ((t->kind == AK_NAME || t->kind == AK_QNAME) && bd_class(B, bd_text(B, t)) >= 0) { n->bk = BK_IN; return bd_in_set(B, t, 0); }     /* pos - 1 in V */
     n->bk = BK_INL;
-    BList *L; if (t->kind == AK_LIST || bd_is_range(t)) { if (bd_codes(B, t, &L)) return -1; n->bx = L; return 0; }              /* in {2, 5}, in range(A, B) */
+    BList *L; if (t->kind == AK_LIST || bd_is_range(t)) { if (bd_codes(B, t, l->bf & BF_CASETEXT, &L)) return -1; n->bx = L; return 0; }     /* in {2, 5}, in range(A, B) */
+    if (l->bf & BF_CASETEXT) return bd_fail(B, t->pos, "a list in braces is expected after a case that gives texts");
     AstNode *nm = t->kind == AK_GROUP && t->kid->kid && !t->kid->kid->next ? t->kid->kid : t;      /* len in (sizes) */
     if (nm->kind == AK_NAME || nm->kind == AK_QNAME) return bd_set_codes(B, n, nm->pos, bd_text(B, nm), hc_find_set(B->sx, bd_text(B, nm)));
     const char *w; int j = bd_hidden_set(B, t, &w);                                                 /* another set, as its name */
@@ -498,18 +469,15 @@ BD_DEEP int bd_pred(BindCx *B, AstNode *n) {
     pat[m] = 0;
     n->bk = BK_SPRED; n->bt = T_B; n->bv = like ? SQ_LIKE : SQ_MATCHES; n->bw = who; n->bx = pat; if (n->fl & AF_NOT) n->bf |= BF_NEG; return 0;
 }
-/* the result after then / else: a word that is not a column, a position or a property is a label; else a number */
+/* the result after then / else: a text in quotes, or a number */
 static int bd_case_result(BindCx *B, AstNode *r) {
-    if (r->kind == AK_NAME && !isdigit((unsigned char)r->s[0])) {                               /* (true and false are 1 and 0, never labels) */
-        const char *w = bd_text(B, r); int kw = bd_kw(B, w);
-        if (pe_find_attr(B->D, w) < 0 && bd_ctxvar(kw) < 0 && bd_sprop(kw) < 0) { r->bk = BK_NUM; r->bt = T_N; r->bv = bd_label(B, w); r->bf |= BF_LABEL; return 0; }
-    }
+    if (r->kind == AK_TEXT) { r->bk = BK_NUM; r->bt = T_N; r->bv = bd_casetext(B, ast_entry(B->t, r)); r->bf |= BF_CASETEXT; return 0; }
     if (bd_expr(B, r)) return -1;
     if (!bd_numeric(r) || ap_is_test(r) || r->kind == AK_NOT || (r->kind == AK_BIN && (r->op == AO_AND || r->op == AO_OR)))
-        return bd_fail(B, r->pos, "case: the result after 'then' / 'else' is a number, a numeric expression or a label");
+        return bd_fail(B, r->pos, "case: the result after 'then' / 'else' is a number or a text in quotes");
     return 0;
 }
-/* CASE [subject] when ... then ... [else ...] end: a number (or a label) for each object */
+/* CASE [subject] when ... then ... [else ...] end: a number or a text for each object */
 BD_DEEP int bd_case(BindCx *B, AstNode *n) {
     AstNode *s = (n->fl & AF_SUBJ) ? n->kid : NULL; int nw = 0;
     if (s) {
@@ -517,18 +485,18 @@ BD_DEEP int bd_case(BindCx *B, AstNode *n) {
         if (bd_expr(B, s)) return -1;
     }
     for (AstNode *k = s ? s->next : n->kid; k; k = k->next) {
-        if (k->kind == AK_ELSE) { if (bd_case_result(B, k->kid)) return -1; if (k->kid->bf & BF_LABEL) n->bf |= BF_LABEL; bd_in(n, k->kid); continue; }
+        if (k->kind == AK_ELSE) { if (bd_case_result(B, k->kid)) return -1; n->bf |= k->kid->bf & BF_CASETEXT; bd_in(n, k->kid); continue; }
         if (++nw > 64) return bd_fail(B, k->pos, "case: too many 'when' (at most 64)");
         AstNode *c = k->kid, *r = c->next;
         if (!s) { if (bd_bool(B, c, "'when'")) return -1; bd_in(n, c); }
         else {                                                                                    /* case value when "A" ..., when {A, K}: the subject is (one of) what is written */
-            if (!bd_numeric(s) || (s->bf & BF_LABEL)) return bd_fail(B, s->pos, "case: the subject is a column or a number");
+            if (!bd_numeric(s) || (s->bf & BF_CASETEXT)) return bd_fail(B, s->pos, "case: the subject is a column or a number");
             if (ap_is_test(c) || c->kind == AK_NOT || (c->kind == AK_BIN && (c->op == AO_AND || c->op == AO_OR))) return bd_syntax(B, c->pos);
             if (c->kind == AK_LIST ? bd_member_of(B, k, s, c, c->pos) : bd_compare(B, k, s, c, OP_EQ, c->pos)) return -1;
             bd_in(n, k);
         }
         if (bd_case_result(B, r)) return -1;
-        if (r->bf & BF_LABEL) n->bf |= BF_LABEL;
+        n->bf |= r->bf & BF_CASETEXT;
         bd_in(n, r);
     }
     if (s) bd_in(n, s);
@@ -566,7 +534,7 @@ static int bd_expr(BindCx *B, AstNode *n) {
     case AK_NEG:
         if (bd_negnum(n)) { ast_const(n, &n->bv); n->bk = BK_NUM; n->bt = T_N; return 0; }
         if (bd_expr(B, n->kid)) return -1;
-        if (!bd_numeric(n->kid) || (n->kid->bf & BF_LABEL)) return bd_fail(B, n->pos, "a number is expected");
+        if (!bd_numeric(n->kid) || (n->kid->bf & BF_CASETEXT)) return bd_fail(B, n->pos, "a number is expected");
         n->bk = BK_NEG; n->bt = T_N; bd_in(n, n->kid); return 0;
     case AK_TEXT: {                                                                         /* a text where a number goes: the number it writes ("2" is 2, as in PHP 8) */
         const char *t = ast_entry(B->t, n); long long v = pe_num(t);
@@ -649,10 +617,10 @@ static int bd_arg(BindCx *B, BCall *c, const char *fn, AstNode *a, int kind, int
         }
         break;
     }
-    case BA_NUM:                                                                               /* a number of the object (never a label) */
+    case BA_NUM:                                                                               /* a number of the object (never the text of a case) */
         if (!(rc = bd_expr(B, a))) {
             if (!bd_numeric(a)) rc = bd_fail(B, a->pos, "%s(): a number, a column or a text property is expected", fn);
-            else if (a->bf & BF_LABEL) rc = bd_fail(B, a->pos, "%s(): a case with labels gives names, not numbers", fn);
+            else if (a->bf & BF_CASETEXT) rc = bd_fail(B, a->pos, "%s(): this case gives texts, not numbers", fn);
         }
         break;
     case BA_DOM: case BA_ATTR:                                                                 /* a column of the pool or a text property: values with a domain (run: a column) */
@@ -756,7 +724,7 @@ BD_DEEP int bd_numfn(BindCx *B, AstNode *n, int x, const char *fn) {
     AstNode *a = n->kid;
     if (!a) return bd_fail(B, bd_close(B, n), BD_NOARG, fn);
     if (bd_expr(B, a)) return -1;
-    if (!bd_numeric(a) || (a->bf & BF_LABEL)) return bd_fail(B, a->pos, "%s(): a number is expected", fn);
+    if (!bd_numeric(a) || (a->bf & BF_CASETEXT)) return bd_fail(B, a->pos, "%s(): a number is expected", fn);
     if (a->next) return bd_fail(B, a->next->pos, "%s(): too many arguments", fn);
     bd_in(n, a); n->bk = BK_ARITH; n->bt = T_N; n->bv = x; return 0;
 }
@@ -1203,7 +1171,7 @@ static int bd_counts(BindCx *B, AstNode *root, PartOp *op) {
         if (c->kind == AK_IN) {
             BList *L = NULL;
             if (c->fl & AF_NOT) return bd_syntax(B, c->pos);
-            if (r->kind != AK_LIST || bd_codes(B, r, &L) || !L->n) { B->bad = 0; return bd_fail(B, r->pos, "count(...) in: a list of numbers is expected"); }
+            if (r->kind != AK_LIST || bd_codes(B, r, 0, &L) || !L->n) { B->bad = 0; return bd_fail(B, r->pos, "count(...) in: a list of numbers is expected"); }
             if (L->v[L->n - 1] - L->v[0] + 1 != L->n) return bd_fail(B, r->pos, "count(...) in {...}: the numbers must be consecutive");
             bd_count(op, cls, AO_GE, L->v[0], NULL); bd_count(op, cls, AO_LE, L->v[L->n - 1], NULL);
         } else {

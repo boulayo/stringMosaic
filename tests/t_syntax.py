@@ -230,6 +230,8 @@ err('L57: an element written alone under a list is a part of the header (two sou
 for name, text, want, warn in (('sep {} under the candidate', '[a] {a, b}\n[c] cross(a, a?)\n  sep {}\n', ['a', 'b'], 1),
                          ('E28: sep {} and another sep line: no warning', '[a] {a, b}\n[c] cross(a, a?)\n  sep {}\n  sep {-}\n', ['a', 'b', 'a-a', 'a-b', 'b-a', 'b-b'], 0),
                          ('E28: sep {} with sep ... at: only the joints of at, no warning', '[a] {a, b}\n[c] cross(a, a, a?)\n  sep {}\n  sep {/} at pos = 1\n', ['a/a', 'a/b', 'b/a', 'b/b'], 0),
+                         ('sep {} at: these joints have no separator, no warning', '[a] {a, b}\n[c] cross(a, a)\n  sep {} at pos = 1\n', ['aa', 'ab', 'ba', 'bb'], 0),
+                         ('sep {} at in a pick', '[a] {a, b}\n[c] pick 2 from a\n  sep {} at pos = 1\n', ['ab', 'ba'], 0),
                          ('tail {} under the candidate', '[a] {a, b}\n[c] cross(a, a?)\n  tail {}\n', [], 1),
                          ('E28: tail {} and another tail line: no warning', '[a] {a, b}\n[c] cross(a, a?)\n  tail {}\n  tail {!}\n', ['a!', 'b!', 'aa!', 'ab!', 'ba!', 'bb!'], 0),
                          ('sep {} under a cross that is not the candidate', '[a] {a, b}\n[c] cross(a, a?)\n  sep {}\n[d] cross(c, {!})\n', ['a!', 'b!'], 1),
@@ -285,7 +287,7 @@ for cond, want in (('(len - 4) / 2 = -1', ['a']), ('(len - 4) % 2 = -1', ['a', '
     same('L58: ' + cond, W58 % cond, want)
 same('SL10: a number beyond 10 ^ 15 is 10 ^ 15', W58 % '10 ^ 16 = 10 ^ 15 and 2 ^ 62 = 10 ^ 15 and 10 ^ 14 < 10 ^ 15 and -(10 ^ 19) < 0', ['a', 'abc', 'abcde', 'abcdefg'])
 for cond, frag in (('abs() = 1', 'abs(): an argument is missing'), ('abs(len, 1) = 1', 'abs(): too many arguments'), ('mod(len, 3) = 1', "unknown name 'mod'"), ('greatest(len, 3) = 3', "unknown name 'greatest'"),
-                   ('abs(case when len > 2 then red else blue end) = 1', 'abs(): a number is expected'), ('len ^ = 1', 'syntax error')):
+                   ('abs(case when len > 2 then "red" else "blue" end) = 1', 'abs(): a number is expected'), ('len ^ = 1', 'syntax error')):
     err('L58: ' + cond, W58 % cond, frag)
 same('L58: the numbers of a function', '[w] {abc} rotate(-len / 2) only', ['cab'])
 same('L58: a pick: abs of a sum', '[l] {A, B, C}\n[w] pick 2 from l\n  where count(in {A}) = 1 and abs(sum(idx) - 4) <= 1\n', ['AB', 'BA', 'AC', 'CA'])
@@ -608,7 +610,11 @@ same('E18: a floating component of the candidate written as a cross on the right
 same('L44: the lines of the candidate written as a cross (sep, tail, directions, an optional component)', '[a] {x}\n[b] {1}\n[c] cross(a, b?)\n  sep {"", "-"}\n  tail {"", "!"}\n  directions both\n',
      ['1-x', '1-x!', '1x', '1x!', 'x', 'x!', 'x-1', 'x-1!', 'x1', 'x1!'])
 same('L44: {} in the candidate written as a cross: no candidate', '[a] {x}\n[c] cross(a, {})\n', [])
-r = run(['--sets', w('e0.txt', '[a] {x}\n[c] cross(a, {})\n'), '--count']); check('L44: {} in the candidate written as a cross: the warning of an empty set', r.returncode == 0 and "WARNING: set 'c' has no elements: there is no candidate to try" in r.stderr, (r.returncode, r.stderr[-300:]))
+r = run(['--sets', w('e0.txt', '[a] {x}\n[c] cross(a, {})\n'), '--count']); check('L44: {} in the candidate written as a cross: the warning of an empty set', r.returncode == 0 and "WARNING: a component of 'c' has no elements: there is no candidate to try" in r.stderr, (r.returncode, r.stderr[-300:]))
+for name, text, want in (('{}? has no name: the warning says whose component it is', '[a] {x}\n[c] cross(a, {}?)\n', "a component of 'c' has no elements: it is as if the set were not there"),
+                         ('an empty set with a name', '[e] {}\n[c] cross({x}, e?)\n', "set 'e' has no elements: it is as if the set were not there"),
+                         ('the candidate itself', '[c] {}\n', "set 'c' has no elements: there is no candidate to try")):
+    r = run(['--sets', w('e0.txt', text), '--count']); check('the warning of an empty set: ' + name, r.returncode == 0 and 'WARNING: ' + want + '\n' in r.stderr, r.stderr[-300:])
 same('L44: {}? in the candidate written as a cross: the piece is absent, as in a nested cross', '[a] {x}\n[c] cross(a, {}?)\n', ['x'])
 same('L44: {}? in a nested cross', '[a] {x}\n[n] cross(a, {}?)\n[c] cross(n, {!})\n', ['x!'])
 same('L44: a component of the candidate written twice: two pieces, each a copy', '[a] {x, y}\n[c] cross(a, a)\n  sep {-}\n', ['x-x', 'x-y', 'y-x', 'y-y'])

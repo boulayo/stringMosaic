@@ -265,8 +265,8 @@ switched off is an error, as a file without sets.
   other`. A hyphen without brackets is always the minus, and quotes are always a text: `in "bad words"` is an error. A name in brackets **begins with a letter**;
   spaces around it do not matter (`[ a ]` = `[a]`), while `[1a]`, `[=value]` and `[#h]` are an error (an object such as `2c` is written in a list, `count(in {2c})`).
 * **A name is defined once** and does **not** distinguish upper and lower case, also outside ASCII: `[Città]` is cited as `città` or `CITTÀ`, and `[a]` and `[A]` in one
-  file are an error; the messages show a name as its set writes it. The same holds for every name you choose: the sets, the columns of a `cross`, the classes, the labels of
-  `case`, the two items of a pair.
+  file are an error; the messages show a name as its set writes it. The same holds for every name you choose: the sets, the columns of a `cross`, the classes, the two
+  items of a pair.
 * **The words of the language** (keywords, functions, properties) do not distinguish case either, also inside the conditions (`LEN > 3 AND LIKE "x%"`). Sixteen of them are
   **reserved** in the conditions, as in SQL: `and`, `or`, `not`, `in`, `like`, `matches`, `case`, `when`, `then`, `else`, `end`, `where`, `distinct`, `union`, `true`,
   `false`. A name of yours spelled like one of them is written in brackets in a condition: `[like] = 1`, `count([not] = "x")`. The functions of the conditions (`count`, `sum`,
@@ -597,7 +597,7 @@ The sets of a union can be `file` or `text` sets, and ordinary sets: the union r
 and its bytes are those of all of them (§ 2.4). When it is the streamed set its sets are **read one after the other**, each with its own steps, and then the steps
 of the union on every element (`(a union b) f` is `(a f) union (b f)`); otherwise its `file` sets are read into memory, as those of any other set. A candidate takes its
 piece from one set of the union, so there is nothing to multiply; the same string written by two sets is tried twice. Such a union can contain unions in parentheses and the same
-set more than once; `idx` (which needs the whole union in memory) is not allowed. A union that another set uses, or one written in `distinct(…)`, is built in memory: its `file`
+set more than once; `idx` (which needs the whole union in memory) is not allowed. A union that another set uses, one with a set that is used elsewhere too, or one written in `distinct(…)`, is built in memory: its `file`
 sets are read into memory (a `text` set cannot be). A copy of a `file` set is read the same way: `[y] file(words.txt)` and `[x] y reverse`.
 
 ```sets
@@ -2063,8 +2063,8 @@ A `where` after a pick is a condition (§ 4.2) on the **objects picked** or on t
 * the **object level**, inside the brackets of the functions: `P` is a condition on **one** object, `E` a number computed from one object. They can use
   * **the object itself**, with `in`: the object is one of a list, compared with the **whole object** (`count(in {Q♦}) = 1` "the queen of diamonds is there",
     `count(in {K♥, K♦, K♣, K♠}) >= 3` "at least three kings", `first(in {K♥, K♦})`, `sum(E, in {As})`), or one of a declared set (`count(in kings) >= 3` after
-    `[kings] {K♥, K♦, K♣, K♠}`, also `count(in (kings union {A♠}))`: each of its elements must be an object of the pool; a pick cannot be named here, because the picks are made after their
-    conditions);
+    `[kings] {K♥, K♦, K♣, K♠}`, also `count(in (kings union {A♠}))`; an element that the pool does not have is never there: `count(in vowels)` counts the `a` and the `e` of the pool
+    `{a, b, e}`; a pick cannot be named here, because the picks are made after their conditions);
   * the **columns** of a pool made with `cross` (§ 6.6): `value in {J, Q, K}`, `value in faces` (a declared set of values), `value = "K"`, `suit != "♠"`, `value >= 9`. They are
     compared as everywhere (§ 4.2): with a number as numbers, with a text in alphabetical order. The place in the list does not count here, so "a jack or higher" is written
     `value in {J, Q, K, A}`; it counts for `ascending`, `descending`, `run` and `groups` (§ 6.8);
@@ -2072,10 +2072,10 @@ A `where` after a pick is a condition (§ 4.2) on the **objects picked** or on t
   * the **position**: `pos` (1 = the first object; the last one is `pos = n`, from the end `n - pos + 1`), `n`, and with segments `seg` (the segment of the object, from 1),
     `spos` (its place in the segment), `sn` (the objects of its segment) and `nseg`; `idx` is the place of the object in the pool (1, 2, …);
   * **`case`**, to give each object a number, `sum(case value when "A" then 11 when "K" then 4 when "Q" then 3 when "J" then 2 else 0 end) <= 40` (the points of the cards; `else value` gives
-    the number written on the card), or a label: `count(distinct case suit when "♥" then red when "♦" then red else black end) = 1` (all the cards of one colour); also `case when CONDITION then … end`. A label can be
-    compared: `count(case suit when "♥" then red when "♦" then red else black end = red) = 2` (two red cards), `… end in {red, black}`, `… end != black`; a label that no `then`
-    or `else` of that `case` gives is an error. A label is a name, not a number (`red` and `RED` are the same label): it cannot be summed or used in a calculation, nor
-    compared with a number. `true` and `false` are not labels but the numbers 1 and 0: `sum(case when value = "A" then true else false end) = 1` (exactly one ace).
+    the number written on the card), or a text in quotes: `count(distinct case suit when {♥, ♦} then "red" else "black" end) = 1` (all the cards of one colour); also `case when CONDITION then … end`.
+    The text is compared as the value of a column is: `count(case suit when {♥, ♦} then "red" else "black" end = "red") = 2` (two red cards), `… end != "black"`, `… end in {red, black}`. It has no
+    order (`<`, `>`) and cannot be summed or used in a calculation; a text that writes a number is that number. `true` and `false` are the numbers 1 and 0:
+    `sum(case when value = "A" then true else false end) = 1` (exactly one ace).
 
 After a pick `count(…)` always counts **objects**: with the pool `{H, S, Hx}`, `pick 2` and `count(in {H, S}) = 2` give `HS` and `SH`, not `HxS`. To count the characters of the string
 put the pick in parentheses, which make it a set like the others: `(pick 2 from p) where count(in vowels) = 2`.
@@ -2562,7 +2562,6 @@ The messages start with `sets: line N, column M:` and, when they have a place, e
 * `'where' needs a condition (true or false)` → `where count(value = "K")` is a number: add a comparison, `count(value = "K") >= 1`.
 * `'K' is not a value` → in a comparison a bare word is a name: write the text in quotes, `count(value = "K")`,
   `a = "As"` (in a list they stay as they are: `value in {J, Q, K}`).
-* `"Kx" is not an item of pool 'deck'` → after `in`, in `count(…)`, the elements are objects of the pool.
 * `after a function, a condition on the string and one on the objects of the pick (count, sum...) are joined only with 'and'` → write the condition before the function, or
   split it (§ 6.7).
 * a syntax error at a `#` in a list (`{!, @, #}`) → a bare `#` starts a comment: write it as `"#"`.
@@ -3242,7 +3241,7 @@ and the programs in C of its `docs/INTEGRATION.md`: `minimal.c`, the shortest co
 ## A. The grammar
 
 The lexicon, the expressions, the sets and the file, in EBNF. The grammar never depends on the names declared in the file: a word is a *name*,
-and what it is (a set, a column, a class, an object, a label) and its type are decided when the whole file is read; the arguments of a call are read
+and what it is (a set, a column, a class, an object) and its type are decided when the whole file is read; the arguments of a call are read
 as its word says (§ A.4).
 
 Notation: `a b` sequence, `a | b` choice, `[ a ]` optional, `{ a }` zero or more times, `( … )` grouping, `"word"` a word of the language (in any case), `'c'` a symbol,
@@ -3277,7 +3276,7 @@ name      = WORD | BRACKETS ;                                     (* e.g. [copy]
 
 ### A.2 Expressions
 
-The conditions, the numbers and the labels are one language, with one rule wherever they are written (§ 4.1); what an expression is (a condition, a number, a label, a set)
+The conditions, the numbers and the texts are one language, with one rule wherever they are written (§ 4.1); what an expression is (a condition, a number, a text, a set)
 and what it looks at are decided when the file is read. The precedence of the operators is the table of § 4.2.
 
 ```ebnf

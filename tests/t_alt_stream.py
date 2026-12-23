@@ -99,6 +99,8 @@ for name, text, want, streamed in (
     ('a file as a component of a cross', '[n] file("one.txt")\n[c] cross(n, {-}, n)\n[d] {.}\n\n[candidate] cross(c, d)', ['one-one.', 'one-two.', 'two-one.', 'two-two.'], r'^  n +\d+  ingredient of c'),
     ('a file in a union and in a cross: the union is built in memory', '[a] file("one.txt")\n[g] a union {z}\n[c] cross(a, {-})\n\n[candidate] cross(g, c)',
      ['oneone-', 'onetwo-', 'twoone-', 'twotwo-', 'zone-', 'ztwo-'], r'^  g +\d+  union'),          # (no set streamed: the order of the units, the last set the inner loop)
+    ('a list in a union with a file and in the candidate: the union is built in memory', '[a] file("one.txt")\n[b] {z}\n[g] a union b\n[candidate] cross(g, b)', ['onez', 'twoz', 'zz'], r'^  g +\d+  union'),
+    ('a list in a union with a file and in a cross', '[a] file("one.txt")\n[b] {z}\n[g] a union b\n[c] cross(b, {-})\n[candidate] cross(g, c)', ['onez-', 'twoz-', 'zz-'], r'^  g +\d+  union'),
     ('a file as the pool of a pick', '[n] file("one.txt")\n[p] pick 2 from n\n', ['onetwo', 'twoone'], r'^  n +\d+  off'),
     ('a file as a component of a cross with conditions, and another file streamed', '[n] file("four.txt")\n[y] file("one.txt")\n[c] cross(n, {-}, y)\n  where len >= 8\n[z] file("three.txt")\n\n[candidate] cross(c, z)',
      ['four-onethree', 'four-twothree', 'five-onethree', 'five-twothree'], r'^  z +\d+  streamed from a file'),

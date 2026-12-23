@@ -131,7 +131,7 @@ static void cm_skip_none(void *user, uint64_t n) { (void)user; (void)n; }       
 #define CM_SKIP_PRUNED(k, n) do { if ((k)->skip != cm_skip_none) (k)->skip((k)->user, (n)); } while (0)   /* (counted only for a host that counts them) */
 MosaicComposer *mosaic_composer_new(MosaicCtx *sx, MosaicCandFn cand, MosaicSkipFn skip, void *user, int flags) { MOSAIC_CUR(sx);
     MosaicComposer *k = (MosaicComposer *)own_calloc(sizeof *k); k->sx = sx; k->cand = cand; k->skip = skip ? skip : cm_skip_none; k->user = user; k->flags = flags; k->own = -1; k->rt = -1;
-    if (sx->nfpc && !(flags & MOSAIC_C_NOFILTER)) { k->cv = (const char **)own_calloc(((size_t)NSETS + 2) * sizeof(char *)); k->early = !(flags & MOSAIC_C_LATEPIECES) && !sx->cplan.cat && !sx->cfn; }
+    if (sx->nfpc && !(flags & MOSAIC_C_NOFILTER)) { k->cv = (const char **)own_calloc(((size_t)NSETS + 2) * sizeof(char *)); k->early = !(flags & MOSAIC_C_LATEPIECES) && !sx->cplan.cat; }
     else if (sx->cfn && steps_wcol(STEPS[sx->cfn - 1])) k->cv = (const char **)own_calloc(((size_t)NSETS + 2) * sizeof(char *));      /* (a where among its functions reads them) */
     if (sx->cplan.pr) k->po = (int *)own_calloc(((size_t)MBK + NFLOATING + 2) * sizeof(int));
     return k;

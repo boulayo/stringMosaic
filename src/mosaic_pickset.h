@@ -229,10 +229,10 @@ static int pk_pool(MosaicCtx *sx, int owner, int pj, PePool *D, int line, const 
 }
 /* ONE SEP LINE of a pick, a cross (or the candidate) now that every set is known (one rule): its separators (*v, *n, to free), and the rule of the 'sep ... at' lines, which
  * are alternative layouts of the joints with the same separators (*at: those of the first one, at line *atl). e[t]: the first line of the sep (t = 0) or tail (1) lines and
- * whether they all gave nothing so far. 0 or -2 */
+ * whether they are all the empty set, none with 'at'. 0 or -2 */
 static int sep_take(MosaicCtx *sx, int owner, const char *word, SepLine *s, char ***v, int *n, char ***at, int *nat, int *atl, int e[2][2]) {
     if (sep_values(sx, owner, word, s, v, n)) return -2;
-    int *f = e[*word == 't']; if (!f[0]) { f[0] = s->line; f[1] = 1; } f[1] &= !*n;
+    int *f = e[*word == 't']; if (!f[0]) { f[0] = s->line; f[1] = 1; } f[1] &= !*n && !s->cond.n;
     if (!s->cond.n) return 0;
     int same = *n == *nat; for (int q = 0; same && q < *n; q++) same = !strcmp((*v)[q], (*at)[q]);
     if (!*atl) { *atl = s->line; *at = (char **)xmalloc(sizeof(char *) * (size_t)(*n + 1)); for (int q = 0; q < *n; q++) (*at)[q] = xstrdup((*v)[q]); *nat = *n; }

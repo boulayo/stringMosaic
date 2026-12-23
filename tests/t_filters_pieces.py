@@ -27,7 +27,7 @@ def unescape(line):
 def run(text, *args, mode='--list'):
     p = os.path.join(WORK, 'sets.txt'); open(p, 'w', encoding='utf-8').write(text)
     a = [TOOL, '--sets', p] + ([mode, '1000000'] if mode == '--list' else [mode]) + ['--quiet'] + list(args)
-    return subprocess.run(a, capture_output=True, text=True, errors='replace', cwd=WORK, timeout=120)
+    return subprocess.run(a, capture_output=True, text=True, errors='replace', cwd=WORK, timeout=40)
 def listed(text, *args):
     r = run(text, *args); return ([unescape(l) for l in r.stdout.split('\n')[:-1]] if r.returncode == 0 else None), r      # (also the empty text: B4b-5)
 def count_of(text):
@@ -228,4 +228,12 @@ for cond, want in (('in tried', ['abcd', 'cdef']), ('not in tried', ['abef', 'cd
 for cond, want in (('in t', ['anna']), ('not in t', ['bob']), ('name in t', ['anna']), ('name not in t', ['bob']), ('count(in t) >= 1', ['anna'])):
     got, r = listed('[name] {anna, bob}\n[t] {anna, nn}\n[candidate] cross(name)\n  where %s\n' % cond)
     check('I3: the candidate where %s: t is not a piece' % cond, got is not None and sorted(got) == sorted(want), (got, r.stderr[-300:]))
+# the conditions on the pieces cut the walk also when the candidate has functions: 10^13 concatenations, 3 of them kept, in a moment
+BIG = ''.join('[%s] range(10001, 20000)\n' % x for x in 'ab') + '[d] range(1, 100000)\n[candidate] cross(a, b, d)\n'
+for steps in ('  where a = 10007 and b = 10009 and d <= 3\n  reverse only\n', '  reverse only\n  where a = 10007 and b = 10009 and d <= 3\n', '  where a = b and a = 10007 and d <= 3 and like "%7%"\n  reverse only\n'):
+    try: got, r = listed(BIG + steps, '--threads', '1')
+    except subprocess.TimeoutExpired as e: got, r = None, e
+    y = '10007' if 'a = b' in steps else '10009'
+    check('the conditions on the pieces are checked early also with functions: ' + ' '.join(steps.split()), got is not None and sorted(got) == sorted(('10007' + y + x)[::-1] for x in '123'), (got, r))
+    if got is None: break                                              # (one wait is enough)
 print('\n=== %d OK, %d FAIL ===' % (ok, bad)); sys.exit(1 if bad else 0)
